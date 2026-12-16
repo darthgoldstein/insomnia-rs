@@ -1,0 +1,28 @@
+[package]
+name = "insomnia-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dirs = "7"
+gpui = { version = "0.3.0", features = ["test-support"] }
+gpui-component = "1.0.0"
+gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit", "test-support"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "gzip", "cookies", "rustls-tls", "multipart"] }
+serde_yaml_ng = "0.10.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+md-5 = "0.11.0"
+sha2 = "0.11.3"
+boa_engine = "0.22.0"
+tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
+protox = "0.10.0"
+prost-reflect = { version = "0.16.5", features = ["serde"] }
+prost = "0.14.6"
+tonic = { version = "0.14.11", features = ["tls-ring", "tls-webpki-roots", "transport"] }
+bytes = "1.12.2"
+http = "1.6.0"
+tokio = { version = "1.54.2", features = ["rt", "net", "time"] }
+tokio-stream = "0.1.19"

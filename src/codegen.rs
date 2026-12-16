@@ -1,0 +1,216 @@
+//! Client code generation ("Generate Client Code" dialog).
+use crate::http::{Prepared, PreparedBody};
+
+pub const LANGS: &[&str] = &["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "Go (net/http)", "PHP (cURL)", "Ruby (net/http)", "Shell (wget)", "HTTPie"];
+
+fn q(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| format!("\"{s}\""))
+}
+fn sq(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+pub fn generate(lang: usize, p: &Prepared) -> String {
+    match lang {
+        0 => crate::http::to_curl(p),
+        1 => python(p),
+        2 => fetch(p),
+        3 => axios(p),
+        4 => go(p),
+        5 => php(p),
+        6 => ruby(p),
+        7 => wget(p),
+        _ => httpie(p),
+    }
+}
+
+fn body_str(p: &Prepared) -> Option<String> {
+    match &p.body {
+        PreparedBody::None => None,
+        PreparedBody::Raw(s) => Some(s.clone()),
+        PreparedBody::Form(f) => Some(f.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")),
+        PreparedBody::Multipart(_) => None,
+    }
+}
+
+fn python(p: &Prepared) -> String {
+    let mut s = String::from("import requests\n\n");
+    s += &format!("url = {}\n", q(&p.url));
+    if !p.headers.is_empty() {
+        s += "headers = {\n";
+        for (k, v) in &p.headers {
+            s += &format!("    {}: {},\n", q(k), q(v));
+        }
+        s += "}\n";
+    }
+    let mut args = vec!["url".to_string()];
+    if !p.headers.is_empty() {
+        args.push("headers=headers".into());
+    }
+    match &p.body {
+        PreparedBody::Raw(b) => {
+            s += &format!("payload = {}\n", q(b));
+            args.push("data=payload".into());
+        }
+        PreparedBody::Form(f) => {
+            s += "payload = {\n";
+            for (k, v) in f {
+                s += &format!("    {}: {},\n", q(k), q(v));
+            }
+            s += "}\n";
+            args.push("data=payload".into());
+        }
+        PreparedBody::Multipart(f) => {
+            s += "files = {\n";
+            for (k, v) in f {
+                s += &format!("    {}: (None, {}),\n", q(k), q(v));
+            }
+            s += "}\n";
+            args.push("files=files".into());
+        }
+        PreparedBody::None => {}
+    }
+    s += &format!("\nresponse = requests.request({}, {})\n\nprint(response.text)\n", q(&p.method), args.join(", "));
+    s
+}
+
+fn fetch(p: &Prepared) -> String {
+    let mut s = String::new();
+    let mut opts = vec![format!("  method: {}", q(&p.method))];
+    if !p.headers.is_empty() {
+        let h = p.headers.iter().map(|(k, v)| format!("    {}: {}", q(k), q(v))).collect::<Vec<_>>().join(",\n");
+        opts.push(format!("  headers: {{\n{h}\n  }}"));
+    }
+    match &p.body {
+        PreparedBody::Multipart(f) => {
+            s += "const form = new FormData();\n";
+            for (k, v) in f {
+                s += &format!("form.append({}, {});\n", q(k), q(v));
+            }
+            s += "\n";
+            opts.push("  body: form".into());
+        }
+        _ => {
+            if let Some(b) = body_str(p) {
+                opts.push(format!("  body: {}", q(&b)));
+            }
+        }
+    }
+    s += &format!("const response = await fetch({}, {{\n{}\n}});\n\nconst data = await response.text();\nconsole.log(data);\n", q(&p.url), opts.join(",\n"));
+    s
+}
+
+fn axios(p: &Prepared) -> String {
+    let mut s = String::from("const axios = require('axios');\n\n");
+    let mut opts = vec![format!("  method: {}", q(&p.method.to_lowercase())), format!("  url: {}", q(&p.url))];
+    if !p.headers.is_empty() {
+        let h = p.headers.iter().map(|(k, v)| format!("    {}: {}", q(k), q(v))).collect::<Vec<_>>().join(",\n");
+        opts.push(format!("  headers: {{\n{h}\n  }}"));
+    }
+    if let Some(b) = body_str(p) {
+        opts.push(format!("  data: {}", q(&b)));
+    }
+    s += &format!("axios.request({{\n{}\n}}).then((response) => {{\n  console.log(response.data);\n}}).catch((error) => {{\n  console.error(error);\n}});\n", opts.join(",\n"));
+    s
+}
+
+fn go(p: &Prepared) -> String {
+    let body = body_str(p);
+    let mut s = String::from("package main\n\nimport (\n\t\"fmt\"\n\t\"io\"\n\t\"net/http\"\n");
+    if body.is_some() {
+        s += "\t\"strings\"\n";
+    }
+    s += ")\n\nfunc main() {\n";
+    s += &format!("\turl := {}\n", q(&p.url));
+    if let Some(b) = &body {
+        s += &format!("\tpayload := strings.NewReader({})\n", q(b));
+        s += &format!("\treq, _ := http.NewRequest({}, url, payload)\n", q(&p.method));
+    } else {
+        s += &format!("\treq, _ := http.NewRequest({}, url, nil)\n", q(&p.method));
+    }
+    for (k, v) in &p.headers {
+        s += &format!("\treq.Header.Add({}, {})\n", q(k), q(v));
+    }
+    s += "\tres, _ := http.DefaultClient.Do(req)\n\tdefer res.Body.Close()\n\tbody, _ := io.ReadAll(res.Body)\n\tfmt.Println(string(body))\n}\n";
+    s
+}
+
+fn php(p: &Prepared) -> String {
+    let mut s = String::from("<?php\n$curl = curl_init();\n\ncurl_setopt_array($curl, [\n");
+    s += &format!("  CURLOPT_URL => {},\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_CUSTOMREQUEST => {},\n", q(&p.url), q(&p.method));
+    if let Some(b) = body_str(p) {
+        s += &format!("  CURLOPT_POSTFIELDS => {},\n", q(&b));
+    }
+    if !p.headers.is_empty() {
+        s += "  CURLOPT_HTTPHEADER => [\n";
+        for (k, v) in &p.headers {
+            s += &format!("    {},\n", q(&format!("{k}: {v}")));
+        }
+        s += "  ],\n";
+    }
+    s += "]);\n\n$response = curl_exec($curl);\ncurl_close($curl);\n\necho $response;\n";
+    s
+}
+
+fn ruby(p: &Prepared) -> String {
+    let mut s = String::from("require 'uri'\nrequire 'net/http'\n\n");
+    s += &format!("url = URI({})\n\nhttp = Net::HTTP.new(url.host, url.port)\nhttp.use_ssl = url.scheme == 'https'\n\n", q(&p.url));
+    let class = match p.method.as_str() {
+        "GET" => "Get",
+        "POST" => "Post",
+        "PUT" => "Put",
+        "PATCH" => "Patch",
+        "DELETE" => "Delete",
+        "HEAD" => "Head",
+        "OPTIONS" => "Options",
+        _ => "Get",
+    };
+    s += &format!("request = Net::HTTP::{class}.new(url)\n");
+    for (k, v) in &p.headers {
+        s += &format!("request[{}] = {}\n", sq(k), sq(v));
+    }
+    if let Some(b) = body_str(p) {
+        s += &format!("request.body = {}\n", q(&b));
+    }
+    s += "\nresponse = http.request(request)\nputs response.read_body\n";
+    s
+}
+
+fn wget(p: &Prepared) -> String {
+    let mut parts = vec![format!("wget --quiet \\\n  --method {}", p.method)];
+    for (k, v) in &p.headers {
+        parts.push(format!("--header {}", sq(&format!("{k}: {v}"))));
+    }
+    if let Some(b) = body_str(p) {
+        parts.push(format!("--body-data {}", sq(&b)));
+    }
+    parts.push(format!("--output-document - \\\n  {}", sq(&p.url)));
+    parts.join(" \\\n  ")
+}
+
+fn httpie(p: &Prepared) -> String {
+    let mut s = String::new();
+    if let Some(b) = body_str(p) {
+        s += &format!("echo {} | \\\n  ", sq(&b));
+    }
+    s += &format!("http {} {}", p.method, sq(&p.url));
+    for (k, v) in &p.headers {
+        s += &format!(" \\\n  {}", sq(&format!("{k}:{v}")));
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn all_langs_render() {
+        let p = Prepared { method: "POST".into(), url: "https://a.io/x?y=1".into(), headers: vec![("Content-Type".into(), "application/json".into())], body: PreparedBody::Raw("{\"a\":1}".into()), digest: None, oauth: None };
+        for i in 0..LANGS.len() {
+            let out = generate(i, &p);
+            assert!(out.contains("a.io/x"), "{} missing url", LANGS[i]);
+        }
+        assert!(generate(1, &p).contains("requests.request(\"POST\""));
+        assert!(generate(4, &p).contains("strings.NewReader"));
+    }
+}
