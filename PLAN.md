@@ -41,7 +41,7 @@ Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard
       or read `INSOMNIA_*`-style env vars; update README.
 - [x] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`, — done for non-test code: poisoned mutexes recover; the remaining `expect`s carry a reason attribute.
       `src/ws.rs`, `src/mock.rs`).
-- [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes (`cargo audit` still open).
+- [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes. `cargo audit`: 0 vulnerabilities, 6 unmaintained-crate warnings (paste, ttf-parser, unsafe-libyaml, zbus_names, zvariant, zvariant_derive), accepted in `ci.yml` by ID until upstream replaces them.
 - [ ] Spell/typo check (`typos`) and a markdown lint for README/PLAN.
 - [x] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`. — `lefthook.yml` committed (run `lefthook install` to activate; not yet exercised).
 
@@ -67,7 +67,7 @@ Rust compiler and lint configuration:
 Dependency and supply-chain checks:
 - [ ] `cargo deny check` with `deny.toml`: licences (allowlist: MIT, Apache-2.0, BSD-*, ISC, Unicode-3.0, Zlib, MPL-2.0 with review),
       advisories, bans (duplicate major versions reported, banned crates listed), sources (crates.io only, no git deps without review).
-- [ ] `cargo audit` on the lockfile on every PR and nightly (RustSec advisories).
+- [x] `cargo audit` on the lockfile on every PR (`audit` job in `ci.yml`, via rustsec/audit-check). Nightly run still open.
 - [ ] `cargo machete` or `cargo udeps` (nightly): unused dependencies removed.
 - [ ] `cargo outdated` (weekly, report only) and Dependabot for Cargo and GitHub Actions.
 - [ ] `cargo vet` or an equivalent audit record for new dependencies (who reviewed, what was checked), once the dependency count settles.
@@ -195,7 +195,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
   - [x] `clippy` — `cargo clippy --all-targets --all-features -- -D warnings` (matrix: Linux, macOS, Windows; `--all-targets -- -D warnings`; `--all-features` still to add)
   - [x] `test` — `cargo test --all-features` (cache with `Swatinem/rust-cache`) (matrix: Linux, macOS, Windows; not yet run on GitHub)
   - [ ] `coverage` — `cargo llvm-cov` with the threshold from Phase 3; upload `lcov.info` to Codecov/Coveralls and comment on PRs
-  - [x] `deny` — `cargo deny check` + `cargo audit` (`cargo deny check` job; `cargo audit` still open)
+  - [x] `deny` — `cargo deny check` + `cargo audit` (`cargo deny check` and `cargo audit` jobs)
   - [ ] `docs` — `cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`
   - [ ] `snapshots` — headless screenshot tests; upload diffs as artifacts on failure
   - [ ] `typos` + markdown lint
