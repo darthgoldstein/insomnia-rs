@@ -1,0 +1,3 @@
+# Spelling checks for code, docs and PLAN.md. Run with `typos`.
+[default]
+extend-ignore-re = ["(?i)insomnia", "(?i)gpui"]

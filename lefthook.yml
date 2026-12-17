@@ -1,0 +1,12 @@
+# Pre-commit checks. Install with `lefthook install` (https://github.com/evilmartians/lefthook).
+pre-commit:
+  parallel: true
+  commands:
+    fmt:
+      run: cargo fmt --all -- --check
+    clippy:
+      run: cargo clippy --all-targets -- -D warnings
+    typos:
+      run: typos --config .typos.toml
+    secrets:
+      run: gitleaks protect --staged --redact --no-banner

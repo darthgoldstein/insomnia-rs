@@ -1,0 +1,8 @@
+# Markdown lint for README, PLAN.md and docs. Run with `markdownlint-cli2 "**/*.md"`.
+config:
+  default: true
+  MD013: false      # long lines are fine in PLAN.md
+  MD033: false      # inline HTML used for badges and details blocks
+  MD041: false
+ignores:
+  - target/

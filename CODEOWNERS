@@ -1,0 +1,6 @@
+# Review required for dependency, lint and CI policy changes.
+Cargo.lock          @darthgoldstein
+deny.toml           @darthgoldstein
+clippy.toml         @darthgoldstein
+rust-toolchain.toml @darthgoldstein
+.github/workflows/  @darthgoldstein
