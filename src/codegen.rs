@@ -267,3 +267,58 @@ mod tests {
         assert!(generate(4, &p).contains("strings.NewReader"));
     }
 }
+
+#[cfg(test)]
+mod matrix_tests {
+    use super::*;
+
+    fn prepared(url: &str, body: PreparedBody) -> Prepared {
+        Prepared {
+            method: "PUT".into(),
+            url: url.into(),
+            headers: vec![("X-Note".into(), "say \"hi\"".into())],
+            body,
+            digest: None,
+            oauth: None,
+        }
+    }
+
+    #[test]
+    fn every_language_handles_every_body_kind() {
+        let bodies = [
+            PreparedBody::None,
+            PreparedBody::Raw("{\"a\":1}".into()),
+            PreparedBody::Form(vec![("k".into(), "v".into())]),
+            PreparedBody::Multipart(vec![("file".into(), "x".into())]),
+        ];
+        for body in bodies {
+            let p = prepared("https://a.io/items", body);
+            for (i, lang) in LANGS.iter().enumerate() {
+                let out = generate(i, &p);
+                assert!(!out.is_empty(), "{lang} produced no output");
+                assert!(out.contains("a.io/items"), "{lang} lost the URL");
+            }
+        }
+    }
+
+    #[test]
+    fn out_of_range_language_falls_back_to_httpie() {
+        let p = prepared("https://a.io", PreparedBody::None);
+        assert_eq!(generate(999, &p), generate(LANGS.len() - 1, &p));
+    }
+
+    #[test]
+    fn shell_output_escapes_single_quotes_in_the_url() {
+        let p = prepared("https://a.io/it's", PreparedBody::None);
+        // cURL and wget quote with single quotes; an embedded quote must be closed, escaped and reopened.
+        assert!(generate(0, &p).contains("'\\''"), "{}", generate(0, &p));
+        assert!(generate(7, &p).contains("'\\''"), "{}", generate(7, &p));
+    }
+
+    #[test]
+    fn python_output_escapes_double_quotes_in_headers() {
+        let p = prepared("https://a.io", PreparedBody::None);
+        let py = generate(1, &p);
+        assert!(py.contains("say \\\"hi\\\""), "{py}");
+    }
+}
