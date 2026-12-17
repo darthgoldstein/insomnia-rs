@@ -78,10 +78,12 @@ fn handle(mut s: TcpStream, routes: Arc<Mutex<Vec<MockRoute>>>, hits: Arc<Mutex<
     let mut it = line.split_whitespace();
     let (method, target) = (it.next().unwrap_or("GET").to_uppercase(), it.next().unwrap_or("/"));
     let path = target.split('?').next().unwrap_or("/");
-    hits.lock().unwrap().push(format!("{method} {target}"));
+    hits.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(format!("{method} {target}"));
     let found = routes
         .lock()
-        .unwrap()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .iter()
         .find(|r| {
             r.enabled && (r.method.eq_ignore_ascii_case(&method) || r.method == "*") && path_matches(&r.path, path)
@@ -147,7 +149,10 @@ mod tests {
         assert!(get("POST /make HTTP/1.1").starts_with("HTTP/1.1 201"));
         assert!(get("GET /nope HTTP/1.1").starts_with("HTTP/1.1 404"));
         assert!(get("DELETE /users/1 HTTP/1.1").starts_with("HTTP/1.1 404"));
-        assert_eq!(srv.hits.lock().unwrap().len(), 4);
+        assert_eq!(
+            srv.hits.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len(),
+            4
+        );
         assert!(path_matches("/a/*", "/a/b/c") && !path_matches("/a/:id", "/a/b/c"));
     }
 }

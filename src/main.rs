@@ -1,5 +1,9 @@
 // Test fixtures tweak a few fields on a default value; that reads better than struct-update syntax.
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+#![cfg_attr(
+    test,
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)
+)]
 mod app;
 mod codegen;
 mod grpc;
@@ -18,6 +22,10 @@ mod ws;
 use app::*;
 use gpui::*;
 
+#[allow(
+    clippy::expect_used,
+    reason = "a missing bundled icon font is a build error, not a runtime condition"
+)]
 fn main() {
     gpui_platform::application().run(|cx: &mut gpui::App| {
         gpui_component::init(cx);

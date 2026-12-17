@@ -2545,7 +2545,7 @@ impl Insomnia {
     fn sync_mock(&mut self) {
         let routes = self.ws().map(|w| w.mock_routes.clone()).unwrap_or_default();
         if let Some(m) = &self.mock {
-            *m.routes.lock().unwrap() = routes;
+            *m.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = routes;
         }
     }
 

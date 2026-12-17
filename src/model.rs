@@ -720,7 +720,7 @@ pub fn path_param_names(url: &str) -> Vec<String> {
         if let Some(n) = seg.strip_prefix(':')
             && !n.is_empty()
             && n.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
-            && !out.contains(&n.to_string())
+            && !out.iter().any(|i| i == n)
         {
             out.push(n.to_string());
         }

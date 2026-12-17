@@ -129,6 +129,10 @@ pub struct ThemeDef {
 }
 
 /// All Insomnia themes, generated from `plugins/themes/*.ts` in the Insomnia source.
+#[allow(
+    clippy::expect_used,
+    reason = "themes.json is embedded at compile time and covered by a unit test"
+)]
 pub fn themes() -> &'static [ThemeDef] {
     static T: std::sync::OnceLock<Vec<ThemeDef>> = std::sync::OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("../assets/themes.json")).expect("themes.json"))

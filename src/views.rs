@@ -711,12 +711,19 @@ impl Insomnia {
             )
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "the caller renders this view only when a workspace is selected"
+    )]
     fn render_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = self.pal;
         let horizontal = self.data.settings.horizontal_layout;
         let ratio = self.data.settings.pane_ratio;
         let sw = self.data.settings.sidebar_width;
-        let ws = self.ws().cloned().unwrap();
+        let ws = self
+            .ws()
+            .cloned()
+            .expect("render_workspace is only called with a selected workspace");
 
         let tabstrip = self.render_tab_strip(&ws, cx);
         let pane_header = self.render_pane_header(&ws, cx);
@@ -2405,7 +2412,13 @@ impl Insomnia {
         let mut rows: Vec<AnyElement> = vec![];
         let mut count = 0;
         if let Some(c) = self.ws_conns.get(&id) {
-            for (i, (d, m)) in c.log.lock().unwrap().iter().enumerate() {
+            for (i, (d, m)) in c
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .enumerate()
+            {
                 let (glyph, col) = match d {
                     crate::ws::Dir::In => ("↓", p.accent),
                     crate::ws::Dir::Out => ("↑", p.success),
@@ -2455,7 +2468,7 @@ impl Insomnia {
                     if let Some(id) = this.active_id()
                         && let Some(c) = this.ws_conns.get(&id)
                     {
-                        c.log.lock().unwrap().clear();
+                        c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
                     }
                     cx.notify();
                 })),

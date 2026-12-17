@@ -1,0 +1,6 @@
+# gpui-macros 0.3.0 uses std APIs that are still unstable, so the project needs a nightly compiler.
+# Pinned to a dated nightly so local builds and CI use the same compiler. Bump deliberately.
+[toolchain]
+channel = "nightly-2026-12-16"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

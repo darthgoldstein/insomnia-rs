@@ -148,8 +148,8 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
     input["phase"] = json!(phase);
     let sources = Value::Array(plugins.iter().map(|(n, c)| json!([n, c])).collect());
     let src = PRELUDE
-        .replace("__INPUT__", &serde_json::to_string(&input.to_string()).unwrap())
-        .replace("__SOURCES__", &serde_json::to_string(&sources.to_string()).unwrap());
+        .replace("__INPUT__", &js_string(&input.to_string()))
+        .replace("__SOURCES__", &js_string(&sources.to_string()));
     let fallback = input.clone();
     std::thread::Builder::new()
         .stack_size(256 * 1024 * 1024)
@@ -264,6 +264,11 @@ pub fn expand_tags(s: &str, plugins: &[(String, String)], env: &Value) -> String
     }
     out.push_str(rest);
     out
+}
+
+/// Quote a string as a JavaScript string literal. Serialising a `str` cannot fail, but the fallback keeps this panic-free.
+fn js_string(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
 }
 
 #[cfg(test)]

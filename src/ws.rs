@@ -74,19 +74,23 @@ impl WsConn {
                     r
                 }
                 Err(e) => {
-                    l2.lock().unwrap().push((Dir::Err, format!("Invalid URL: {e}")));
+                    l2.lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push((Dir::Err, format!("Invalid URL: {e}")));
                     return;
                 }
             };
             let mut ws = match tungstenite::connect(req) {
                 Ok((ws, resp)) => {
                     l2.lock()
-                        .unwrap()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .push((Dir::Info, format!("Connected ({})", resp.status())));
                     ws
                 }
                 Err(e) => {
-                    l2.lock().unwrap().push((Dir::Err, format!("Connection failed: {e}")));
+                    l2.lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push((Dir::Err, format!("Connection failed: {e}")));
                     return;
                 }
             };
@@ -95,18 +99,27 @@ impl WsConn {
             while !s2.load(Ordering::SeqCst) {
                 while let Ok(m) = rx.try_recv() {
                     match ws.send(Message::text(m.clone())) {
-                        Ok(_) => l2.lock().unwrap().push((Dir::Out, m)),
-                        Err(e) => l2.lock().unwrap().push((Dir::Err, format!("Send failed: {e}"))),
+                        Ok(_) => l2
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .push((Dir::Out, m)),
+                        Err(e) => l2
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .push((Dir::Err, format!("Send failed: {e}"))),
                     }
                 }
                 match ws.read() {
-                    Ok(Message::Text(t)) => l2.lock().unwrap().push((Dir::In, t.to_string())),
+                    Ok(Message::Text(t)) => l2
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push((Dir::In, t.to_string())),
                     Ok(Message::Binary(b)) => l2
                         .lock()
-                        .unwrap()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .push((Dir::In, format!("<{} bytes binary>", b.len()))),
                     Ok(Message::Close(f)) => {
-                        l2.lock().unwrap().push((
+                        l2.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((
                             Dir::Info,
                             format!(
                                 "Closed by server{}",
@@ -119,14 +132,18 @@ impl WsConn {
                     Err(tungstenite::Error::Io(e))
                         if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
                     Err(e) => {
-                        l2.lock().unwrap().push((Dir::Err, format!("{e}")));
+                        l2.lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .push((Dir::Err, format!("{e}")));
                         break;
                     }
                 }
             }
             let _ = ws.close(None);
             o2.store(false, Ordering::SeqCst);
-            l2.lock().unwrap().push((Dir::Info, "Disconnected".into()));
+            l2.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push((Dir::Info, "Disconnected".into()));
         });
         WsConn {
             tx,
@@ -168,12 +185,16 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert!(c.open.load(Ordering::SeqCst), "{:?}", c.log.lock().unwrap());
+        assert!(
+            c.open.load(Ordering::SeqCst),
+            "{:?}",
+            c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        );
         c.send("hello".into());
         for _ in 0..50 {
             if c.log
                 .lock()
-                .unwrap()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .iter()
                 .any(|(d, m)| matches!(d, Dir::In) && m == "echo:hello")
             {
@@ -181,6 +202,9 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!("no echo: {:?}", c.log.lock().unwrap());
+        panic!(
+            "no echo: {:?}",
+            c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        );
     }
 }
