@@ -84,7 +84,7 @@ automatically.
 - If upstream changes licence terms, a sync PR must be blocked until a human has re-checked what may be reused (see `NOTICE`).
 
 ## Debug screenshots
-`INSOMNIA_SHOT=<dir> INSOMNIA_SCENES=get,params,prefs ./target/debug/insomnia-rs` renders the named scenes offscreen to PNGs (see `debug_scene` in `src/app.rs`) and exits. Needs gpui's `test-support` feature, which is enabled in Cargo.toml.
+`cargo run --features screenshots` with `INSOMNIA_SHOT=<dir> INSOMNIA_SCENES=get,params,prefs` renders the named scenes offscreen to PNGs (see `debug_scene` in `src/app.rs`) and exits. The `screenshots` feature enables gpui's `test-support`; default and release builds leave it out. Not yet working on Linux: gpui's `render_to_image` is only implemented on macOS.
 
 ## License
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.

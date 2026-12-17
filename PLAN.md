@@ -3,8 +3,10 @@
 Everything still to do on this project, in priority order. Work top to bottom; each phase ends with a
 "done when" check. `[ ]` = open, `[x]` = done.
 
-Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1.0. 31 unit/integration tests pass.
-`cargo clippy` reports ~60 warnings. No CI. Nothing has been pushed to GitHub yet. Test coverage has never been measured.
+Current state (for reference): ~13k lines of Rust on gpui 0.3 + gpui-component 1.0, pinned to nightly-2026-12-16 (gpui needs it).
+51 unit tests pass. `cargo clippy --all-targets -- -D warnings` passes with restriction lints. `cargo deny check` passes.
+CI workflow covers Linux, macOS and Windows but has only run locally. Work is pushed to `claude/gracious-tesla-5gfhyf`, not `main`.
+Line coverage baseline is 24.17%. The GUI window does not render under Xvfb on Linux yet (see Phase 6 / Phase 3.4 notes).
 
 ---
 
@@ -41,7 +43,7 @@ Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1
       `src/ws.rs`, `src/mock.rs`).
 - [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes (`cargo audit` still open).
 - [ ] Spell/typo check (`typos`) and a markdown lint for README/PLAN.
-- [ ] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`.
+- [x] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`. — `lefthook.yml` committed (run `lefthook install` to activate; not yet exercised).
 
 **Done when:** `cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo deny check` all exit 0.
 
@@ -149,7 +151,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       (e.g. the OAuth browser opener is currently `true` under `cfg(test)` — make it injectable).
 
 ### 3.3 Unit tests per module (current → target 100%)
-- [ ] `model.rs`: serde defaults/migrations (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
+- [~] `model.rs` (13 tests added: tree ops, env merge, interpolate edge cases, tags, iso8601; serde migrations still open):  (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
       (unterminated, nested, unicode, tags), `merged_env`, `Workspace` tree ops (`move_item` cycles, `duplicate_item`, `remove_item`).
 - [ ] `http.rs`: every auth type, body kind, redirect policy, proxy/no-proxy matching, cookie jar, gzip, timeouts, digest `qop`/`algorithm`
       variants, OAuth2 grants incl. refresh/expiry and error bodies, multipart, `from_curl`/`to_curl` round-trips, `json_filter` grammar.
@@ -160,7 +162,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [ ] `grpc.rs`: unary, server-streaming, error statuses, metadata, TLS, invalid proto, missing method, JSON↔proto edge cases (oneof, maps, enums,
       well-known types).
 - [ ] `mock.rs`: route matching precedence, `:param`/`*`, methods, bad requests, concurrent connections, start/stop on a busy port.
-- [ ] `ui.rs`: `Pal::from_theme` for every bundled theme, `hex`, formatters (`format_time/size/time_ago`), `method_color/pill` for every method.
+- [~] `ui.rs` (7 tests added: formatters, `time_ago`, colours, every theme builds; `Pal::from_theme` for every theme done):  `hex`, formatters (`format_time/size/time_ago`), `method_color/pill` for every method.
 - [ ] `app` logic: pill/autocomplete (`pillify`, `env_paths`, accept/replace caret maths with multibyte text), tab-validity rules per request
       type, send dispatch per `ReqProto`, runner skipping non-HTTP, git sync (against a temp repo with a local bare remote for push/pull),
       env diff, history cap, cancel/generation logic.
