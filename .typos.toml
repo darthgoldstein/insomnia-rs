@@ -1,3 +1,10 @@
 # Spelling checks for code, docs and PLAN.md. Run with `typos`.
 [default]
 extend-ignore-re = ["(?i)insomnia", "(?i)gpui"]
+
+[default.extend-words]
+# Intentional tokens: id prefix, a short path variable, test byte strings, and "PN" (part number) in docs.
+wrk = "wrk"
+pn = "pn"
+PN = "PN"
+fo = "fo"
