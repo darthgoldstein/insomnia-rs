@@ -1,0 +1,9 @@
+# Thresholds for the complexity lints. They apply to new code; the large existing modules are split in Phase 3.2.
+cognitive-complexity-threshold = 30
+too-many-lines-threshold = 200
+too-many-arguments-threshold = 8
+type-complexity-threshold = 300
+disallowed-methods = [
+    { path = "std::env::set_var", reason = "not thread-safe; pass configuration explicitly" },
+    { path = "std::env::remove_var", reason = "not thread-safe; pass configuration explicitly" },
+]
