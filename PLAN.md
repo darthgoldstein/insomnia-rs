@@ -22,109 +22,6 @@ Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1
 
 ---
 
-## Phase 1 — Remove Insomnia / Kong business and brand content
-
-Goal: a clean-room, generically-named API client that can be published without trademark or licensing problems.
-Compatibility with *Insomnia file formats and script API* is a feature and is kept (see "Keep" below).
-
-### 1.1 Pick a product name
-- [ ] Choose a new name and crate/binary name (placeholder: `restler`). Check it is free on crates.io, GitHub and as a trademark.
-- [ ] Rename crate in `Cargo.toml`, binary, window title, macOS menu title (`src/main.rs`), About dialog, README.
-- [ ] Rename data directory from `~/Library/Application Support/insomnia-rs/` to the new name **with a one-time
-      migration** that moves the old directory (`data.json`, `plugins/`) so existing users lose nothing.
-- [ ] Rename env vars `INSOMNIA_SHOT`, `INSOMNIA_SCENES`, `INSOMNIA_DEBUG_FONTS` to the new prefix (and update README).
-- [ ] Rename git-sync file suffix `<name>.insomnia.json` (`src/app.rs`) to `<name>.collection.json`; keep reading the old suffix.
-- [ ] Rename temp dir prefix `insomnia-grpc-*` in `src/grpc.rs` tests and the `User-Agent` string (`insomnia-rs/0.1.0`).
-
-### 1.2 Remove the logo and look-alike branding
-- [ ] Replace the purple-disc/crescent mark (`logo()` in `src/views.rs`) with an original logo; replace the dashboard
-      and empty-state artwork.
-- [ ] Create an original app icon (`.icns`) for the bundle (Phase 5).
-- [ ] Decide on the colour identity: the default theme's accent purple is Insomnia's brand colour. Either ship a distinct default
-      palette or keep the neutral dark/light themes only.
-- [ ] Review the 18 bundled themes (`assets/themes.json`, generated from Insomnia's `plugins/themes`). Keep only themes that are
-      generic or clearly licensed (Solarized, Dracula-style palettes are fine with attribution); drop or rename anything
-      that is Insomnia-specific (e.g. "Insomnia Default", "Designer", "Purple", "Pollen"…) or re-create originals.
-- [ ] Remove the git-ignored Insomnia source dependency from tooling (`scratchpad/th/dump.mjs` was a one-off; do not commit it).
-
-### 1.3 Remove copied code/design that is Kong's
-- [ ] Audit every file that was "ported from" Insomnia (`src/ui.rs` design tokens ported from `ui/css/main.css`,
-      `src/views.rs` Tailwind class mapping from `routes/organization.tsx`, `src/icons.rs` layout) and either rewrite from
-      scratch or keep with the Apache-2.0 notice (Insomnia core is Apache-2.0; confirm per file/commit and keep `NOTICE`).
-- [x] `LICENSE-APACHE` + `LICENSE-MIT` added (dual `MIT OR Apache-2.0`, `license` set in `Cargo.toml`, README section). Copyright line is
-      "insomnia-rs contributors" — update to the final project name/holder in Phase 1.
-- [ ] Add a `NOTICE`/`THIRD_PARTY_LICENSES.md` covering: ported
-      Apache-2.0 material, FontAwesome Free (`assets/fa-solid-900.ttf`: icons CC BY 4.0, font OFL 1.1 — attribution required),
-      every crate licence (generate with `cargo about`/`cargo deny`).
-- [ ] Remove "modelled on Insomnia" / "ported from Insomnia" wording from the UI strings, doc comments and README; describe
-      compatibility factually ("imports Insomnia v4 exports") instead.
-- [ ] Remove the product-specific UI that only makes sense for Kong's business: "Local Project" naming copied from Insomnia's
-      org/project model, the (inert) cloud/team/sign-in affordances, "Preferences" sections for cloud features, and any
-      Insomnia-specific upsell or documentation links.
-- [ ] Remove Insomnia-specific copy in the Docs/About/Import dialogs (`src/overlays.rs`).
-
-### 1.4 Keep (deliberate compatibility, not business content)
-- Import/export of the Insomnia v4 format, Postman, HAR, OpenAPI, cURL — keep; label by format name only.
-- The `insomnia.*` / `pm.*` scripting object and `{% %}` / `{{ _.x }}` template syntax — keep as a compatibility layer,
-  but expose a neutral primary alias (e.g. `api.*`) and document `insomnia`/`pm` as aliases.
-- Plugin shape (`requestHooks`, `responseHooks`, `templateTags`) — keep; document it as our own spec.
-
-**Done when:** `grep -ri "insomnia\|kong"` over `src/ assets/ README.md Cargo.toml .github/` only hits the
-compat code paths listed above, and a first-time user cannot mistake the app for Insomnia.
-
----
-
-## Phase 1b — Rewrite the README (do right after the rename)
-
-The current README is a developer scratchpad. Replace it with a proper project README. It must contain:
-
-- [ ] **Title, one-line description, status badge** (CI, coverage, licence) and a screenshot/GIF of the app (generated with the screenshot hook).
-- [ ] **Motive / why this exists** — written honestly: an experiment to see how far an AI agent can take a from-scratch, native,
-      GPU-rendered (gpui) API client in Rust that is compatible with the common Insomnia/Postman workflow, without Electron. State what it is
-      for (fast native HTTP/WebSocket/gRPC client, local-first, git-based sync) and what it is *not* (a drop-in replacement for the commercial product,
-      no cloud/team features).
-- [ ] **AI-built disclosure**, prominent and near the top (not buried):
-  - [ ] State plainly that the code was written by an AI coding agent (Claude, via Claude Code) under human direction, and name the human maintainer's role
-        (requirements, review, decisions).
-  - [ ] Explain what that means for users: it has not had a security audit, may contain bugs the tests do not cover, should not yet be trusted with
-        production secrets, and the test/coverage status is published in the CI badge rather than claimed in prose.
-  - [ ] Explain what that means for contributors: AI-assisted PRs are welcome but must be reviewed, tested and disclosed; link `CONTRIBUTING.md`.
-  - [ ] **AI resource disclosure** — a section in the README (and a `docs/ai-usage.md` it links to) stating what the build cost in AI
-        resources, so readers can judge the work and reproduce the cost estimate:
-    - [ ] Number of agent sessions, the model(s) used (exact model IDs, with the dates each was used), and whether any fallback or
-          model switch happened during a session.
-    - [ ] Total input, output and cached tokens per model, taken from the session logs or the usage dashboard, not estimated from memory.
-    - [ ] Estimated cost in USD at the list price on the day of use (with the price source linked), and the subscription plan, if any.
-    - [ ] Wall-clock time and number of agent-driven commits/PRs, plus the human hours spent on review, direction and testing.
-    - [ ] What the agent did and did not do (e.g. agent wrote most code; a human ran the signing and store submissions), in one table.
-    - [ ] A short "how to update this section" note: a script or checklist that regenerates the numbers at each release, so the figures
-          stay current instead of frozen at the first release.
-    - [ ] Mirror the same summary in the About dialog and `CONTRIBUTING.md` (linked, not repeated in full).
-    - [ ] Keep the numbers honest: state when a figure is an estimate, and never omit the token totals because they look large.
-  - [ ] Note that it is an independent project, **not affiliated with, endorsed by, or sponsored by Kong Inc. or the Insomnia project**, and that
-        "Insomnia" is a trademark of its owner (only referenced for file-format compatibility).
-- [ ] **Features** list, split into *Done*, *Partial* and *Not planned* (mirrors PLAN.md Phase 5), with no overclaiming.
-- [ ] **Requirements** — macOS version, Rust toolchain (edition 2024, pinned via `rust-toolchain.toml`), Xcode Command Line Tools vs full Xcode
-      (the `runtime_shaders` Metal fallback), network access for first build, disk space (a debug `target/` is ~18 GB — say so).
-- [ ] **How to run** — `cargo run` (debug) and `cargo run --release`, where data is stored (`~/Library/Application Support/<name>/`), how to reset it,
-      keyboard shortcuts table, how to add plugins, how to open an existing Insomnia/Postman/HAR/OpenAPI export.
-- [ ] **How to build** — debug vs release, universal binary, building the `.app`/`.dmg` (links to the Phase 5.4 script), cross-checking with
-      `cargo build --locked`, common build errors and fixes (Metal shader tooling, linker memory, `test-support` feature).
-- [ ] **How to test** — `cargo test`, `cargo clippy`, `cargo fmt --check`, `cargo llvm-cov`, running the headless screenshot hook
-      (`<PREFIX>_SHOT`/`<PREFIX>_SCENES` and the scene list, with the warning that it must never touch real user data).
-- [ ] **Project layout** — one line per module (`model`, `http`, `io`, `codegen`, `script`, `plugins`, `ws`, `grpc`, `mock`, `ui`, `app`, `views`, `overlays`).
-- [ ] **Compatibility** — which import/export formats and script-API aliases are supported, and the known differences from Insomnia.
-- [ ] **Security & privacy** — data stays local, nothing is sent anywhere except the requests the user makes, link `SECURITY.md`.
-- [ ] **Contributing, licence, third-party notices, acknowledgements** (gpui/Zed, gpui-component, FontAwesome, reqwest, tonic, boa, etc.).
-- [ ] Keep README and PLAN.md in sync: PLAN.md is the roadmap, README is what exists today; CI fails if the README's "How to build/test"
-      commands do not run (a `readme-commands` job executes the fenced commands marked `<!-- ci -->`).
-- [ ] Add the AI-disclosure note to the **About dialog**, the **release notes template** and `CONTRIBUTING.md` so it is consistent everywhere.
-
-**Done when:** a stranger can clone the repo, follow the README top to bottom on a clean Mac, run and build the app, understand why it exists,
-and cannot miss that it was built by AI.
-
----
-
 ## Phase 2 — Linting and formatting (zero warnings)
 
 - [x] Add `rustfmt.toml` (`max_width = 120`, `edition = "2024"`) and run `cargo fmt --all` once; commit alone.
@@ -482,11 +379,122 @@ on the matching platform, and `cargo install <name>` builds it from crates.io.
 
 ---
 
+## Phase 6 — Rebrand and de-branding (LAST)
+
+Deferred on purpose: the project keeps the name `insomnia-rs` until every feature in Phases 0–5 is done. Window title and menu
+now read `insomnia-rs`. The new name, icon and copy are chosen at the end of the roadmap, and this phase is the last thing before release.
+
+### Original Phase 1 — Remove Insomnia / Kong business and brand content
+
+Goal: a clean-room, generically-named API client that can be published without trademark or licensing problems.
+Compatibility with *Insomnia file formats and script API* is a feature and is kept (see "Keep" below).
+
+#### 1.1 Pick a product name
+- [ ] Choose a new name and crate/binary name (placeholder: `restler`). Check it is free on crates.io, GitHub and as a trademark.
+- [ ] Rename crate in `Cargo.toml`, binary, window title, macOS menu title (`src/main.rs`), About dialog, README.
+- [ ] Rename data directory from `~/Library/Application Support/insomnia-rs/` to the new name **with a one-time
+      migration** that moves the old directory (`data.json`, `plugins/`) so existing users lose nothing.
+- [ ] Rename env vars `INSOMNIA_SHOT`, `INSOMNIA_SCENES`, `INSOMNIA_DEBUG_FONTS` to the new prefix (and update README).
+- [ ] Rename git-sync file suffix `<name>.insomnia.json` (`src/app.rs`) to `<name>.collection.json`; keep reading the old suffix.
+- [ ] Rename temp dir prefix `insomnia-grpc-*` in `src/grpc.rs` tests and the `User-Agent` string (`insomnia-rs/0.1.0`).
+
+#### 1.2 Remove the logo and look-alike branding
+- [ ] Replace the purple-disc/crescent mark (`logo()` in `src/views.rs`) with an original logo; replace the dashboard
+      and empty-state artwork.
+- [ ] Create an original app icon (`.icns`) for the bundle (Phase 5).
+- [ ] Decide on the colour identity: the default theme's accent purple is Insomnia's brand colour. Either ship a distinct default
+      palette or keep the neutral dark/light themes only.
+- [ ] Review the 18 bundled themes (`assets/themes.json`, generated from Insomnia's `plugins/themes`). Keep only themes that are
+      generic or clearly licensed (Solarized, Dracula-style palettes are fine with attribution); drop or rename anything
+      that is Insomnia-specific (e.g. "Insomnia Default", "Designer", "Purple", "Pollen"…) or re-create originals.
+- [ ] Remove the git-ignored Insomnia source dependency from tooling (`scratchpad/th/dump.mjs` was a one-off; do not commit it).
+
+#### 1.3 Remove copied code/design that is Kong's
+- [ ] Audit every file that was "ported from" Insomnia (`src/ui.rs` design tokens ported from `ui/css/main.css`,
+      `src/views.rs` Tailwind class mapping from `routes/organization.tsx`, `src/icons.rs` layout) and either rewrite from
+      scratch or keep with the Apache-2.0 notice (Insomnia core is Apache-2.0; confirm per file/commit and keep `NOTICE`).
+- [x] `LICENSE-APACHE` + `LICENSE-MIT` added (dual `MIT OR Apache-2.0`, `license` set in `Cargo.toml`, README section). Copyright line is
+      "insomnia-rs contributors" — update to the final project name/holder in Phase 1.
+- [ ] Add a `NOTICE`/`THIRD_PARTY_LICENSES.md` covering: ported
+      Apache-2.0 material, FontAwesome Free (`assets/fa-solid-900.ttf`: icons CC BY 4.0, font OFL 1.1 — attribution required),
+      every crate licence (generate with `cargo about`/`cargo deny`).
+- [ ] Remove "modelled on Insomnia" / "ported from Insomnia" wording from the UI strings, doc comments and README; describe
+      compatibility factually ("imports Insomnia v4 exports") instead.
+- [ ] Remove the product-specific UI that only makes sense for Kong's business: "Local Project" naming copied from Insomnia's
+      org/project model, the (inert) cloud/team/sign-in affordances, "Preferences" sections for cloud features, and any
+      Insomnia-specific upsell or documentation links.
+- [ ] Remove Insomnia-specific copy in the Docs/About/Import dialogs (`src/overlays.rs`).
+
+#### 1.4 Keep (deliberate compatibility, not business content)
+- Import/export of the Insomnia v4 format, Postman, HAR, OpenAPI, cURL — keep; label by format name only.
+- The `insomnia.*` / `pm.*` scripting object and `{% %}` / `{{ _.x }}` template syntax — keep as a compatibility layer,
+  but expose a neutral primary alias (e.g. `api.*`) and document `insomnia`/`pm` as aliases.
+- Plugin shape (`requestHooks`, `responseHooks`, `templateTags`) — keep; document it as our own spec.
+
+**Done when:** `grep -ri "insomnia\|kong"` over `src/ assets/ README.md Cargo.toml .github/` only hits the
+compat code paths listed above, and a first-time user cannot mistake the app for Insomnia.
+
+---
+
+### Original Phase 1b — Rewrite the README (do right after the rename)
+
+The current README is a developer scratchpad. Replace it with a proper project README. It must contain:
+
+- [ ] **Title, one-line description, status badge** (CI, coverage, licence) and a screenshot/GIF of the app (generated with the screenshot hook).
+- [ ] **Motive / why this exists** — written honestly: an experiment to see how far an AI agent can take a from-scratch, native,
+      GPU-rendered (gpui) API client in Rust that is compatible with the common Insomnia/Postman workflow, without Electron. State what it is
+      for (fast native HTTP/WebSocket/gRPC client, local-first, git-based sync) and what it is *not* (a drop-in replacement for the commercial product,
+      no cloud/team features).
+- [ ] **AI-built disclosure**, prominent and near the top (not buried):
+  - [ ] State plainly that the code was written by an AI coding agent (Claude, via Claude Code) under human direction, and name the human maintainer's role
+        (requirements, review, decisions).
+  - [ ] Explain what that means for users: it has not had a security audit, may contain bugs the tests do not cover, should not yet be trusted with
+        production secrets, and the test/coverage status is published in the CI badge rather than claimed in prose.
+  - [ ] Explain what that means for contributors: AI-assisted PRs are welcome but must be reviewed, tested and disclosed; link `CONTRIBUTING.md`.
+  - [ ] **AI resource disclosure** — a section in the README (and a `docs/ai-usage.md` it links to) stating what the build cost in AI
+        resources, so readers can judge the work and reproduce the cost estimate:
+    - [ ] Number of agent sessions, the model(s) used (exact model IDs, with the dates each was used), and whether any fallback or
+          model switch happened during a session.
+    - [ ] Total input, output and cached tokens per model, taken from the session logs or the usage dashboard, not estimated from memory.
+    - [ ] Estimated cost in USD at the list price on the day of use (with the price source linked), and the subscription plan, if any.
+    - [ ] Wall-clock time and number of agent-driven commits/PRs, plus the human hours spent on review, direction and testing.
+    - [ ] What the agent did and did not do (e.g. agent wrote most code; a human ran the signing and store submissions), in one table.
+    - [ ] A short "how to update this section" note: a script or checklist that regenerates the numbers at each release, so the figures
+          stay current instead of frozen at the first release.
+    - [ ] Mirror the same summary in the About dialog and `CONTRIBUTING.md` (linked, not repeated in full).
+    - [ ] Keep the numbers honest: state when a figure is an estimate, and never omit the token totals because they look large.
+  - [ ] Note that it is an independent project, **not affiliated with, endorsed by, or sponsored by Kong Inc. or the Insomnia project**, and that
+        "Insomnia" is a trademark of its owner (only referenced for file-format compatibility).
+- [ ] **Features** list, split into *Done*, *Partial* and *Not planned* (mirrors PLAN.md Phase 5), with no overclaiming.
+- [ ] **Requirements** — macOS version, Rust toolchain (edition 2024, pinned via `rust-toolchain.toml`), Xcode Command Line Tools vs full Xcode
+      (the `runtime_shaders` Metal fallback), network access for first build, disk space (a debug `target/` is ~18 GB — say so).
+- [ ] **How to run** — `cargo run` (debug) and `cargo run --release`, where data is stored (`~/Library/Application Support/<name>/`), how to reset it,
+      keyboard shortcuts table, how to add plugins, how to open an existing Insomnia/Postman/HAR/OpenAPI export.
+- [ ] **How to build** — debug vs release, universal binary, building the `.app`/`.dmg` (links to the Phase 5.4 script), cross-checking with
+      `cargo build --locked`, common build errors and fixes (Metal shader tooling, linker memory, `test-support` feature).
+- [ ] **How to test** — `cargo test`, `cargo clippy`, `cargo fmt --check`, `cargo llvm-cov`, running the headless screenshot hook
+      (`<PREFIX>_SHOT`/`<PREFIX>_SCENES` and the scene list, with the warning that it must never touch real user data).
+- [ ] **Project layout** — one line per module (`model`, `http`, `io`, `codegen`, `script`, `plugins`, `ws`, `grpc`, `mock`, `ui`, `app`, `views`, `overlays`).
+- [ ] **Compatibility** — which import/export formats and script-API aliases are supported, and the known differences from Insomnia.
+- [ ] **Security & privacy** — data stays local, nothing is sent anywhere except the requests the user makes, link `SECURITY.md`.
+- [ ] **Contributing, licence, third-party notices, acknowledgements** (gpui/Zed, gpui-component, FontAwesome, reqwest, tonic, boa, etc.).
+- [ ] Keep README and PLAN.md in sync: PLAN.md is the roadmap, README is what exists today; CI fails if the README's "How to build/test"
+      commands do not run (a `readme-commands` job executes the fenced commands marked `<!-- ci -->`).
+- [ ] Add the AI-disclosure note to the **About dialog**, the **release notes template** and `CONTRIBUTING.md` so it is consistent everywhere.
+
+**Done when:** a stranger can clone the repo, follow the README top to bottom on a clean Mac, run and build the app, understand why it exists,
+and cannot miss that it was built by AI.
+
+---
+
+
+---
+
 ## Suggested order of work
 
 1. Phase 0 (push) → 2. Phase 2 (fmt + clippy to zero; quick win, unblocks CI) → 3. Phase 4 CI skeleton (fmt/clippy/test only) →
-4. Phase 1 (rename + de-brand, while the codebase is still small enough to sweep) → Phase 1b (README) → 5. Phase 3 refactor + tests, ratcheting coverage in CI →
-6. Phase 5 features and hardening, each with tests at 100% from day one → 7. Phase 4 release/signing → first tagged release.
+4. Phase 2b static analysis → 5. Phase 3 refactor + tests, ratcheting coverage in CI → 6. Phase 5 features, hardening, benchmarks and packaging,
+each with tests at 100% from day one → 7. Phase 4 release/signing → 8. Phase 6 rebrand and README (last) → first tagged release.
 
 ## Definition of done for the project
 

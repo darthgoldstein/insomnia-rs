@@ -47,11 +47,11 @@ fn main() {
 
         cx.set_menus(vec![
             Menu {
-                name: "Insomnia".into(),
+                name: "insomnia-rs".into(),
                 items: vec![
                     MenuItem::action("Preferences…", OpenSettings),
                     MenuItem::separator(),
-                    MenuItem::action("Quit Insomnia", Quit),
+                    MenuItem::action("Quit insomnia-rs", Quit),
                 ],
                 disabled: false,
             },
@@ -88,7 +88,7 @@ fn main() {
                 cx,
             ))),
             titlebar: Some(TitlebarOptions {
-                title: Some("Insomnia".into()),
+                title: Some("insomnia-rs".into()),
                 ..Default::default()
             }),
             ..Default::default()
