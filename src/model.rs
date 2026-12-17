@@ -559,6 +559,7 @@ impl Data {
 
     pub fn save(&self) {
         // the offscreen screenshot hook must never touch the user's real data
+        #[cfg(feature = "screenshots")]
         if std::env::var_os("INSOMNIA_SHOT").is_some() {
             return;
         }

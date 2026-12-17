@@ -22,6 +22,8 @@ allow = [
     "0BSD",
     "Unlicense",
     "MPL-2.0",
+    # Permissive data licence (CDLA), used by a transitive certificate-root dependency.
+    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.9
 

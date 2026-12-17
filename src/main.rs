@@ -105,6 +105,7 @@ fn main() {
             let view = cx.new(|cx| Insomnia::new(window, cx));
             let focus = view.read(cx).focus.clone();
             window.focus(&focus, cx);
+            #[cfg(feature = "screenshots")]
             if let Ok(dir) = std::env::var("INSOMNIA_SHOT") {
                 // Debug: apply each scene in INSOMNIA_SCENES (comma-separated), render offscreen to <dir>/<n>-<scene>.png, then exit.
                 let scenes: Vec<String> = std::env::var("INSOMNIA_SCENES")

@@ -1869,6 +1869,7 @@ impl Insomnia {
     }
 
     /// Debug helper for offscreen screenshots: apply a named scene.
+    #[cfg(feature = "screenshots")]
     pub fn debug_scene(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(
             name,
