@@ -148,6 +148,9 @@ fn main() {
                                 .take(24)
                                 .collect();
                             let path = format!("{dir}/{n:02}-{safe}.png");
+                            // Ask for a fresh frame so the capture shows this scene, not the previous one.
+                            cx.update(|window, _| window.refresh()).ok();
+                            cx.background_executor().timer(std::time::Duration::from_millis(400)).await;
                             cx.update(|window, _| match window.render_to_image() {
                                 Ok(img) => {
                                     img.save(&path).ok();

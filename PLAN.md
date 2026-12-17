@@ -6,7 +6,7 @@ Everything still to do on this project, in priority order. Work top to bottom; e
 Current state (for reference): ~13k lines of Rust on gpui 0.3 + gpui-component 1.0, pinned to nightly-2026-12-16 (gpui needs it).
 51 unit tests pass. `cargo clippy --all-targets -- -D warnings` passes with restriction lints. `cargo deny check` passes.
 CI workflow covers Linux, macOS and Windows but has only run locally. Work is pushed to `claude/gracious-tesla-5gfhyf`, not `main`.
-Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard and request view verified by screenshot). Known Linux bug: the `prefs` scene captures black.
+Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard and request view verified by screenshot). Known Linux bug: screenshots under Xvfb are unreliable. Scenes after a modal often capture black or noise (`prefs`, `env`), and `get` sometimes does too. A window refresh before each capture helps but does not fix it. Suspect the software-Vulkan presentation path (lavapipe) rather than app layout; next step is to try a GL backend or a real GPU and compare.
 
 ---
 
