@@ -20,18 +20,40 @@ pub fn sp(n: f32) -> Pixels {
 }
 
 // --padding-* / --line-height-* / --radius-*
-pub fn pad_md() -> Pixels { rem(1.2) }
-pub fn pad_sm() -> Pixels { rem(0.6) }
-pub fn pad_xs() -> Pixels { rem(0.4) }
-pub fn lh_sm() -> Pixels { rem(2.88) }
-pub fn lh_xs() -> Pixels { rem(2.448) }
-pub fn lh_xxs() -> Pixels { rem(2.08) }
-pub fn lh_md() -> Pixels { rem(3.6) }
+pub fn pad_md() -> Pixels {
+    rem(1.2)
+}
+pub fn pad_sm() -> Pixels {
+    rem(0.6)
+}
+pub fn pad_xs() -> Pixels {
+    rem(0.4)
+}
+pub fn lh_sm() -> Pixels {
+    rem(2.88)
+}
+pub fn lh_xs() -> Pixels {
+    rem(2.448)
+}
+pub fn lh_xxs() -> Pixels {
+    rem(2.08)
+}
+pub fn lh_md() -> Pixels {
+    rem(3.6)
+}
 // font sizes (--font-size-*)
-pub fn fs_xs() -> Pixels { rem(0.7692) }
-pub fn fs_sm() -> Pixels { rem(0.923) }
-pub fn fs_lg() -> Pixels { rem(1.1538) }
-pub fn fs_xl() -> Pixels { rem(1.4615) }
+pub fn fs_xs() -> Pixels {
+    rem(0.7692)
+}
+pub fn fs_sm() -> Pixels {
+    rem(0.923)
+}
+pub fn fs_lg() -> Pixels {
+    rem(1.1538)
+}
+pub fn fs_xl() -> Pixels {
+    rem(1.4615)
+}
 pub const MONO: &str = "Menlo";
 
 #[derive(Clone, Copy)]
@@ -58,7 +80,6 @@ pub struct Pal {
     pub border: Hsla,
     pub hover: Hsla,
     pub active: Hsla,
-    pub input: Hsla,
     // semantic colours (--color-*) and their foregrounds (--color-font-*)
     pub accent: Hsla,
     pub accent_text: Hsla,
@@ -77,7 +98,13 @@ fn c(x: u32) -> Hsla {
 
 fn gray(a: f32) -> Hsla {
     // rgba(130,130,130,a)
-    let r: Hsla = Rgba { r: 130. / 255., g: 130. / 255., b: 130. / 255., a }.into();
+    let r: Hsla = Rgba {
+        r: 130. / 255.,
+        g: 130. / 255.,
+        b: 130. / 255.,
+        a,
+    }
+    .into();
     r
 }
 
@@ -115,7 +142,13 @@ fn hexc(s: &str) -> Hsla {
     let h = s.trim_start_matches('#');
     let v = u32::from_str_radix(h, 16).unwrap_or(0);
     if h.len() == 8 {
-        Rgba { r: ((v >> 24) & 255) as f32 / 255., g: ((v >> 16) & 255) as f32 / 255., b: ((v >> 8) & 255) as f32 / 255., a: (v & 255) as f32 / 255. }.into()
+        Rgba {
+            r: ((v >> 24) & 255) as f32 / 255.,
+            g: ((v >> 16) & 255) as f32 / 255.,
+            b: ((v >> 8) & 255) as f32 / 255.,
+            a: (v & 255) as f32 / 255.,
+        }
+        .into()
     } else {
         rgb(v).into()
     }
@@ -147,9 +180,12 @@ impl Pal {
             border: hl.3,
             hover: hl.1,
             active: hl.2,
-            input: hexc(&t.bg),
             accent,
-            accent_text: if luminance(accent) > 0.62 { c(0x000000) } else { c(0xffffff) },
+            accent_text: if luminance(accent) > 0.62 {
+                c(0x000000)
+            } else {
+                c(0xffffff)
+            },
             success: hexc(&t.success),
             notice: hexc(&t.notice),
             warning: hexc(&t.warning),
@@ -187,7 +223,6 @@ impl Pal {
                 border: hl.3,
                 hover: hl.1,
                 active: hl.2,
-                input: c(0x2C2C2C),
                 accent: c(0xa896ff),
                 accent_text: c(0xffffff),
                 success: c(0x7ecf2b),
@@ -196,7 +231,12 @@ impl Pal {
                 danger: c(0xff5631),
                 info: c(0x46c1e6),
                 font_on_color: c(0xffffff),
-                overlay: Hsla::from(Rgba { r: 30. / 255., g: 30. / 255., b: 30. / 255., a: 0.8 }),
+                overlay: Hsla::from(Rgba {
+                    r: 30. / 255.,
+                    g: 30. / 255.,
+                    b: 30. / 255.,
+                    a: 0.8,
+                }),
             }
         } else {
             // plugins/themes/studio-light.ts over the base theme
@@ -217,7 +257,6 @@ impl Pal {
                 border: hl.3,
                 hover: hl.1,
                 active: hl.2,
-                input: c(0xffffff),
                 accent: c(0x6030BF),
                 accent_text: c(0xffffff),
                 success: c(0x3d9c62),
@@ -226,7 +265,12 @@ impl Pal {
                 danger: c(0xda5b56),
                 info: c(0x003052),
                 font_on_color: c(0xffffff),
-                overlay: Hsla::from(Rgba { r: 230. / 255., g: 240. / 255., b: 250. / 255., a: 0.8 }),
+                overlay: Hsla::from(Rgba {
+                    r: 230. / 255.,
+                    g: 240. / 255.,
+                    b: 250. / 255.,
+                    a: 0.8,
+                }),
             }
         }
     }
@@ -236,7 +280,12 @@ impl Pal {
     pub fn method_pill(&self, m: &str) -> (Hsla, Hsla) {
         let darken = |h: Hsla| -> Hsla {
             let r = h.to_rgb();
-            Hsla::from(Rgba { r: r.r * 0.6, g: r.g * 0.6, b: r.b * 0.6, a: 1.0 })
+            Hsla::from(Rgba {
+                r: r.r * 0.6,
+                g: r.g * 0.6,
+                b: r.b * 0.6,
+                a: 1.0,
+            })
         };
         match m.to_uppercase().as_str() {
             "GET" | "QUERY" => (c(0x6B6296), c(0xffffff)),
@@ -385,7 +434,13 @@ pub fn plain_tag(label: impl Into<SharedString>, p: &Pal) -> Div {
 }
 
 /// Request/response pane tab (react-aria `Tab` classes from request-pane.tsx).
-pub fn tab_label(id: impl Into<ElementId>, label: impl Into<SharedString>, count: Option<usize>, active: bool, p: &Pal) -> Stateful<Div> {
+pub fn tab_label(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    count: Option<usize>,
+    active: bool,
+    p: &Pal,
+) -> Stateful<Div> {
     let (hl_sm, text) = (p.hl_sm, p.text);
     let mut d = div()
         .id(id)
@@ -404,23 +459,23 @@ pub fn tab_label(id: impl Into<ElementId>, label: impl Into<SharedString>, count
     } else {
         d.text_color(p.muted).hover(move |s| s.bg(hl_sm).text_color(text))
     };
-    if let Some(n) = count {
-        if n > 0 {
-            d = d.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .h(sp(6.))
-                    .min_w(sp(6.))
-                    .p(sp(1.))
-                    .rounded(sp(4.))
-                    .border_1()
-                    .border_color(p.muted)
-                    .text_size(fs_xs())
-                    .child(n.to_string()),
-            );
-        }
+    if let Some(n) = count
+        && n > 0
+    {
+        d = d.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(sp(6.))
+                .min_w(sp(6.))
+                .p(sp(1.))
+                .rounded(sp(4.))
+                .border_1()
+                .border_color(p.muted)
+                .text_size(fs_xs())
+                .child(n.to_string()),
+        );
     }
     d
 }
@@ -453,7 +508,11 @@ pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
         .cursor_pointer()
         .text_size(fs_xs());
     if on {
-        d = d.bg(p.accent).border_color(p.accent).text_color(p.accent_text).child(crate::icons::icon(crate::icons::Ic::Check, fs_xs()));
+        d = d
+            .bg(p.accent)
+            .border_color(p.accent)
+            .text_color(p.accent_text)
+            .child(crate::icons::icon(crate::icons::Ic::Check, fs_xs()));
     } else {
         d = d.border_color(p.hl_lg);
     }
@@ -462,7 +521,15 @@ pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
 
 pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
     let knob = div().size(px(12.)).rounded_full().bg(gpui::white());
-    let mut d = div().id(id).flex().items_center().w(px(30.)).h(px(16.)).px(px(2.)).rounded_full().cursor_pointer();
+    let mut d = div()
+        .id(id)
+        .flex()
+        .items_center()
+        .w(px(30.))
+        .h(px(16.))
+        .px(px(2.))
+        .rounded_full()
+        .cursor_pointer();
     if on {
         d = d.bg(p.success).justify_end();
     } else {
@@ -500,9 +567,13 @@ pub fn time_ago(secs_then: u64) -> String {
     }
 }
 
-
 /// Variants with a leading icon.
-pub fn primary_button_i(id: impl Into<ElementId>, ic: crate::icons::Ic, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+pub fn primary_button_i(
+    id: impl Into<ElementId>,
+    ic: crate::icons::Ic,
+    label: impl Into<SharedString>,
+    p: &Pal,
+) -> Stateful<Div> {
     let accent = p.accent;
     div()
         .id(id)
@@ -524,7 +595,12 @@ pub fn primary_button_i(id: impl Into<ElementId>, ic: crate::icons::Ic, label: i
         .child(label.into())
 }
 
-pub fn outline_button_i(id: impl Into<ElementId>, ic: crate::icons::Ic, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+pub fn outline_button_i(
+    id: impl Into<ElementId>,
+    ic: crate::icons::Ic,
+    label: impl Into<SharedString>,
+    p: &Pal,
+) -> Stateful<Div> {
     let hover = p.hl_xs;
     div()
         .id(id)
@@ -547,7 +623,12 @@ pub fn outline_button_i(id: impl Into<ElementId>, ic: crate::icons::Ic, label: i
         .child(label.into())
 }
 
-pub fn header_button_i(id: impl Into<ElementId>, ic: crate::icons::Ic, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+pub fn header_button_i(
+    id: impl Into<ElementId>,
+    ic: crate::icons::Ic,
+    label: impl Into<SharedString>,
+    p: &Pal,
+) -> Stateful<Div> {
     let hover = p.hl_xs;
     div()
         .id(id)

@@ -4,15 +4,14 @@ use bytes::{Buf, BufMut};
 use prost::Message;
 use prost_reflect::{DescriptorPool, DynamicMessage};
 use std::time::Instant;
-use tonic::codec::{Codec, DecodeBuf, Decoder, EncodeBuf, Encoder};
 use tonic::Status;
+use tonic::codec::{Codec, DecodeBuf, Decoder, EncodeBuf, Encoder};
 
 #[derive(Clone, Debug)]
 pub struct MethodInfo {
     /// "/pkg.Service/Method"
     pub path: String,
     pub label: String,
-    pub input: String,
     pub client_streaming: bool,
     pub server_streaming: bool,
 }
@@ -38,7 +37,6 @@ pub fn load_proto(path: &str) -> Result<(DescriptorPool, Vec<MethodInfo>), Strin
             methods.push(MethodInfo {
                 path: format!("/{}/{}", svc.full_name(), m.name()),
                 label: format!("{}/{}", svc.name(), m.name()),
-                input: m.input().full_name().to_string(),
                 client_streaming: m.is_client_streaming(),
                 server_streaming: m.is_server_streaming(),
             });
@@ -52,7 +50,9 @@ pub fn load_proto(path: &str) -> Result<(DescriptorPool, Vec<MethodInfo>), Strin
 
 /// A JSON skeleton for the request message of a method (default values for every field).
 pub fn request_template(pool: &DescriptorPool, path: &str) -> String {
-    let Some(m) = find_method(pool, path) else { return "{}".into() };
+    let Some(m) = find_method(pool, path) else {
+        return "{}".into();
+    };
     let msg = DynamicMessage::new(m.input());
     let opts = prost_reflect::SerializeOptions::new().skip_default_fields(false);
     let mut out = vec![];
@@ -113,11 +113,20 @@ fn to_json(msg: &DynamicMessage) -> String {
 }
 
 /// Blocking call (runs its own runtime on a dedicated thread).
-pub fn call(pool: DescriptorPool, path: String, address: String, json: String, metadata: Vec<(String, String)>) -> Result<GrpcResult, String> {
+pub fn call(
+    pool: DescriptorPool,
+    path: String,
+    address: String,
+    json: String,
+    metadata: Vec<(String, String)>,
+) -> Result<GrpcResult, String> {
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
-            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|e| e.to_string())?;
             rt.block_on(call_async(pool, path, address, json, metadata))
         })
         .map_err(|e| e.to_string())?
@@ -125,14 +134,21 @@ pub fn call(pool: DescriptorPool, path: String, address: String, json: String, m
         .map_err(|_| "gRPC worker crashed".to_string())?
 }
 
-async fn call_async(pool: DescriptorPool, path: String, address: String, json: String, metadata: Vec<(String, String)>) -> Result<GrpcResult, String> {
+async fn call_async(
+    pool: DescriptorPool,
+    path: String,
+    address: String,
+    json: String,
+    metadata: Vec<(String, String)>,
+) -> Result<GrpcResult, String> {
     let m = find_method(&pool, &path).ok_or_else(|| format!("method {path} not found in the proto"))?;
     if m.is_client_streaming() {
         return Err("client-streaming calls are not supported (unary and server-streaming only)".into());
     }
     let req_msg = {
         let mut de = serde_json::Deserializer::from_str(if json.trim().is_empty() { "{}" } else { &json });
-        let msg = DynamicMessage::deserialize(m.input(), &mut de).map_err(|e| format!("request JSON does not match {}: {e}", m.input().name()))?;
+        let msg = DynamicMessage::deserialize(m.input(), &mut de)
+            .map_err(|e| format!("request JSON does not match {}: {e}", m.input().name()))?;
         de.end().map_err(|e| format!("request JSON: {e}"))?;
         msg
     };
@@ -140,10 +156,19 @@ async fn call_async(pool: DescriptorPool, path: String, address: String, json: S
 
     let addr = address.trim();
     let tls = addr.starts_with("https://") || addr.starts_with("grpcs://");
-    let uri = if addr.contains("://") { addr.replace("grpcs://", "https://").replace("grpc://", "http://") } else { format!("http://{addr}") };
-    let mut ep = tonic::transport::Endpoint::from_shared(uri.clone()).map_err(|e| format!("bad address: {e}"))?.connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(60));
+    let uri = if addr.contains("://") {
+        addr.replace("grpcs://", "https://").replace("grpc://", "http://")
+    } else {
+        format!("http://{addr}")
+    };
+    let mut ep = tonic::transport::Endpoint::from_shared(uri.clone())
+        .map_err(|e| format!("bad address: {e}"))?
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(60));
     if tls {
-        ep = ep.tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots()).map_err(|e| e.to_string())?;
+        ep = ep
+            .tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())
+            .map_err(|e| e.to_string())?;
     }
     let mut res = GrpcResult::default();
     res.log.push(format!("Connecting to {uri}"));
@@ -161,8 +186,10 @@ async fn call_async(pool: DescriptorPool, path: String, address: String, json: S
 
     let mut request = tonic::Request::new(bytes);
     for (k, v) in &metadata {
-        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes()).map_err(|e| format!("bad metadata key {k}: {e}"))?;
-        let val = tonic::metadata::MetadataValue::try_from(v.as_str()).map_err(|e| format!("bad metadata value for {k}: {e}"))?;
+        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes())
+            .map_err(|e| format!("bad metadata key {k}: {e}"))?;
+        let val = tonic::metadata::MetadataValue::try_from(v.as_str())
+            .map_err(|e| format!("bad metadata value for {k}: {e}"))?;
         request.metadata_mut().insert(key, val);
     }
     let pq: http::uri::PathAndQuery = path.parse().map_err(|e| format!("bad method path: {e}"))?;
@@ -249,7 +276,9 @@ mod tests {
                         type Future = std::future::Ready<Result<tonic::Response<Self::ResponseStream>, Status>>;
                         fn call(&mut self, r: tonic::Request<Vec<u8>>) -> Self::Future {
                             let b = r.into_inner();
-                            std::future::ready(Ok(tonic::Response::new(futures_core_stream::Iter(vec![b.clone(), b, vec![]].into_iter()))))
+                            std::future::ready(Ok(tonic::Response::new(futures_core_stream::Iter(
+                                vec![b.clone(), b, vec![]].into_iter(),
+                            ))))
                         }
                     }
                     Ok(grpc.server_streaming(S, req).await)
@@ -297,24 +326,58 @@ mod tests {
         let port = l.local_addr().unwrap().port();
         l.set_nonblocking(true).unwrap();
         std::thread::spawn(move || {
-            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
             rt.block_on(async move {
                 let l = tokio::net::TcpListener::from_std(l).unwrap();
                 let inc = tonic::transport::server::TcpIncoming::from(l);
-                let _ = tonic::transport::Server::builder().add_service(EchoSvc).serve_with_incoming(inc).await;
+                let _ = tonic::transport::Server::builder()
+                    .add_service(EchoSvc)
+                    .serve_with_incoming(inc)
+                    .await;
             });
         });
         std::thread::sleep(std::time::Duration::from_millis(300));
 
-        let r = call(pool.clone(), "/t.Echo/Say".into(), format!("127.0.0.1:{port}"), "{\"a\":\"hi\",\"n\":7,\"tags\":[\"x\"]}".into(), vec![("x-token".into(), "abc".into())]).unwrap();
+        let r = call(
+            pool.clone(),
+            "/t.Echo/Say".into(),
+            format!("127.0.0.1:{port}"),
+            "{\"a\":\"hi\",\"n\":7,\"tags\":[\"x\"]}".into(),
+            vec![("x-token".into(), "abc".into())],
+        )
+        .unwrap();
         assert_eq!(r.status, "Ok", "{r:?}");
-        assert!(r.messages[0].contains("\"a\": \"hi\"") && r.messages[0].contains("\"n\": 7"), "{:?}", r.messages);
+        assert!(
+            r.messages[0].contains("\"a\": \"hi\"") && r.messages[0].contains("\"n\": 7"),
+            "{:?}",
+            r.messages
+        );
 
-        let r = call(pool.clone(), "/t.Echo/Many".into(), format!("http://127.0.0.1:{port}"), "{\"a\":\"s\"}".into(), vec![]).unwrap();
+        let r = call(
+            pool.clone(),
+            "/t.Echo/Many".into(),
+            format!("http://127.0.0.1:{port}"),
+            "{\"a\":\"s\"}".into(),
+            vec![],
+        )
+        .unwrap();
         assert_eq!(r.status, "Ok", "{r:?}");
         assert_eq!(r.messages.len(), 3);
 
-        assert!(call(pool.clone(), "/t.Echo/Say".into(), format!("127.0.0.1:{port}"), "{\"nope\":1}".into(), vec![]).unwrap_err().contains("does not match"));
+        assert!(
+            call(
+                pool.clone(),
+                "/t.Echo/Say".into(),
+                format!("127.0.0.1:{port}"),
+                "{\"nope\":1}".into(),
+                vec![]
+            )
+            .unwrap_err()
+            .contains("does not match")
+        );
         assert!(call(pool, "/t.Echo/Say".into(), "127.0.0.1:1".into(), "{}".into(), vec![]).is_err());
     }
 }

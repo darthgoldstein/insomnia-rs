@@ -2,10 +2,13 @@
 //! plugins (`module.exports.requestHooks / responseHooks / templateTags`) and get a context with the commonly used
 //! request/response helpers. There is no Node runtime, so `require()` is unavailable.
 use boa_engine::{Context, Source};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 pub fn dir() -> std::path::PathBuf {
-    dirs::data_dir().unwrap_or_else(|| std::path::PathBuf::from(".")).join("insomnia-rs").join("plugins")
+    dirs::data_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("insomnia-rs")
+        .join("plugins")
 }
 
 /// (file name, source) for every plugin, sorted by name.
@@ -15,7 +18,12 @@ pub fn load() -> Vec<(String, String)> {
         .flatten()
         .flatten()
         .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("js"))
-        .filter_map(|e| Some((e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).ok()?)))
+        .filter_map(|e| {
+            Some((
+                e.file_name().to_string_lossy().into_owned(),
+                std::fs::read_to_string(e.path()).ok()?,
+            ))
+        })
         .collect();
     v.sort();
     v
@@ -139,7 +147,9 @@ const PRELUDE: &str = r#"
 fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut {
     input["phase"] = json!(phase);
     let sources = Value::Array(plugins.iter().map(|(n, c)| json!([n, c])).collect());
-    let src = PRELUDE.replace("__INPUT__", &serde_json::to_string(&input.to_string()).unwrap()).replace("__SOURCES__", &serde_json::to_string(&sources.to_string()).unwrap());
+    let src = PRELUDE
+        .replace("__INPUT__", &serde_json::to_string(&input.to_string()).unwrap())
+        .replace("__SOURCES__", &serde_json::to_string(&sources.to_string()).unwrap());
     let fallback = input.clone();
     std::thread::Builder::new()
         .stack_size(256 * 1024 * 1024)
@@ -148,7 +158,10 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
             ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
             ctx.runtime_limits_mut().set_recursion_limit(256);
             if let Err(e) = ctx.eval(Source::from_bytes(src.as_bytes())) {
-                return PluginOut { error: Some(format!("{e}")), ..Default::default() };
+                return PluginOut {
+                    error: Some(format!("{e}")),
+                    ..Default::default()
+                };
             }
             let _ = ctx.run_jobs();
             match ctx.eval(Source::from_bytes("__finish()")) {
@@ -158,20 +171,34 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
                         Ok(o) => PluginOut {
                             request: o["request"].clone(),
                             env: o["env"].clone(),
-                            logs: o["logs"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
+                            logs: o["logs"]
+                                .as_array()
+                                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                                .unwrap_or_default(),
                             result: o["result"].as_str().map(String::from),
                             found: o["found"].as_bool().unwrap_or(false),
                             error: o["error"].as_str().map(String::from),
                         },
-                        Err(e) => PluginOut { error: Some(format!("plugin result unreadable: {e}")), ..Default::default() },
+                        Err(e) => PluginOut {
+                            error: Some(format!("plugin result unreadable: {e}")),
+                            ..Default::default()
+                        },
                     }
                 }
-                Err(e) => PluginOut { error: Some(format!("{e}")), ..Default::default() },
+                Err(e) => PluginOut {
+                    error: Some(format!("{e}")),
+                    ..Default::default()
+                },
             }
         })
         .ok()
         .and_then(|h| h.join().ok())
-        .unwrap_or_else(|| PluginOut { error: Some("plugin engine crashed".into()), request: fallback["request"].clone(), env: fallback["environment"].clone(), ..Default::default() })
+        .unwrap_or_else(|| PluginOut {
+            error: Some("plugin engine crashed".into()),
+            request: fallback["request"].clone(),
+            env: fallback["environment"].clone(),
+            ..Default::default()
+        })
 }
 
 pub fn request_hooks(plugins: &[(String, String)], request: Value, env: Value) -> PluginOut {
@@ -179,16 +206,33 @@ pub fn request_hooks(plugins: &[(String, String)], request: Value, env: Value) -
 }
 
 pub fn response_hooks(plugins: &[(String, String)], request: Value, response: Value, env: Value) -> PluginOut {
-    run("response", plugins, json!({ "request": request, "response": response, "environment": env }))
+    run(
+        "response",
+        plugins,
+        json!({ "request": request, "response": response, "environment": env }),
+    )
 }
 
 /// `None` when no plugin defines a tag called `name`.
-pub fn render_tag(plugins: &[(String, String)], name: &str, args: Vec<String>, env: Value) -> Option<Result<String, String>> {
-    let o = run("tag", plugins, json!({ "request": { "url": "", "method": "GET", "headers": [], "body": "" }, "environment": env, "tag": { "name": name, "args": args } }));
+pub fn render_tag(
+    plugins: &[(String, String)],
+    name: &str,
+    args: Vec<String>,
+    env: Value,
+) -> Option<Result<String, String>> {
+    let o = run(
+        "tag",
+        plugins,
+        json!({ "request": { "url": "", "method": "GET", "headers": [], "body": "" }, "environment": env, "tag": { "name": name, "args": args } }),
+    );
     if let Some(e) = o.error {
-        return if o.found { Some(Err(e)) } else { Some(Err(e)).filter(|_| false) };
+        return if o.found { Some(Err(e)) } else { None };
     }
-    if o.found { Some(Ok(o.result.unwrap_or_default())) } else { None }
+    if o.found {
+        Some(Ok(o.result.unwrap_or_default()))
+    } else {
+        None
+    }
 }
 
 /// Expand `{% name args %}` tags provided by plugins. Built-in tags are left for the normal interpolation.
@@ -207,7 +251,11 @@ pub fn expand_tags(s: &str, plugins: &[(String, String)], env: &Value) -> String
             out.push_str(tag);
             continue;
         }
-        let args = if args.trim().is_empty() { vec![] } else { crate::http::tag_args(args.trim()) };
+        let args = if args.trim().is_empty() {
+            vec![]
+        } else {
+            crate::http::tag_args(args.trim())
+        };
         match render_tag(plugins, name, args, env.clone()) {
             Some(Ok(v)) => out.push_str(&v),
             Some(Err(e)) => out.push_str(&format!("[plugin error: {e}]")),
@@ -229,34 +277,61 @@ mod tests {
 
     #[test]
     fn request_and_response_hooks() {
-        let p = plugin("module.exports.requestHooks = [ (c) => { c.request.setHeader('X-P', 'v'); c.request.setUrl(c.request.getUrl() + '?p=1'); } ]; module.exports.responseHooks = [ (c) => console.log('code', c.response.getStatusCode()) ];");
+        let p = plugin(
+            "module.exports.requestHooks = [ (c) => { c.request.setHeader('X-P', 'v'); c.request.setUrl(c.request.getUrl() + '?p=1'); } ]; module.exports.responseHooks = [ (c) => console.log('code', c.response.getStatusCode()) ];",
+        );
         let o = request_hooks(&p, request_json("http://a/x", "GET", &[], ""), json!({}));
         assert_eq!(o.error, None);
         assert_eq!(o.request["url"], "http://a/x?p=1");
         assert_eq!(o.request["headers"][0][0], "X-P");
-        let o = response_hooks(&p, request_json("u", "GET", &[], ""), json!({"code": 204, "status": "No Content", "time": 1, "size": 0, "headers": [], "body": ""}), json!({}));
+        let o = response_hooks(
+            &p,
+            request_json("u", "GET", &[], ""),
+            json!({"code": 204, "status": "No Content", "time": 1, "size": 0, "headers": [], "body": ""}),
+            json!({}),
+        );
         assert_eq!(o.logs, vec!["code 204"]);
     }
 
     #[test]
     fn template_tags_sync_async_and_errors() {
-        let p = plugin("module.exports.templateTags = [ {name:'up', run(c, s){ return String(s).toUpperCase(); }}, {name:'later', run: async (c, s) => { await null; return 'async:' + s; }}, {name:'bad', run(){ throw new Error('nope'); }} ];");
-        assert_eq!(render_tag(&p, "up", vec!["abc".into()], json!({})), Some(Ok("ABC".into())));
-        assert_eq!(render_tag(&p, "later", vec!["x".into()], json!({})), Some(Ok("async:x".into())));
+        let p = plugin(
+            "module.exports.templateTags = [ {name:'up', run(c, s){ return String(s).toUpperCase(); }}, {name:'later', run: async (c, s) => { await null; return 'async:' + s; }}, {name:'bad', run(){ throw new Error('nope'); }} ];",
+        );
+        assert_eq!(
+            render_tag(&p, "up", vec!["abc".into()], json!({})),
+            Some(Ok("ABC".into()))
+        );
+        assert_eq!(
+            render_tag(&p, "later", vec!["x".into()], json!({})),
+            Some(Ok("async:x".into()))
+        );
         assert!(matches!(render_tag(&p, "bad", vec![], json!({})), Some(Err(e)) if e.contains("nope")));
         assert_eq!(render_tag(&p, "missing", vec![], json!({})), None);
     }
 
     #[test]
     fn expands_tags_in_strings() {
-        let p = plugin("module.exports.templateTags = [ {name:'up', run(c, a, b){ return (a + (b||'')).toUpperCase(); }} ];");
-        assert_eq!(expand_tags("x/{% up 'ab', 'c' %}/{% uuid %}/{% nope %}", &p, &json!({})), "x/ABC/{% uuid %}/{% nope %}");
+        let p = plugin(
+            "module.exports.templateTags = [ {name:'up', run(c, a, b){ return (a + (b||'')).toUpperCase(); }} ];",
+        );
+        assert_eq!(
+            expand_tags("x/{% up 'ab', 'c' %}/{% uuid %}/{% nope %}", &p, &json!({})),
+            "x/ABC/{% uuid %}/{% nope %}"
+        );
         assert_eq!(expand_tags("plain", &p, &json!({})), "plain");
     }
 
     #[test]
     fn broken_plugins_do_not_break_others() {
-        let p = vec![("bad.js".into(), "this is not javascript (".into()), ("req.js".into(), "require('fs')".into()), ("ok.js".into(), "module.exports.requestHooks = [(c) => c.request.setHeader('A','1')];".into())];
+        let p = vec![
+            ("bad.js".into(), "this is not javascript (".into()),
+            ("req.js".into(), "require('fs')".into()),
+            (
+                "ok.js".into(),
+                "module.exports.requestHooks = [(c) => c.request.setHeader('A','1')];".into(),
+            ),
+        ];
         let o = request_hooks(&p, request_json("u", "GET", &[], ""), json!({}));
         assert_eq!(o.request["headers"][0][0], "A");
         assert!(o.logs.iter().any(|l| l.contains("bad.js failed to load")));

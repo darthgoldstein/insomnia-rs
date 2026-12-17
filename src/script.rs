@@ -1,7 +1,7 @@
 //! Pre-request / after-response scripting. Scripts run in an embedded JS engine (boa) against an
 //! `insomnia` object that mirrors the common parts of Insomnia's scripting API.
 use boa_engine::{Context, Source};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Debug, Default)]
 pub struct ScriptOut {
@@ -118,16 +118,29 @@ pub fn run(code: &str, input: &Value) -> ScriptOut {
         .spawn(move || run_inner(&code, &input))
         .ok()
         .and_then(|h| h.join().ok())
-        .unwrap_or_else(|| ScriptOut { error: Some("script engine crashed".into()), ..Default::default() })
+        .unwrap_or_else(|| ScriptOut {
+            error: Some("script engine crashed".into()),
+            ..Default::default()
+        })
 }
 
 fn run_inner(code: &str, input: &Value) -> ScriptOut {
     if code.trim().is_empty() {
-        return ScriptOut { request: input["request"].clone(), env: input["environment"].clone(), ..Default::default() };
+        return ScriptOut {
+            request: input["request"].clone(),
+            env: input["environment"].clone(),
+            ..Default::default()
+        };
     }
     let src = PRELUDE
-        .replace("__INPUT__", &serde_json::to_string(&input.to_string()).unwrap_or_else(|_| "\"{}\"".into()))
-        .replace("__CODE__", &serde_json::to_string(code).unwrap_or_else(|_| "\"\"".into()));
+        .replace(
+            "__INPUT__",
+            &serde_json::to_string(&input.to_string()).unwrap_or_else(|_| "\"{}\"".into()),
+        )
+        .replace(
+            "__CODE__",
+            &serde_json::to_string(code).unwrap_or_else(|_| "\"\"".into()),
+        );
     let mut ctx = Context::default();
     ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
     ctx.runtime_limits_mut().set_recursion_limit(256);
@@ -138,14 +151,38 @@ fn run_inner(code: &str, input: &Value) -> ScriptOut {
                 Ok(o) => ScriptOut {
                     request: o["request"].clone(),
                     env: o["env"].clone(),
-                    logs: o["logs"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
-                    tests: o["tests"].as_array().map(|a| a.iter().map(|t| (t[0].as_str().unwrap_or("").to_string(), t[1].as_bool().unwrap_or(false), t[2].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default(),
+                    logs: o["logs"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                        .unwrap_or_default(),
+                    tests: o["tests"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .map(|t| {
+                                    (
+                                        t[0].as_str().unwrap_or("").to_string(),
+                                        t[1].as_bool().unwrap_or(false),
+                                        t[2].as_str().unwrap_or("").to_string(),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     error: o["error"].as_str().map(String::from),
                 },
-                Err(e) => ScriptOut { error: Some(format!("script result unreadable: {e}")), ..Default::default() },
+                Err(e) => ScriptOut {
+                    error: Some(format!("script result unreadable: {e}")),
+                    ..Default::default()
+                },
             }
         }
-        Err(e) => ScriptOut { error: Some(format!("{e}")), request: input["request"].clone(), env: input["environment"].clone(), ..Default::default() },
+        Err(e) => ScriptOut {
+            error: Some(format!("{e}")),
+            request: input["request"].clone(),
+            env: input["environment"].clone(),
+            ..Default::default()
+        },
     }
 }
 
@@ -161,7 +198,10 @@ mod tests {
     #[test]
     fn pre_request_mutates_request_and_env() {
         let input = json!({"request": request_json("http://a/x", "GET", &[("A".into(), "1".into())], ""), "environment": {"tok": "t"}});
-        let out = run("insomnia.request.url += '?q=' + insomnia.environment.get('tok'); insomnia.request.headers.add({key:'X', value:'y'}); insomnia.environment.set('n', 5); console.log('hi', {a:1});", &input);
+        let out = run(
+            "insomnia.request.url += '?q=' + insomnia.environment.get('tok'); insomnia.request.headers.add({key:'X', value:'y'}); insomnia.environment.set('n', 5); console.log('hi', {a:1});",
+            &input,
+        );
         assert_eq!(out.error, None);
         assert_eq!(out.request["url"], "http://a/x?q=t");
         assert_eq!(out.request["headers"][1][0], "X");

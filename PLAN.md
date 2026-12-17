@@ -1,0 +1,305 @@
+# PLAN
+
+Everything still to do on this project, in priority order. Work top to bottom; each phase ends with a
+"done when" check. `[ ]` = open, `[x]` = done.
+
+Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1.0. 31 unit/integration tests pass.
+`cargo clippy` reports ~60 warnings. No CI. Nothing has been pushed to GitHub yet. Test coverage has never been measured.
+
+---
+
+## Phase 0 — Get the code safely on GitHub
+
+- [ ] Authenticate as the repo owner (scoped to this repo only — see the credential notes in the chat history: per-repo
+      `credential.username` + token, or a repo-local SSH key via `core.sshCommand`).
+- [ ] Rename the local branch to `main` (already done) and `git push -u origin main`.
+- [ ] Set a repo-local commit identity (`git config --local user.name/user.email`, GitHub no-reply address) and
+      amend the initial commit **before** the first push if the global identity should not be public.
+- [ ] Protect `main` (require PR + passing CI once Phase 4 exists).
+- [ ] Add `.gitignore` entries: `target/`, `.DS_Store`, `*.png` scratch shots, `.idea/`, `.vscode/` (partly done).
+
+**Done when:** `origin/main` has the code and `git status` is clean.
+
+---
+
+## Phase 1 — Remove Insomnia / Kong business and brand content
+
+Goal: a clean-room, generically-named API client that can be published without trademark or licensing problems.
+Compatibility with *Insomnia file formats and script API* is a feature and is kept (see "Keep" below).
+
+### 1.1 Pick a product name
+- [ ] Choose a new name and crate/binary name (placeholder: `restler`). Check it is free on crates.io, GitHub and as a trademark.
+- [ ] Rename crate in `Cargo.toml`, binary, window title, macOS menu title (`src/main.rs`), About dialog, README.
+- [ ] Rename data directory from `~/Library/Application Support/insomnia-rs/` to the new name **with a one-time
+      migration** that moves the old directory (`data.json`, `plugins/`) so existing users lose nothing.
+- [ ] Rename env vars `INSOMNIA_SHOT`, `INSOMNIA_SCENES`, `INSOMNIA_DEBUG_FONTS` to the new prefix (and update README).
+- [ ] Rename git-sync file suffix `<name>.insomnia.json` (`src/app.rs`) to `<name>.collection.json`; keep reading the old suffix.
+- [ ] Rename temp dir prefix `insomnia-grpc-*` in `src/grpc.rs` tests and the `User-Agent` string (`insomnia-rs/0.1.0`).
+
+### 1.2 Remove the logo and look-alike branding
+- [ ] Replace the purple-disc/crescent mark (`logo()` in `src/views.rs`) with an original logo; replace the dashboard
+      and empty-state artwork.
+- [ ] Create an original app icon (`.icns`) for the bundle (Phase 5).
+- [ ] Decide on the colour identity: the default theme's accent purple is Insomnia's brand colour. Either ship a distinct default
+      palette or keep the neutral dark/light themes only.
+- [ ] Review the 18 bundled themes (`assets/themes.json`, generated from Insomnia's `plugins/themes`). Keep only themes that are
+      generic or clearly licensed (Solarized, Dracula-style palettes are fine with attribution); drop or rename anything
+      that is Insomnia-specific (e.g. "Insomnia Default", "Designer", "Purple", "Pollen"…) or re-create originals.
+- [ ] Remove the git-ignored Insomnia source dependency from tooling (`scratchpad/th/dump.mjs` was a one-off; do not commit it).
+
+### 1.3 Remove copied code/design that is Kong's
+- [ ] Audit every file that was "ported from" Insomnia (`src/ui.rs` design tokens ported from `ui/css/main.css`,
+      `src/views.rs` Tailwind class mapping from `routes/organization.tsx`, `src/icons.rs` layout) and either rewrite from
+      scratch or keep with the Apache-2.0 notice (Insomnia core is Apache-2.0; confirm per file/commit and keep `NOTICE`).
+- [x] `LICENSE-APACHE` + `LICENSE-MIT` added (dual `MIT OR Apache-2.0`, `license` set in `Cargo.toml`, README section). Copyright line is
+      "insomnia-rs contributors" — update to the final project name/holder in Phase 1.
+- [ ] Add a `NOTICE`/`THIRD_PARTY_LICENSES.md` covering: ported
+      Apache-2.0 material, FontAwesome Free (`assets/fa-solid-900.ttf`: icons CC BY 4.0, font OFL 1.1 — attribution required),
+      every crate licence (generate with `cargo about`/`cargo deny`).
+- [ ] Remove "modelled on Insomnia" / "ported from Insomnia" wording from the UI strings, doc comments and README; describe
+      compatibility factually ("imports Insomnia v4 exports") instead.
+- [ ] Remove the product-specific UI that only makes sense for Kong's business: "Local Project" naming copied from Insomnia's
+      org/project model, the (inert) cloud/team/sign-in affordances, "Preferences" sections for cloud features, and any
+      Insomnia-specific upsell or documentation links.
+- [ ] Remove Insomnia-specific copy in the Docs/About/Import dialogs (`src/overlays.rs`).
+
+### 1.4 Keep (deliberate compatibility, not business content)
+- Import/export of the Insomnia v4 format, Postman, HAR, OpenAPI, cURL — keep; label by format name only.
+- The `insomnia.*` / `pm.*` scripting object and `{% %}` / `{{ _.x }}` template syntax — keep as a compatibility layer,
+  but expose a neutral primary alias (e.g. `api.*`) and document `insomnia`/`pm` as aliases.
+- Plugin shape (`requestHooks`, `responseHooks`, `templateTags`) — keep; document it as our own spec.
+
+**Done when:** `grep -ri "insomnia\|kong"` over `src/ assets/ README.md Cargo.toml .github/` only hits the
+compat code paths listed above, and a first-time user cannot mistake the app for Insomnia.
+
+---
+
+## Phase 1b — Rewrite the README (do right after the rename)
+
+The current README is a developer scratchpad. Replace it with a proper project README. It must contain:
+
+- [ ] **Title, one-line description, status badge** (CI, coverage, licence) and a screenshot/GIF of the app (generated with the screenshot hook).
+- [ ] **Motive / why this exists** — written honestly: an experiment to see how far an AI agent can take a from-scratch, native,
+      GPU-rendered (gpui) API client in Rust that is compatible with the common Insomnia/Postman workflow, without Electron. State what it is
+      for (fast native HTTP/WebSocket/gRPC client, local-first, git-based sync) and what it is *not* (a drop-in replacement for the commercial product,
+      no cloud/team features).
+- [ ] **AI-built disclosure**, prominent and near the top (not buried):
+  - [ ] State plainly that the code was written by an AI coding agent (Claude, via Claude Code) under human direction, and name the human maintainer's role
+        (requirements, review, decisions).
+  - [ ] Explain what that means for users: it has not had a security audit, may contain bugs the tests do not cover, should not yet be trusted with
+        production secrets, and the test/coverage status is published in the CI badge rather than claimed in prose.
+  - [ ] Explain what that means for contributors: AI-assisted PRs are welcome but must be reviewed, tested and disclosed; link `CONTRIBUTING.md`.
+  - [ ] Note that it is an independent project, **not affiliated with, endorsed by, or sponsored by Kong Inc. or the Insomnia project**, and that
+        "Insomnia" is a trademark of its owner (only referenced for file-format compatibility).
+- [ ] **Features** list, split into *Done*, *Partial* and *Not planned* (mirrors PLAN.md Phase 5), with no overclaiming.
+- [ ] **Requirements** — macOS version, Rust toolchain (edition 2024, pinned via `rust-toolchain.toml`), Xcode Command Line Tools vs full Xcode
+      (the `runtime_shaders` Metal fallback), network access for first build, disk space (a debug `target/` is ~18 GB — say so).
+- [ ] **How to run** — `cargo run` (debug) and `cargo run --release`, where data is stored (`~/Library/Application Support/<name>/`), how to reset it,
+      keyboard shortcuts table, how to add plugins, how to open an existing Insomnia/Postman/HAR/OpenAPI export.
+- [ ] **How to build** — debug vs release, universal binary, building the `.app`/`.dmg` (links to the Phase 5.4 script), cross-checking with
+      `cargo build --locked`, common build errors and fixes (Metal shader tooling, linker memory, `test-support` feature).
+- [ ] **How to test** — `cargo test`, `cargo clippy`, `cargo fmt --check`, `cargo llvm-cov`, running the headless screenshot hook
+      (`<PREFIX>_SHOT`/`<PREFIX>_SCENES` and the scene list, with the warning that it must never touch real user data).
+- [ ] **Project layout** — one line per module (`model`, `http`, `io`, `codegen`, `script`, `plugins`, `ws`, `grpc`, `mock`, `ui`, `app`, `views`, `overlays`).
+- [ ] **Compatibility** — which import/export formats and script-API aliases are supported, and the known differences from Insomnia.
+- [ ] **Security & privacy** — data stays local, nothing is sent anywhere except the requests the user makes, link `SECURITY.md`.
+- [ ] **Contributing, licence, third-party notices, acknowledgements** (gpui/Zed, gpui-component, FontAwesome, reqwest, tonic, boa, etc.).
+- [ ] Keep README and PLAN.md in sync: PLAN.md is the roadmap, README is what exists today; CI fails if the README's "How to build/test"
+      commands do not run (a `readme-commands` job executes the fenced commands marked `<!-- ci -->`).
+- [ ] Add the AI-disclosure note to the **About dialog**, the **release notes template** and `CONTRIBUTING.md` so it is consistent everywhere.
+
+**Done when:** a stranger can clone the repo, follow the README top to bottom on a clean Mac, run and build the app, understand why it exists,
+and cannot miss that it was built by AI.
+
+---
+
+## Phase 2 — Linting and formatting (zero warnings)
+
+- [x] Add `rustfmt.toml` (`max_width = 120`, `edition = "2024"`) and run `cargo fmt --all` once; commit alone.
+- [x] Fix all ~60 `cargo clippy` warnings (`cargo clippy --all-targets -- -D warnings` now passes; two documented `allow`s for
+      `field_reassign_with_default` in importers/tests). Original groups:
+  - [ ] 25× collapsible `if` statements
+  - [ ] 6× field assignment outside initializer (`Default::default()` then assigns) → struct-update syntax
+  - [ ] 4× needless borrow, 2× no-effect operations, 2× index-only loops (`cert_inputs`)
+  - [ ] dead code: `RunAll`/`CancelSend`/`Noop` variants, `short`, `active_item`, `icon_sm`, unused fields (`hits`,
+        `drop_hover`, `color`, `input`, `client_streaming`) — delete or use them
+  - [ ] `Some(x).filter(..)`, `sort_by_key`, no-op struct update
+- [ ] Add `[lints]` to `Cargo.toml`: `clippy::all = warn`, then deny in CI (`-D warnings`); consider `clippy::pedantic` selectively
+      (`unwrap_used`/`expect_used` outside tests, `dbg_macro`, `todo`).
+- [ ] Gate the screenshot hook behind a cargo feature (`screenshots`) so release builds do not enable gpui's `test-support`
+      or read `INSOMNIA_*`-style env vars; update README.
+- [ ] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`,
+      `src/ws.rs`, `src/mock.rs`).
+- [ ] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`.
+- [ ] Spell/typo check (`typos`) and a markdown lint for README/PLAN.
+- [ ] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`.
+
+**Done when:** `cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo deny check` all exit 0.
+
+---
+
+## Phase 3 — Tests and 100% coverage
+
+Be explicit about what "100%" means for a GUI app: render code that only builds element trees is the hard part. Strategy is to
+make everything *except* gpui element-building directly testable, then test the views through gpui's `TestAppContext`,
+and enforce the number in CI. Any line excluded from coverage must be annotated with a reason.
+
+### 3.1 Tooling
+- [ ] Install `cargo-llvm-cov` (`rustup component add llvm-tools-preview` is already available); add `cargo cov` alias
+      and a `just`/`make` target.
+- [ ] Baseline: run `cargo llvm-cov --summary-only`, record per-file numbers in this file, and set a CI floor equal to the baseline
+      that ratchets up each PR until 100%.
+- [ ] Use `#[cfg_attr(coverage_nightly, coverage(off))]` (nightly) or `// LCOV_EXCL_*` only for: `main()` bootstrap,
+      pure `render()` bodies that cannot execute headless, and OS-prompt glue — each with a one-line justification.
+- [ ] Fix test-macro shadowing: `use super::*` in modules that import `gpui::*` pulls gpui's `test` attribute into scope and breaks
+      `#[test]` — import names explicitly in test modules (already done for `pill_tests`).
+
+### 3.2 Refactor for testability (prerequisite to 100%)
+- [ ] Split `src/app.rs` (2.8k lines) into modules: `state`, `requests`, `send`, `workspace`, `settings`, `tools/{git,mock,runner,certs}`,
+      `autocomplete`; keep UI-free logic in functions that take plain data, not `Context<Self>`.
+- [ ] Split `src/views.rs` (1.7k lines) by pane (sidebar, tabs, request, response, dashboard) so each can be mounted in a test.
+- [ ] Move `git_run` command construction, `run_all` result aggregation, history/response bookkeeping, and `apply_env_diff` into
+      pure functions with unit tests.
+- [ ] Put process/OS boundaries behind small traits (`Clock`, `GitRunner`, `Browser`, `FilePicker`, `HttpClient`) so tests inject fakes
+      (e.g. the OAuth browser opener is currently `true` under `cfg(test)` — make it injectable).
+
+### 3.3 Unit tests per module (current → target 100%)
+- [ ] `model.rs`: serde defaults/migrations (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
+      (unterminated, nested, unicode, tags), `merged_env`, `Workspace` tree ops (`move_item` cycles, `duplicate_item`, `remove_item`).
+- [ ] `http.rs`: every auth type, body kind, redirect policy, proxy/no-proxy matching, cookie jar, gzip, timeouts, digest `qop`/`algorithm`
+      variants, OAuth2 grants incl. refresh/expiry and error bodies, multipart, `from_curl`/`to_curl` round-trips, `json_filter` grammar.
+- [ ] `io.rs`: every importer on valid + malformed + empty input; export→import round-trip property test for all request types.
+- [ ] `codegen.rs`: golden-file test per language × body kind × auth.
+- [ ] `script.rs` / `plugins.rs`: sandbox limits (loop/recursion/timeout), error surfaces, async hooks, template tags, `require` absence.
+- [ ] `ws.rs`: binary frames, close codes, server-initiated close, TLS (`wss`) against a local rustls test server, header handshake, reconnect.
+- [ ] `grpc.rs`: unary, server-streaming, error statuses, metadata, TLS, invalid proto, missing method, JSON↔proto edge cases (oneof, maps, enums,
+      well-known types).
+- [ ] `mock.rs`: route matching precedence, `:param`/`*`, methods, bad requests, concurrent connections, start/stop on a busy port.
+- [ ] `ui.rs`: `Pal::from_theme` for every bundled theme, `hex`, formatters (`format_time/size/time_ago`), `method_color/pill` for every method.
+- [ ] `app` logic: pill/autocomplete (`pillify`, `env_paths`, accept/replace caret maths with multibyte text), tab-validity rules per request
+      type, send dispatch per `ReqProto`, runner skipping non-HTTP, git sync (against a temp repo with a local bare remote for push/pull),
+      env diff, history cap, cancel/generation logic.
+
+### 3.4 UI tests (gpui `TestAppContext`, `test-support` feature)
+- [ ] Mount `Insomnia` headless; drive actions (`NewRequest`, `SendRequest`, `GoDashboard`, …) and assert model state.
+- [ ] Snapshot tests: `render_to_image` for each scene in `debug_scene` compared against committed reference PNGs with a tolerance
+      (store under `tests/snapshots/`, regenerate with an env flag).
+- [ ] Interaction tests: keyboard navigation of the autocomplete popup, tab switching, menu open/close, modal flows (rename, import, env editor),
+      drag-and-drop reordering in the sidebar, filter box.
+- [ ] End-to-end tests against local servers started in-process: HTTP (echo), WebSocket (echo), gRPC (tonic), mock server.
+
+### 3.5 Robustness
+- [ ] Property tests (`proptest`) for `interpolate`, importers, `json_filter`, URL building.
+- [ ] Fuzz targets (`cargo fuzz`) for the importers and `from_curl`.
+- [ ] Concurrency tests for the thread-per-connection WebSocket and the mock server (no deadlocks, clean shutdown).
+
+**Done when:** `cargo llvm-cov --fail-under-lines 100 --fail-under-functions 100` passes with only annotated, justified exclusions.
+
+---
+
+## Phase 4 — CI/CD pipelines (GitHub Actions)
+
+gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` (Intel) where a matrix is needed.
+
+- [x] First cut of `.github/workflows/ci.yml` written (fmt, clippy, test on `macos-14`) — **untested on GitHub until the repo is pushed**; the
+      remaining jobs below are still open.
+- [ ] `.github/workflows/ci.yml` on push/PR:
+  - [ ] `fmt` — `cargo fmt --all -- --check`
+  - [ ] `clippy` — `cargo clippy --all-targets --all-features -- -D warnings`
+  - [ ] `test` — `cargo test --all-features` (cache with `Swatinem/rust-cache`)
+  - [ ] `coverage` — `cargo llvm-cov` with the threshold from Phase 3; upload `lcov.info` to Codecov/Coveralls and comment on PRs
+  - [ ] `deny` — `cargo deny check` + `cargo audit`
+  - [ ] `docs` — `cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`
+  - [ ] `snapshots` — headless screenshot tests; upload diffs as artifacts on failure
+  - [ ] `typos` + markdown lint
+- [ ] `.github/workflows/release.yml` on tag `v*`:
+  - [ ] build `--release` for `aarch64-apple-darwin` and `x86_64-apple-darwin`
+  - [ ] bundle `.app`, create universal binary (`lipo`), build a `.dmg`
+  - [ ] **code-sign and notarize** (Apple Developer ID cert + `notarytool`; secrets in GitHub Environments)
+  - [ ] generate checksums + SBOM (`cargo cyclonedx`), publish a GitHub Release with notes from `CHANGELOG.md`
+- [ ] `.github/dependabot.yml` for Cargo and GitHub Actions; pin Actions by SHA.
+- [ ] `.github/workflows/nightly.yml` — fuzz run, `cargo update` + full test, `cargo outdated`.
+- [ ] **Upstream tracking automation** (documented in README "Keeping up with upstream Insomnia"):
+  - [ ] `upstream.lock` recording the aligned Insomnia tag/sha; show it in the About dialog at build time.
+  - [ ] `scripts/sync-upstream` — regenerate `assets/themes.json`, re-extract design tokens, diff the export schema and the `insomnia.*` script API,
+        and emit a drift report (Markdown) plus a checklist of upstream features with no counterpart here.
+  - [ ] `.github/workflows/upstream-sync.yml` — weekly + manual; compares the latest `Kong/insomnia` release to `upstream.lock`, runs the script,
+        opens/updates a single `chore(upstream): sync to <tag>` PR (never pushes to `main`), labels follow-up issues `upstream`.
+  - [ ] Import golden tests built from upstream fixtures so a format change fails CI instead of silently breaking imports.
+  - [ ] Licence guard: block the sync PR if upstream's licence file changed.
+  - [ ] Optional: hand `upstream` issues to an AI agent for a first-draft PR; human review required, never auto-merged.
+  - [ ] Conventional Commits + `release-please` (or `cargo-release`) to bump `Cargo.toml`, update `CHANGELOG.md` and tag releases automatically.
+  - [ ] Reconcile with Phase 1: the tracker must only read upstream for compatibility data (formats/API surface), not copy branded assets.
+- [ ] Branch protection: required checks = fmt, clippy, test, coverage, deny.
+- [ ] PR template, issue templates, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`.
+- [ ] Linux/Windows: gpui supports them, but this app is macOS-only today (macOS menus, `Menlo`, keychain paths). Decide scope; if
+      cross-platform is wanted add a Linux/Windows job and fix platform assumptions (fonts, data dir via `dirs`, shortcuts ⌘→Ctrl).
+- [ ] Reproducible local equivalent: `justfile` with `fmt`, `lint`, `test`, `cov`, `ci` targets mirroring the pipeline.
+
+**Done when:** a PR cannot merge unless every job above is green, and tagging `vX.Y.Z` produces a signed, notarized `.dmg`.
+
+---
+
+## Phase 5 — Remaining product work
+
+### 5.1 Parity gaps already known
+- [ ] gRPC: client-streaming and bidirectional streaming (message composer UI, "send message"/"end stream" controls, per-message log),
+      cancellation, per-call TLS/CA options, reflection (server reflection instead of a local `.proto`), multiple proto files/imports with include paths.
+- [ ] WebSocket: binary messages, auto-scroll of the log, message history/reuse, subprotocols, ping/pong controls, per-connection TLS options.
+- [ ] Client certificates: PKCS#12 (`.p12/.pfx`) and passphrase-protected PEM keys.
+- [ ] Mock server and Runner: move out of the (crowded) header bar. Mocks as their own collection type / dashboard card; Runner as a
+      collection-level action with a results view, iteration count, delay, data-file iterations, and per-request pass/fail details.
+- [ ] URL/variable UX: pill click-to-edit and hover to preview the resolved value; autocomplete for `{% tag %}` and for header values, body,
+      auth and environment editors; popup positioning/overlap with tabs; keyboard-test with real input.
+- [ ] Environments: sub-environments of sub-environments, colours, private environments, secret masking, import/export, per-folder environments.
+- [ ] Request features to audit against the importers' output: GraphQL schema introspection + autocomplete, binary/file body, request
+      settings (timeouts, follow-redirects per request, SSL validation toggle), per-request proxy, cookie editor per jar, auth inheritance from folders.
+- [ ] Response: save/copy as, search-in-response, large-body streaming, HTML/XML/image/PDF preview, timeline with full request/response bytes.
+- [ ] Collection features: folder-level headers/auth/scripts, request ordering persisted, duplicate/move across collections, global search (⌘P),
+      keyboard shortcut customization, tabs persistence, unsaved-changes handling.
+- [ ] Plugins: a documented plugin spec, plugin manager UI (enable/disable/reload), better error surfacing, optional `require` shim
+      (`path`, `crypto`, `fs` read-only) — decide whether to embed Node (large) or stay sandboxed.
+- [ ] Git sync: real conflict handling, branches, diff view, credentials via system keychain; tested against a bare remote.
+- [ ] Settings: font size/zoom, editor options, request timeout defaults, certificate validation, proxy auth.
+- [ ] Accessibility: keyboard-only operation of every control, VoiceOver labels, focus rings, reduced motion.
+- [ ] Localization scaffolding (strings in one place).
+
+### 5.2 Security hardening
+- [ ] Secrets at rest: store OAuth tokens/passwords/API keys in the macOS Keychain, not plain `data.json`.
+- [ ] Atomic, versioned `data.json` with backup rotation and a migration framework; corruption recovery instead of silent reset.
+- [ ] Plugin/script sandbox review (`boa_engine` limits, no filesystem/network), resource caps, timeouts.
+- [ ] TLS: verify defaults, expose "disable verification" per request only with a visible warning.
+- [ ] Threat-model note in `SECURITY.md` (imports of untrusted collections, plugin execution, mock server bound to loopback only).
+
+### 5.3 Performance and reliability
+- [ ] Profile startup, large collections (10k requests), large responses (100 MB), long-running WebSocket logs (cap + virtualized list).
+- [ ] Replace the 150 ms polling repaint for WebSocket with channel-driven notifications.
+- [ ] Remove `unwrap()` panics on poisoned mutexes; add a panic hook that writes a crash log and offers to restore.
+- [ ] Release profile: `lto`, `codegen-units = 1`, `strip`; measure binary size; drop unused features (`test-support`, `runtime_shaders` once the full Xcode toolchain is used in CI).
+
+### 5.4 Packaging and docs
+- [ ] `.app` bundle with `Info.plist` (bundle id, version, URL scheme for `ws://`/`http://` open-with if wanted, UTIs for `.json` collections), icon, entitlements.
+- [ ] Homebrew cask / tap once releases exist.
+- [ ] Auto-update (Sparkle or a minimal GitHub-release check).
+- [ ] (README itself is Phase 1b.) User docs (mdBook): quick start, environments & templating, scripting API, plugin spec, import/export formats, keyboard shortcuts.
+- [ ] `CHANGELOG.md` (Keep a Changelog) and semantic versioning; bump from `0.1.0`.
+
+### 5.5 Explicitly out of scope
+- Cloud sync, teams, organizations, sign-in, and anything needing a proprietary backend. Replace with the git-based sync above;
+  remove the dead UI for them in Phase 1.3.
+
+---
+
+## Suggested order of work
+
+1. Phase 0 (push) → 2. Phase 2 (fmt + clippy to zero; quick win, unblocks CI) → 3. Phase 4 CI skeleton (fmt/clippy/test only) →
+4. Phase 1 (rename + de-brand, while the codebase is still small enough to sweep) → Phase 1b (README) → 5. Phase 3 refactor + tests, ratcheting coverage in CI →
+6. Phase 5 features and hardening, each with tests at 100% from day one → 7. Phase 4 release/signing → first tagged release.
+
+## Definition of done for the project
+
+- No Insomnia/Kong branding, art or business features remain; compatibility code is clearly labelled.
+- `fmt`, `clippy -D warnings`, `deny`, `audit` clean.
+- 100% line and function coverage with only justified, annotated exclusions, enforced in CI.
+- Every PR gated by CI; tagged releases produce a signed, notarized `.dmg` automatically.
+- README covers motive, run, build, test and the AI-built disclosure; User docs, `LICENSE`, `NOTICE`/third-party licences, `SECURITY.md`, `CHANGELOG.md` present.

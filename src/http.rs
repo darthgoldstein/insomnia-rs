@@ -66,12 +66,11 @@ impl Response {
     /// Pretty-printed body for the preview tab.
     pub fn pretty(&self) -> String {
         let t = self.text();
-        if self.is_json() || t.trim_start().starts_with('{') || t.trim_start().starts_with('[') {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
-                if let Ok(p) = serde_json::to_string_pretty(&v) {
-                    return p;
-                }
-            }
+        if (self.is_json() || t.trim_start().starts_with('{') || t.trim_start().starts_with('['))
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&t)
+            && let Ok(p) = serde_json::to_string_pretty(&v)
+        {
+            return p;
         }
         t
     }
@@ -132,8 +131,16 @@ pub fn base64(input: &[u8]) -> String {
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         out.push(T[(n >> 18) as usize & 63] as char);
         out.push(T[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { T[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -180,7 +187,13 @@ pub fn build_url(r: &RequestData, env: &serde_json::Value) -> String {
         };
         let replaced: Vec<String> = path
             .split('/')
-            .map(|seg| if seg.strip_prefix(':') == Some(pp.name.as_str()) { pct_encode(&interpolate(&pp.value, env)) } else { seg.to_string() })
+            .map(|seg| {
+                if seg.strip_prefix(':') == Some(pp.name.as_str()) {
+                    pct_encode(&interpolate(&pp.value, env))
+                } else {
+                    seg.to_string()
+                }
+            })
             .collect();
         url = format!("{scheme_host}{}{tail}", replaced.join("/"));
     }
@@ -189,12 +202,20 @@ pub fn build_url(r: &RequestData, env: &serde_json::Value) -> String {
         .iter()
         .filter(|p| p.enabled && !p.name.is_empty())
         .map(|p| {
-            format!("{}={}", pct_encode(&interpolate(&p.name, env)), pct_encode(&interpolate(&p.value, env)))
+            format!(
+                "{}={}",
+                pct_encode(&interpolate(&p.name, env)),
+                pct_encode(&interpolate(&p.value, env))
+            )
         })
         .collect();
     let mut auth_q = None;
     if r.auth.kind == AuthKind::ApiKey && !r.auth.disabled && r.auth.c == "query" && !r.auth.a.is_empty() {
-        auth_q = Some(format!("{}={}", pct_encode(&interpolate(&r.auth.a, env)), pct_encode(&interpolate(&r.auth.b, env))));
+        auth_q = Some(format!(
+            "{}={}",
+            pct_encode(&interpolate(&r.auth.a, env)),
+            pct_encode(&interpolate(&r.auth.b, env))
+        ));
     }
     let extra: Vec<String> = extra.into_iter().chain(auth_q).collect();
     if !extra.is_empty() {
@@ -203,7 +224,11 @@ pub fn build_url(r: &RequestData, env: &serde_json::Value) -> String {
             None => (url.clone(), None),
         };
         let sep = if base.contains('?') {
-            if base.ends_with('?') || base.ends_with('&') { "" } else { "&" }
+            if base.ends_with('?') || base.ends_with('&') {
+                ""
+            } else {
+                "&"
+            }
         } else {
             "?"
         };
@@ -245,10 +270,13 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
                 .collect(),
         ),
         BodyKind::Graphql => {
-            let vars: serde_json::Value = serde_json::from_str(&interpolate(&r.body_vars, env))
-                .unwrap_or(serde_json::Value::Null);
+            let vars: serde_json::Value =
+                serde_json::from_str(&interpolate(&r.body_vars, env)).unwrap_or(serde_json::Value::Null);
             let mut o = serde_json::Map::new();
-            o.insert("query".into(), serde_json::Value::String(interpolate(&r.body_text, env)));
+            o.insert(
+                "query".into(),
+                serde_json::Value::String(interpolate(&r.body_text, env)),
+            );
             if !vars.is_null() {
                 o.insert("variables".into(), vars);
             }
@@ -256,10 +284,10 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
         }
         _ => PreparedBody::Raw(interpolate(&r.body_text, env)),
     };
-    if let (Some(ct), true) = (r.body_kind.content_type(), r.body_kind != BodyKind::Multipart) {
-        if !has(&headers, "content-type") {
-            headers.push(("Content-Type".into(), ct.into()));
-        }
+    if let (Some(ct), true) = (r.body_kind.content_type(), r.body_kind != BodyKind::Multipart)
+        && !has(&headers, "content-type")
+    {
+        headers.push(("Content-Type".into(), ct.into()));
     }
 
     if !r.auth.disabled {
@@ -267,11 +295,21 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
             AuthKind::Basic => {
                 let u = interpolate(&r.auth.a, env);
                 let p = interpolate(&r.auth.b, env);
-                headers.push(("Authorization".into(), format!("Basic {}", base64(format!("{u}:{p}").as_bytes()))));
+                headers.push((
+                    "Authorization".into(),
+                    format!("Basic {}", base64(format!("{u}:{p}").as_bytes())),
+                ));
             }
             AuthKind::Bearer => {
-                let prefix = if r.auth.c.is_empty() { "Bearer".to_string() } else { interpolate(&r.auth.c, env) };
-                headers.push(("Authorization".into(), format!("{} {}", prefix, interpolate(&r.auth.b, env)).trim().to_string()));
+                let prefix = if r.auth.c.is_empty() {
+                    "Bearer".to_string()
+                } else {
+                    interpolate(&r.auth.c, env)
+                };
+                headers.push((
+                    "Authorization".into(),
+                    format!("{} {}", prefix, interpolate(&r.auth.b, env)).trim().to_string(),
+                ));
             }
             AuthKind::ApiKey if r.auth.c != "query" && !r.auth.a.is_empty() => {
                 headers.push((interpolate(&r.auth.a, env), interpolate(&r.auth.b, env)));
@@ -280,18 +318,47 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
         }
     }
 
-    let digest = if !r.auth.disabled && r.auth.kind == AuthKind::Digest { Some((interpolate(&r.auth.a, env), interpolate(&r.auth.b, env))) } else { None };
-    let oauth = if !r.auth.disabled && r.auth.kind == AuthKind::OAuth2 {
-        let i = |x: &str| interpolate(x, env);
-        Some([i(&r.auth.a), i(&r.auth.b), i(&r.auth.c), i(&r.auth.d), if r.auth.g.is_empty() { "client_credentials".into() } else { r.auth.g.clone() }, i(&r.auth.e), i(&r.auth.f)])
+    let digest = if !r.auth.disabled && r.auth.kind == AuthKind::Digest {
+        Some((interpolate(&r.auth.a, env), interpolate(&r.auth.b, env)))
     } else {
         None
     };
-    Prepared { method: r.method.to_uppercase(), url: build_url(r, env), headers, body, digest, oauth }
+    let oauth = if !r.auth.disabled && r.auth.kind == AuthKind::OAuth2 {
+        let i = |x: &str| interpolate(x, env);
+        Some([
+            i(&r.auth.a),
+            i(&r.auth.b),
+            i(&r.auth.c),
+            i(&r.auth.d),
+            if r.auth.g.is_empty() {
+                "client_credentials".into()
+            } else {
+                r.auth.g.clone()
+            },
+            i(&r.auth.e),
+            i(&r.auth.f),
+        ])
+    } else {
+        None
+    };
+    Prepared {
+        method: r.method.to_uppercase(),
+        url: build_url(r, env),
+        headers,
+        body,
+        digest,
+        oauth,
+    }
 }
 
 fn cookie_domain(url: &str) -> String {
-    url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#', ':']).next().unwrap_or("").to_string()
+    url.split("://")
+        .nth(1)
+        .unwrap_or(url)
+        .split(['/', '?', '#', ':'])
+        .next()
+        .unwrap_or("")
+        .to_string()
 }
 
 /// TLS material for one request: optional extra CA bundle and a matching client certificate (cert PEM path, key PEM path).
@@ -302,16 +369,30 @@ pub struct Tls {
 }
 
 pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool, tls: Tls) -> Response {
-    let mut res = Response { url: p.url.clone(), at: crate::model::now_secs(), ..Default::default() };
+    let mut res = Response {
+        url: p.url.clone(),
+        at: crate::model::now_secs(),
+        ..Default::default()
+    };
     let tl = &mut res.timeline;
     tl.push(('*', format!("Preparing request to {}", p.url)));
-    tl.push(('*', format!("Using {} (timeout {}s, follow redirects: {})", settings.user_agent, settings.timeout_secs, follow)));
+    tl.push((
+        '*',
+        format!(
+            "Using {} (timeout {}s, follow redirects: {})",
+            settings.user_agent, settings.timeout_secs, follow
+        ),
+    ));
 
     let mut builder = reqwest::blocking::Client::builder();
     if !settings.proxy.trim().is_empty() {
         match reqwest::Proxy::all(settings.proxy.trim()) {
             Ok(px) => {
-                let px = if settings.no_proxy.trim().is_empty() { px } else { px.no_proxy(reqwest::NoProxy::from_string(settings.no_proxy.trim())) };
+                let px = if settings.no_proxy.trim().is_empty() {
+                    px
+                } else {
+                    px.no_proxy(reqwest::NoProxy::from_string(settings.no_proxy.trim()))
+                };
                 builder = builder.proxy(px);
                 tl.push(('*', format!("Using proxy {}", settings.proxy.trim())));
             }
@@ -319,7 +400,10 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
         }
     }
     if !tls.ca.trim().is_empty() {
-        match std::fs::read(tls.ca.trim()).map_err(|e| e.to_string()).and_then(|b| reqwest::Certificate::from_pem(&b).map_err(|e| e.to_string())) {
+        match std::fs::read(tls.ca.trim())
+            .map_err(|e| e.to_string())
+            .and_then(|b| reqwest::Certificate::from_pem(&b).map_err(|e| e.to_string()))
+        {
             Ok(c) => {
                 builder = builder.add_root_certificate(c);
                 tl.push(('*', format!("Using CA certificate {}", tls.ca.trim())));
@@ -328,8 +412,17 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
         }
     }
     if let Some((crt, key)) = &tls.client {
-        let pem = std::fs::read(crt).and_then(|mut c| std::fs::read(key).map(|k| { c.push(b'\n'); c.extend(k); c }));
-        match pem.map_err(|e| e.to_string()).and_then(|b| reqwest::Identity::from_pem(&b).map_err(|e| e.to_string())) {
+        let pem = std::fs::read(crt).and_then(|mut c| {
+            std::fs::read(key).map(|k| {
+                c.push(b'\n');
+                c.extend(k);
+                c
+            })
+        });
+        match pem
+            .map_err(|e| e.to_string())
+            .and_then(|b| reqwest::Identity::from_pem(&b).map_err(|e| e.to_string()))
+        {
             Ok(id) => {
                 builder = builder.identity(id);
                 tl.push(('*', format!("Using client certificate {crt}")));
@@ -340,7 +433,11 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
     let client = builder
         .timeout(Duration::from_secs(settings.timeout_secs.max(1)))
         .danger_accept_invalid_certs(!settings.validate_ssl)
-        .redirect(if follow && settings.follow_redirects { reqwest::redirect::Policy::limited(settings.max_redirects) } else { reqwest::redirect::Policy::none() })
+        .redirect(if follow && settings.follow_redirects {
+            reqwest::redirect::Policy::limited(settings.max_redirects)
+        } else {
+            reqwest::redirect::Policy::none()
+        })
         .user_agent(settings.user_agent.clone())
         .build();
     let client = match client {
@@ -375,14 +472,23 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
             form.push(("scope", o[3].clone()));
         }
         tl.push(('*', format!("Requesting OAuth 2 token from {}", o[0])));
-        let tok = client.post(&o[0]).basic_auth(&o[1], Some(&o[2])).form(&form).send().map_err(|e| e.to_string()).and_then(|r| {
-            let st = r.status();
-            let t = r.text().map_err(|e| e.to_string())?;
-            if !st.is_success() {
-                return Err(format!("token endpoint returned {st}: {t}"));
-            }
-            serde_json::from_str::<serde_json::Value>(&t).ok().and_then(|v| v["access_token"].as_str().map(String::from)).ok_or_else(|| "token response has no access_token".to_string())
-        });
+        let tok = client
+            .post(&o[0])
+            .basic_auth(&o[1], Some(&o[2]))
+            .form(&form)
+            .send()
+            .map_err(|e| e.to_string())
+            .and_then(|r| {
+                let st = r.status();
+                let t = r.text().map_err(|e| e.to_string())?;
+                if !st.is_success() {
+                    return Err(format!("token endpoint returned {st}: {t}"));
+                }
+                serde_json::from_str::<serde_json::Value>(&t)
+                    .ok()
+                    .and_then(|v| v["access_token"].as_str().map(String::from))
+                    .ok_or_else(|| "token response has no access_token".to_string())
+            });
         match tok {
             Ok(t) => p.headers.push(("Authorization".into(), format!("Bearer {t}"))),
             Err(e) => {
@@ -393,13 +499,22 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
     }
 
     if let Some((u, pw)) = p.digest.clone() {
-        let mut probe = client.request(reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET), &p.url);
+        let mut probe = client.request(
+            reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET),
+            &p.url,
+        );
         for (k, v) in &p.headers {
             probe = probe.header(k.as_str(), v.as_str());
         }
         match probe.send() {
             Ok(r) if r.status().as_u16() == 401 => {
-                let ch = r.headers().get_all("www-authenticate").iter().filter_map(|h| h.to_str().ok()).find(|h| h.trim_start().to_lowercase().starts_with("digest")).map(String::from);
+                let ch = r
+                    .headers()
+                    .get_all("www-authenticate")
+                    .iter()
+                    .filter_map(|h| h.to_str().ok())
+                    .find(|h| h.trim_start().to_lowercase().starts_with("digest"))
+                    .map(String::from);
                 match ch.and_then(|c| digest_header(&c, &u, &pw, &p.method, &p.url)) {
                     Some(h) => {
                         tl.push(('*', "Answering Digest authentication challenge".into()));
@@ -440,7 +555,11 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
             rb = rb.body(s);
         }
         PreparedBody::Form(f) => {
-            let s = f.iter().map(|(k, v)| format!("{}={}", pct_encode(k), pct_encode(v))).collect::<Vec<_>>().join("&");
+            let s = f
+                .iter()
+                .map(|(k, v)| format!("{}={}", pct_encode(k), pct_encode(v)))
+                .collect::<Vec<_>>()
+                .join("&");
             tl.push(('|', s.clone()));
             rb = rb.body(s);
         }
@@ -469,29 +588,38 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
         Ok(r) => {
             res.elapsed_ms = start.elapsed().as_millis();
             res.status = r.status().as_u16();
-            res.status_text = r.status().canonical_reason().map(|s| s.to_string()).unwrap_or_else(|| status_text(res.status).to_string());
+            res.status_text = r
+                .status()
+                .canonical_reason()
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| status_text(res.status).to_string());
             res.url = r.url().to_string();
-            res.timeline.push(('<', format!("HTTP/1.1 {} {}", res.status, res.status_text)));
+            res.timeline
+                .push(('<', format!("HTTP/1.1 {} {}", res.status, res.status_text)));
             for (k, v) in r.headers() {
                 let v = v.to_str().unwrap_or("<binary>").to_string();
                 res.timeline.push(('<', format!("{k}: {v}")));
-                if k.as_str().eq_ignore_ascii_case("set-cookie") {
-                    if let Some((nv, _)) = v.split_once(';').or(Some((v.as_str(), ""))) {
-                        if let Some((n, val)) = nv.split_once('=') {
-                            let mut path = "/".to_string();
-                            let mut domain = cookie_domain(&res.url);
-                            for attr in v.split(';').skip(1) {
-                                let attr = attr.trim();
-                                if let Some(pth) = attr.strip_prefix("Path=").or_else(|| attr.strip_prefix("path=")) {
-                                    path = pth.to_string();
-                                }
-                                if let Some(d) = attr.strip_prefix("Domain=").or_else(|| attr.strip_prefix("domain=")) {
-                                    domain = d.trim_start_matches('.').to_string();
-                                }
-                            }
-                            res.cookies.push(Cookie { domain, path, name: n.trim().into(), value: val.trim().into() });
+                if k.as_str().eq_ignore_ascii_case("set-cookie")
+                    && let Some((nv, _)) = v.split_once(';').or(Some((v.as_str(), "")))
+                    && let Some((n, val)) = nv.split_once('=')
+                {
+                    let mut path = "/".to_string();
+                    let mut domain = cookie_domain(&res.url);
+                    for attr in v.split(';').skip(1) {
+                        let attr = attr.trim();
+                        if let Some(pth) = attr.strip_prefix("Path=").or_else(|| attr.strip_prefix("path=")) {
+                            path = pth.to_string();
+                        }
+                        if let Some(d) = attr.strip_prefix("Domain=").or_else(|| attr.strip_prefix("domain=")) {
+                            domain = d.trim_start_matches('.').to_string();
                         }
                     }
+                    res.cookies.push(Cookie {
+                        domain,
+                        path,
+                        name: n.trim().into(),
+                        value: val.trim().into(),
+                    });
                 }
                 res.headers.push((k.to_string(), v));
             }
@@ -503,7 +631,8 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
                 Err(e) => res.error = Some(format!("Error reading body: {e}")),
             }
             res.elapsed_ms = start.elapsed().as_millis();
-            res.timeline.push(('*', format!("Received {} bytes in {} ms", res.size, res.elapsed_ms)));
+            res.timeline
+                .push(('*', format!("Received {} bytes in {} ms", res.size, res.elapsed_ms)));
         }
         Err(e) => {
             res.elapsed_ms = start.elapsed().as_millis();
@@ -562,7 +691,18 @@ fn parse_challenge(h: &str) -> std::collections::HashMap<String, String> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn digest_response(alg: &str, user: &str, pass: &str, realm: &str, nonce: &str, method: &str, uri: &str, qop: &str, nc: &str, cnonce: &str) -> String {
+pub fn digest_response(
+    alg: &str,
+    user: &str,
+    pass: &str,
+    realm: &str,
+    nonce: &str,
+    method: &str,
+    uri: &str,
+    qop: &str,
+    nc: &str,
+    cnonce: &str,
+) -> String {
     let ha1 = hash(alg, &format!("{user}:{realm}:{pass}"));
     let ha2 = hash(alg, &format!("{method}:{uri}"));
     if qop.is_empty() {
@@ -577,13 +717,27 @@ pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url:
     let realm = c.get("realm")?.clone();
     let nonce = c.get("nonce")?.clone();
     let alg = c.get("algorithm").cloned().unwrap_or_else(|| "MD5".into());
-    let qop = c.get("qop").map(|q| if q.split(',').any(|x| x.trim() == "auth") { "auth".to_string() } else { q.split(',').next().unwrap_or("").trim().to_string() }).unwrap_or_default();
+    let qop = c
+        .get("qop")
+        .map(|q| {
+            if q.split(',').any(|x| x.trim() == "auth") {
+                "auth".to_string()
+            } else {
+                q.split(',').next().unwrap_or("").trim().to_string()
+            }
+        })
+        .unwrap_or_default();
     let after_scheme = url.split("://").nth(1).unwrap_or(url);
-    let uri = after_scheme.find('/').map(|i| after_scheme[i..].to_string()).unwrap_or_else(|| "/".into());
+    let uri = after_scheme
+        .find('/')
+        .map(|i| after_scheme[i..].to_string())
+        .unwrap_or_else(|| "/".into());
     let nc = "00000001";
     let cnonce = uuid::Uuid::new_v4().simple().to_string()[..16].to_string();
     let resp = digest_response(&alg, user, pass, &realm, &nonce, method, &uri, &qop, nc, &cnonce);
-    let mut h = format!("Digest username=\"{user}\", realm=\"{realm}\", nonce=\"{nonce}\", uri=\"{uri}\", algorithm={alg}, response=\"{resp}\"");
+    let mut h = format!(
+        "Digest username=\"{user}\", realm=\"{realm}\", nonce=\"{nonce}\", uri=\"{uri}\", algorithm={alg}, response=\"{resp}\""
+    );
     if !qop.is_empty() {
         h += &format!(", qop={qop}, nc={nc}, cnonce=\"{cnonce}\"");
     }
@@ -598,7 +752,18 @@ mod digest_tests {
     use super::*;
     #[test]
     fn rfc2617_vector() {
-        let r = digest_response("MD5", "Mufasa", "Circle Of Life", "testrealm@host.com", "dcd98b7102dd2f0e8b11d0f600bfb0c093", "GET", "/dir/index.html", "auth", "00000001", "0a4f113b");
+        let r = digest_response(
+            "MD5",
+            "Mufasa",
+            "Circle Of Life",
+            "testrealm@host.com",
+            "dcd98b7102dd2f0e8b11d0f600bfb0c093",
+            "GET",
+            "/dir/index.html",
+            "auth",
+            "00000001",
+            "0a4f113b",
+        );
         assert_eq!(r, "6629fae49393a05397450978507c4ef1");
         let c = parse_challenge("Digest realm=\"a b\", nonce=\"xyz\", qop=\"auth,auth-int\", algorithm=MD5");
         assert_eq!(c["realm"], "a b");
@@ -742,7 +907,14 @@ pub fn from_curl(cmd: &str) -> Option<RequestData> {
             "-u" | "--user" => {
                 let u = next();
                 let (a, b) = u.split_once(':').unwrap_or((&u, ""));
-                r.auth = Auth { kind: AuthKind::Basic, a: a.into(), b: b.into(), c: "Bearer".into(), disabled: false, ..Default::default() };
+                r.auth = Auth {
+                    kind: AuthKind::Basic,
+                    a: a.into(),
+                    b: b.into(),
+                    c: "Bearer".into(),
+                    disabled: false,
+                    ..Default::default()
+                };
             }
             "-I" | "--head" => {
                 r.method = "HEAD".into();
@@ -774,7 +946,11 @@ pub fn from_curl(cmd: &str) -> Option<RequestData> {
         }
         i += 1;
     }
-    let ct = r.headers.iter().find(|h| h.name.eq_ignore_ascii_case("content-type")).map(|h| h.value.to_lowercase());
+    let ct = r
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("content-type"))
+        .map(|h| h.value.to_lowercase());
     if !form.is_empty() {
         r.body_kind = BodyKind::Multipart;
         r.body_form = form;
@@ -842,7 +1018,8 @@ mod tests {
 
     #[test]
     fn curl_roundtrip() {
-        let r = from_curl("curl -X POST 'https://x.io/a?b=1' -H 'Content-Type: application/json' -d '{\"a\":1}'").unwrap();
+        let r =
+            from_curl("curl -X POST 'https://x.io/a?b=1' -H 'Content-Type: application/json' -d '{\"a\":1}'").unwrap();
         assert_eq!(r.method, "POST");
         assert_eq!(r.url, "https://x.io/a");
         assert_eq!(r.params.len(), 1);
@@ -883,7 +1060,12 @@ mod e2e {
         r.params.push(Pair::new("a", "b c"));
         r.body_kind = BodyKind::Json;
         r.body_text = "{\"n\":{{ _.n }}}".into();
-        r.auth = Auth { kind: AuthKind::Bearer, b: "tok".into(), c: "Bearer".into(), ..Default::default() };
+        r.auth = Auth {
+            kind: AuthKind::Bearer,
+            b: "tok".into(),
+            c: "Bearer".into(),
+            ..Default::default()
+        };
         let p = prepare(&r, &serde_json::json!({"n": 5}));
         let res = send(p, &Settings::default(), vec![], true, Tls::default());
         let req = h.join().unwrap();
@@ -920,13 +1102,31 @@ mod e2e {
         });
         let mut r = RequestData::default();
         r.url = format!("127.0.0.1:{port}/api");
-        r.auth = Auth { kind: AuthKind::OAuth2, a: format!("http://127.0.0.1:{port}/token"), b: "cid".into(), c: "sec".into(), d: "read".into(), g: "client_credentials".into(), ..Default::default() };
-        let res = send(prepare(&r, &serde_json::json!({})), &Settings::default(), vec![], true, Tls::default());
+        r.auth = Auth {
+            kind: AuthKind::OAuth2,
+            a: format!("http://127.0.0.1:{port}/token"),
+            b: "cid".into(),
+            c: "sec".into(),
+            d: "read".into(),
+            g: "client_credentials".into(),
+            ..Default::default()
+        };
+        let res = send(
+            prepare(&r, &serde_json::json!({})),
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+        );
         let seen = h.join().unwrap();
         assert_eq!(res.status, 200, "{:?}", res.error);
         assert!(seen[0].starts_with("POST /token"));
         assert!(seen[0].contains("grant_type=client_credentials") && seen[0].contains("scope=read"));
-        assert!(seen[1].to_lowercase().contains("authorization: bearer t0k") || seen[1].contains("Bearer T0K"), "{}", seen[1]);
+        assert!(
+            seen[1].to_lowercase().contains("authorization: bearer t0k") || seen[1].contains("Bearer T0K"),
+            "{}",
+            seen[1]
+        );
     }
 }
 
@@ -990,7 +1190,11 @@ pub fn json_filter(text: &str, path: &str) -> Result<String, String> {
                 cur = next;
             }
             '[' => {
-                let end = chars[i..].iter().position(|c| *c == ']').map(|p| p + i).ok_or("Unclosed [")?;
+                let end = chars[i..]
+                    .iter()
+                    .position(|c| *c == ']')
+                    .map(|p| p + i)
+                    .ok_or("Unclosed [")?;
                 let inner: String = chars[i + 1..end].iter().collect();
                 let inner = inner.trim().to_string();
                 i = end + 1;
@@ -1005,18 +1209,18 @@ pub fn json_filter(text: &str, path: &str) -> Result<String, String> {
                     } else if let Ok(n) = inner.parse::<i64>() {
                         if let Value::Array(a) = v {
                             let idx = if n < 0 { a.len() as i64 + n } else { n };
-                            if idx >= 0 {
-                                if let Some(x) = a.get(idx as usize) {
-                                    next.push(x.clone());
-                                }
+                            if idx >= 0
+                                && let Some(x) = a.get(idx as usize)
+                            {
+                                next.push(x.clone());
                             }
                         }
                     } else {
                         let k = inner.trim_matches(|c| c == '\'' || c == '"');
-                        if let Value::Object(m) = v {
-                            if let Some(x) = m.get(k) {
-                                next.push(x.clone());
-                            }
+                        if let Value::Object(m) = v
+                            && let Some(x) = m.get(k)
+                        {
+                            next.push(x.clone());
                         }
                     }
                 }
@@ -1087,7 +1291,11 @@ pub fn body_text(b: &PreparedBody) -> String {
     match b {
         PreparedBody::None | PreparedBody::Multipart(_) => String::new(),
         PreparedBody::Raw(s) => s.clone(),
-        PreparedBody::Form(f) => f.iter().map(|(k, v)| format!("{}={}", pct_encode(k), pct_encode(v))).collect::<Vec<_>>().join("&"),
+        PreparedBody::Form(f) => f
+            .iter()
+            .map(|(k, v)| format!("{}={}", pct_encode(k), pct_encode(v)))
+            .collect::<Vec<_>>()
+            .join("&"),
     }
 }
 
@@ -1148,10 +1356,18 @@ pub fn resolve_response_tags(s: &str, lookup: &dyn Fn(&str) -> Option<Response>)
             continue;
         };
         let a = tag_args(args.trim());
-        let (attr, id) = (a.first().map(String::as_str).unwrap_or("body"), a.get(1).cloned().unwrap_or_default());
+        let (attr, id) = (
+            a.first().map(String::as_str).unwrap_or("body"),
+            a.get(1).cloned().unwrap_or_default(),
+        );
         let filter = a.get(2).cloned().unwrap_or_default();
         let filter = match filter.strip_prefix("b64::") {
-            Some(x) => x.split("::").next().and_then(base64_decode).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default(),
+            Some(x) => x
+                .split("::")
+                .next()
+                .and_then(base64_decode)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default(),
             None => filter,
         };
         let Some(r) = lookup(&id) else {
@@ -1161,7 +1377,12 @@ pub fn resolve_response_tags(s: &str, lookup: &dyn Fn(&str) -> Option<Response>)
         let val = match attr {
             "url" => r.url.clone(),
             "raw" => r.text(),
-            "header" => r.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(&filter)).map(|(_, v)| v.clone()).unwrap_or_default(),
+            "header" => r
+                .headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(&filter))
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default(),
             _ => {
                 let t = r.text();
                 if filter.trim().is_empty() {
@@ -1193,12 +1414,29 @@ mod chain_tests {
     use super::*;
     #[test]
     fn response_tag() {
-        let r = Response { body: br#"{"user":{"id":42,"name":"ann"},"list":["x"]}"#.to_vec(), url: "http://u/".into(), headers: vec![("X-T".into(), "h".into())], ..Default::default() };
+        let r = Response {
+            body: br#"{"user":{"id":42,"name":"ann"},"list":["x"]}"#.to_vec(),
+            url: "http://u/".into(),
+            headers: vec![("X-T".into(), "h".into())],
+            ..Default::default()
+        };
         let look = |id: &str| if id == "req_1" { Some(r.clone()) } else { None };
         // b64 of "$.user.id" is JC51c2VyLmlk
-        assert_eq!(resolve_response_tags("a/{% response 'body', 'req_1', 'b64::JC51c2VyLmlk::46b', 'never', 60 %}/z", &look), "a/42/z");
-        assert_eq!(resolve_response_tags("{% response 'body', 'req_1', '$.user.name' %}", &look), "ann");
-        assert_eq!(resolve_response_tags("{% response 'header', 'req_1', 'x-t' %}", &look), "h");
+        assert_eq!(
+            resolve_response_tags(
+                "a/{% response 'body', 'req_1', 'b64::JC51c2VyLmlk::46b', 'never', 60 %}/z",
+                &look
+            ),
+            "a/42/z"
+        );
+        assert_eq!(
+            resolve_response_tags("{% response 'body', 'req_1', '$.user.name' %}", &look),
+            "ann"
+        );
+        assert_eq!(
+            resolve_response_tags("{% response 'header', 'req_1', 'x-t' %}", &look),
+            "h"
+        );
         assert_eq!(resolve_response_tags("{% uuid %} keep", &look), "{% uuid %} keep");
         assert!(resolve_response_tags("{% response 'body', 'nope', '' %}", &look).contains("no response"));
         assert_eq!(base64_decode("aGk=").unwrap(), b"hi");
@@ -1211,7 +1449,7 @@ fn pct_decode(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         match b[i] {
-            b'%' if i + 2 < b.len() + 0 && i + 2 <= b.len() - 1 + 0 => {
+            b'%' if i + 2 < b.len() && i + 2 <= (b.len() - 1) => {
                 if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
                     out.push(v);
                     i += 3;
@@ -1260,7 +1498,10 @@ fn authorize_in_browser(o: &[String; 7], _tl: &mut Vec<(char, String)>) -> Resul
     let opener = "open";
     #[cfg(all(not(test), not(target_os = "macos")))]
     let opener = "xdg-open";
-    std::process::Command::new(opener).arg(&url).spawn().map_err(|e| format!("could not open the browser: {e}"))?;
+    std::process::Command::new(opener)
+        .arg(&url)
+        .spawn()
+        .map_err(|e| format!("could not open the browser: {e}"))?;
     let deadline = Instant::now() + Duration::from_secs(180);
     loop {
         match listener.accept() {
@@ -1272,11 +1513,24 @@ fn authorize_in_browser(o: &[String; 7], _tl: &mut Vec<(char, String)>) -> Resul
                 let line = req.lines().next().unwrap_or("");
                 let target = line.split_whitespace().nth(1).unwrap_or("");
                 let q = target.split_once('?').map(|x| x.1).unwrap_or("");
-                let get = |k: &str| q.split('&').filter_map(|kv| kv.split_once('=')).find(|(a, _)| *a == k).map(|(_, v)| pct_decode(v));
+                let get = |k: &str| {
+                    q.split('&')
+                        .filter_map(|kv| kv.split_once('='))
+                        .find(|(a, _)| *a == k)
+                        .map(|(_, v)| pct_decode(v))
+                };
                 let body = "<html><body style=\"font-family:sans-serif\"><h3>Authorization complete</h3>You can close this window and return to insomnia-rs.</body></html>";
-                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
                 if let Some(e) = get("error") {
-                    return Err(format!("authorization failed: {e} {}", get("error_description").unwrap_or_default()));
+                    return Err(format!(
+                        "authorization failed: {e} {}",
+                        get("error_description").unwrap_or_default()
+                    ));
                 }
                 if let Some(code) = get("code") {
                     if get("state").map(|s| s == state).unwrap_or(true) {
@@ -1319,7 +1573,15 @@ mod authcode_tests {
             c.read_to_string(&mut out).ok();
             out
         });
-        let o: [String; 7] = ["http://t/token".into(), "cid".into(), "sec".into(), "read".into(), "authorization_code".into(), "http://auth.example/authorize".into(), format!("http://127.0.0.1:{port}/cb")];
+        let o: [String; 7] = [
+            "http://t/token".into(),
+            "cid".into(),
+            "sec".into(),
+            "read".into(),
+            "authorization_code".into(),
+            "http://auth.example/authorize".into(),
+            format!("http://127.0.0.1:{port}/cb"),
+        ];
         let code = authorize_in_browser(&o, &mut vec![]).unwrap();
         assert_eq!(code, "ab c");
         assert!(h.join().unwrap().contains("Authorization complete"));

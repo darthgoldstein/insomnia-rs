@@ -2,19 +2,30 @@
 
 use crate::http::{self, Response};
 use crate::io;
+use crate::model::*;
 use crate::plugins;
 use crate::script;
-use crate::model::*;
 use crate::ui::Pal;
+use gpui::Point;
 use gpui::*;
 use gpui_component::input::{EditorState, InputEvent, InputState};
-use gpui::Point;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 actions!(
     insomnia,
-    [SendRequest, NewRequest, NewFolder, FocusUrl, OpenSettings, ToggleSidebar, DuplicateRequest, CloseOverlay, GoDashboard, Quit]
+    [
+        SendRequest,
+        NewRequest,
+        NewFolder,
+        FocusUrl,
+        OpenSettings,
+        ToggleSidebar,
+        DuplicateRequest,
+        CloseOverlay,
+        GoDashboard,
+        Quit
+    ]
 );
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,16 +83,12 @@ pub enum MenuAction {
     ShowHistory(usize),
     AddCert,
     MockToggle,
-    WsToggle,
-    RunAll,
     PluginsOpen,
     PluginsExample,
     GrpcLoad,
     GrpcPick,
     GrpcSelect(usize),
-    GrpcSend,
     GitRun(&'static str),
-    WsSend,
     MockPort(i32),
     AddMockRoute,
     DeleteMockRoute(String),
@@ -92,7 +99,6 @@ pub enum MenuAction {
     SendDelay,
     SendRepeat,
     StopRepeat,
-    CancelSend,
     ItemToggle(String),
     NewRequestIn(Option<String>, ReqProto),
     NewFolderIn(Option<String>),
@@ -111,7 +117,6 @@ pub enum MenuAction {
     DeleteEnv(String),
     CollapseAll,
     ExpandAll,
-    Noop,
 }
 
 #[derive(Clone, Debug)]
@@ -121,12 +126,17 @@ pub struct MenuItemDef {
     pub danger: bool,
     pub checked: bool,
     pub separator_before: bool,
-    pub color: Option<u32>,
 }
 
 impl MenuItemDef {
     pub fn new(label: impl Into<String>, action: MenuAction) -> Self {
-        MenuItemDef { label: label.into(), action, danger: false, checked: false, separator_before: false, color: None }
+        MenuItemDef {
+            label: label.into(),
+            action,
+            danger: false,
+            checked: false,
+            separator_before: false,
+        }
     }
     pub fn danger(mut self) -> Self {
         self.danger = true;
@@ -195,6 +205,78 @@ pub struct RunRow {
     pub error: Option<String>,
 }
 
+/// The `{{` variable popup under the URL field.
+#[derive(Clone, Debug)]
+pub struct Autocomplete {
+    pub items: Vec<String>,
+    pub sel: usize,
+    /// byte offset of the `{{` being completed
+    pub start: usize,
+}
+
+/// Turn every complete `{{ var }}` / `{% tag %}` in `text` into an inline pill. Undefined variables get a
+/// "missing" id so they can be drawn in the danger colour.
+pub fn pillify(text: &str, env: &serde_json::Value) -> gpui_component::input::InputContent {
+    use gpui_component::input::{InlineToken, InputContent};
+    let mut content = InputContent::new(text.to_string());
+    let mut at = 0;
+    while at < text.len() {
+        let rest = &text[at..];
+        let (rel, is_tag) = match (rest.find("{{"), rest.find("{%")) {
+            (None, None) => break,
+            (Some(a), None) => (a, false),
+            (None, Some(b)) => (b, true),
+            (Some(a), Some(b)) => {
+                if a <= b {
+                    (a, false)
+                } else {
+                    (b, true)
+                }
+            }
+        };
+        let start = at + rel;
+        let close = if is_tag { "%}" } else { "}}" };
+        let Some(end_rel) = text[start + 2..].find(close) else {
+            break;
+        };
+        let end = start + 2 + end_rel + 2;
+        let src = &text[start..end];
+        let inner = text[start + 2..start + 2 + end_rel].trim();
+        if !inner.is_empty() && !src.chars().any(|c| c.is_control()) {
+            let defined = is_tag || interpolate(src, env) != src;
+            let label = if is_tag {
+                inner.to_string()
+            } else {
+                inner.strip_prefix("_.").unwrap_or(inner).to_string()
+            };
+            let id = if defined { "ok" } else { "missing" };
+            let tok = InlineToken::new(id, src.to_string()).with_label(label);
+            if let Ok(c) = content.clone().with_token(start..end, tok) {
+                content = c;
+            }
+        }
+        at = end;
+    }
+    content
+}
+
+/// Dotted paths of every leaf/branch in an environment object, as `_.a.b`.
+fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
+    if let serde_json::Value::Object(m) = v {
+        for (k, val) in m {
+            let path = if prefix.is_empty() {
+                format!("_.{k}")
+            } else {
+                format!("{prefix}.{k}")
+            };
+            out.push(path.clone());
+            if depth < 3 {
+                env_paths(val, &path, depth + 1, out);
+            }
+        }
+    }
+}
+
 pub struct Insomnia {
     pub data: Data,
     pub cur_ws: Option<String>,
@@ -258,6 +340,7 @@ pub struct Insomnia {
     pub ws_conns: HashMap<String, crate::ws::WsConn>,
     /// gRPC: `.proto` path input of the active request
     pub grpc_input: Entity<InputState>,
+    pub ac: Option<Autocomplete>,
     /// compiled protos by path (descriptor pool + methods) or the compile error
     pub grpc_cache: HashMap<String, Result<(prost_reflect::DescriptorPool, Vec<crate::grpc::MethodInfo>), String>>,
     pub grpc_busy: HashSet<String>,
@@ -276,7 +359,6 @@ pub struct Insomnia {
     pub toast: Option<String>,
     pub toast_gen: u64,
     pub drag: Option<Drag>,
-    pub drop_hover: Option<String>,
 
     pub subs: Vec<Subscription>,
     pub row_subs: Vec<Subscription>,
@@ -304,14 +386,21 @@ impl Render for DragItem {
 impl Insomnia {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut data = Data::load();
-        let sys_dark = matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
+        let sys_dark = matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
         let pal0 = Pal::by_name(&effective_theme(&data.settings, sys_dark));
         let dark = pal0.dark;
         if data.workspaces.is_empty() {
             data = seed_data(data);
         }
         gpui_component::Theme::change(
-            if dark { gpui_component::ThemeMode::Dark } else { gpui_component::ThemeMode::Light },
+            if dark {
+                gpui_component::ThemeMode::Dark
+            } else {
+                gpui_component::ThemeMode::Light
+            },
             Some(window),
             cx,
         );
@@ -344,10 +433,21 @@ impl Insomnia {
         let modal_input = input(cx, window, "Name");
         let proxy_input = input(cx, window, "http://host:port");
         let grpc_input = input(cx, window, "/path/to/service.proto");
-        let git_inputs = vec![input(cx, window, "Path to a local git repository"), input(cx, window, "Commit message")];
-        let mock_inputs = vec![input(cx, window, "GET"), input(cx, window, "/path/:id"), input(cx, window, "200")];
+        let git_inputs = vec![
+            input(cx, window, "Path to a local git repository"),
+            input(cx, window, "Commit message"),
+        ];
+        let mock_inputs = vec![
+            input(cx, window, "GET"),
+            input(cx, window, "/path/:id"),
+            input(cx, window, "200"),
+        ];
         let cert_inputs = vec![
-            input(cx, window, "Path to a CA bundle (PEM) trusted for every request in this collection"),
+            input(
+                cx,
+                window,
+                "Path to a CA bundle (PEM) trusted for every request in this collection",
+            ),
             input(cx, window, "Host, e.g. api.example.com or *.corp.net:8443"),
             input(cx, window, "Certificate file (PEM)"),
             input(cx, window, "Private key file (PEM)"),
@@ -413,6 +513,7 @@ impl Insomnia {
             mock: None,
             ws_conns: HashMap::new(),
             grpc_input,
+            ac: None,
             grpc_cache: HashMap::new(),
             grpc_busy: HashSet::new(),
             grpc_results: HashMap::new(),
@@ -429,7 +530,6 @@ impl Insomnia {
             toast: None,
             toast_gen: 0,
             drag: None,
-            drop_hover: None,
             subs: vec![],
             row_subs: vec![],
             focus: cx.focus_handle(),
@@ -453,12 +553,22 @@ impl Insomnia {
             });
         });
         self.subs.push(sub);
-        for e in [&self.url, &self.auth_a, &self.auth_b, &self.auth_c, &self.auth_d, &self.auth_e, &self.auth_f] {
+        for e in [
+            &self.url,
+            &self.auth_a,
+            &self.auth_b,
+            &self.auth_c,
+            &self.auth_d,
+            &self.auth_e,
+            &self.auth_f,
+        ] {
             let is_url = e.entity_id() == self.url.entity_id();
             let s = cx.subscribe_in(e, window, move |this, _, ev: &InputEvent, window, cx| match ev {
                 InputEvent::Change => {
                     if is_url {
                         this.sync_path_rows(window, cx);
+                        this.refresh_url_pills(cx);
+                        this.update_autocomplete(cx);
                     }
                     this.on_edit(cx)
                 }
@@ -467,7 +577,13 @@ impl Insomnia {
             });
             self.subs.push(s);
         }
-        for e in [&self.body, &self.gql_vars, &self.docs, &self.pre_script, &self.post_script] {
+        for e in [
+            &self.body,
+            &self.gql_vars,
+            &self.docs,
+            &self.pre_script,
+            &self.post_script,
+        ] {
             let s = cx.subscribe_in(e, window, |this, _, ev: &InputEvent, _w, cx| {
                 if matches!(ev, InputEvent::Change) {
                     this.on_edit(cx);
@@ -478,7 +594,11 @@ impl Insomnia {
         for kind_idx in 0..3usize {
             let kind = [KvKind::Params, KvKind::Headers, KvKind::Form][kind_idx];
             for which in 0..2usize {
-                let e = if which == 0 { self.blanks[kind_idx].name.clone() } else { self.blanks[kind_idx].value.clone() };
+                let e = if which == 0 {
+                    self.blanks[kind_idx].name.clone()
+                } else {
+                    self.blanks[kind_idx].value.clone()
+                };
                 let s = cx.subscribe_in(&e, window, move |this, _, ev: &InputEvent, window, cx| {
                     if matches!(ev, InputEvent::Change) {
                         this.promote_blank(kind, which, window, cx);
@@ -508,24 +628,40 @@ impl Insomnia {
             });
             self.subs.push(s);
         }
-        let s = cx.subscribe_in(&self.cert_inputs[0].clone(), window, |this, _, ev: &InputEvent, _w, cx| {
-            if matches!(ev, InputEvent::Change) {
-                this.save_ca(cx);
-            }
-        });
+        let s = cx.subscribe_in(
+            &self.cert_inputs[0].clone(),
+            window,
+            |this, _, ev: &InputEvent, _w, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    this.save_ca(cx);
+                }
+            },
+        );
         self.subs.push(s);
-        let s = cx.subscribe_in(&self.grpc_input.clone(), window, |this, _, ev: &InputEvent, w, cx| match ev {
-            InputEvent::Change => this.on_edit(cx),
-            InputEvent::PressEnter { .. } => this.grpc_load(w, cx),
-            _ => {}
-        });
+        let s = cx.subscribe_in(
+            &self.grpc_input.clone(),
+            window,
+            |this, _, ev: &InputEvent, w, cx| match ev {
+                InputEvent::Change => this.on_edit(cx),
+                InputEvent::PressEnter { .. } => this.grpc_load(w, cx),
+                _ => {}
+            },
+        );
         self.subs.push(s);
         for which in 0..2 {
-            let ent = if which == 0 { self.proxy_input.clone() } else { self.noproxy_input.clone() };
+            let ent = if which == 0 {
+                self.proxy_input.clone()
+            } else {
+                self.noproxy_input.clone()
+            };
             let s = cx.subscribe_in(&ent, window, move |this, st, ev: &InputEvent, _w, cx| {
                 if matches!(ev, InputEvent::Change) {
                     let v = st.read(cx).value().to_string();
-                    if which == 0 { this.data.settings.proxy = v } else { this.data.settings.no_proxy = v }
+                    if which == 0 {
+                        this.data.settings.proxy = v
+                    } else {
+                        this.data.settings.no_proxy = v
+                    }
                     this.data.save();
                 }
             });
@@ -562,10 +698,6 @@ impl Insomnia {
         let w = self.ws()?;
         w.item(w.active_request.as_ref()?)?.req()
     }
-    pub fn active_item(&self) -> Option<&Item> {
-        let w = self.ws()?;
-        w.item(w.active_request.as_ref()?)
-    }
     pub fn save(&mut self) {
         if let Some(w) = self.ws_mut() {
             w.updated = now_secs();
@@ -575,7 +707,11 @@ impl Insomnia {
     pub fn env_value(&self) -> serde_json::Value {
         match self.ws() {
             Some(w) => {
-                let sub = w.active_env.as_ref().and_then(|id| w.environments.iter().find(|e| &e.id == id)).map(|e| e.data.as_str());
+                let sub = w
+                    .active_env
+                    .as_ref()
+                    .and_then(|id| w.environments.iter().find(|e| &e.id == id))
+                    .map(|e| e.data.as_str());
                 merged_env(&w.base_env, sub)
             }
             None => serde_json::json!({}),
@@ -663,7 +799,11 @@ impl Insomnia {
         let pos = self.tabs.iter().position(|t| t == id);
         self.tabs.retain(|t| t != id);
         if self.active_id().as_deref() == Some(id) {
-            let next = pos.and_then(|p| self.tabs.get(p.saturating_sub(if p >= self.tabs.len() { 1 } else { 0 })).cloned());
+            let next = pos.and_then(|p| {
+                self.tabs
+                    .get(p.saturating_sub(if p >= self.tabs.len() { 1 } else { 0 }))
+                    .cloned()
+            });
             self.commit(cx);
             if let Some(w) = self.ws_mut() {
                 w.active_request = next.clone();
@@ -691,6 +831,8 @@ impl Insomnia {
         };
         self.loaded_req = Some(id);
         self.url.update(cx, |s, cx| s.set_value(r.url.clone(), window, cx));
+        self.ac = None;
+        self.refresh_url_pills(cx);
         let lang = match r.proto {
             ReqProto::Http => r.body_kind.language(),
             ReqProto::Grpc => "json",
@@ -700,7 +842,8 @@ impl Insomnia {
             s.set_value(r.body_text.clone(), window, cx);
             s.set_highlighter(lang, cx);
         });
-        self.grpc_input.update(cx, |s, cx| s.set_value(r.grpc_proto.clone(), window, cx));
+        self.grpc_input
+            .update(cx, |s, cx| s.set_value(r.grpc_proto.clone(), window, cx));
         if r.proto == ReqProto::Grpc {
             self.grpc_ensure(&r.grpc_proto);
         }
@@ -708,15 +851,26 @@ impl Insomnia {
         let ok = match r.proto {
             ReqProto::Http => self.req_tab != ReqTab::Proto,
             ReqProto::Ws => matches!(self.req_tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs),
-            ReqProto::Grpc => matches!(self.req_tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs | ReqTab::Proto),
+            ReqProto::Grpc => matches!(
+                self.req_tab,
+                ReqTab::Body | ReqTab::Headers | ReqTab::Docs | ReqTab::Proto
+            ),
         };
         if !ok {
-            self.req_tab = if r.proto == ReqProto::Grpc && r.grpc_method.is_empty() { ReqTab::Proto } else { ReqTab::Body };
+            self.req_tab = if r.proto == ReqProto::Grpc && r.grpc_method.is_empty() {
+                ReqTab::Proto
+            } else {
+                ReqTab::Body
+            };
         }
-        self.gql_vars.update(cx, |s, cx| s.set_value(r.body_vars.clone(), window, cx));
-        self.docs.update(cx, |s, cx| s.set_value(r.description.clone(), window, cx));
-        self.pre_script.update(cx, |s, cx| s.set_value(r.pre_script.clone(), window, cx));
-        self.post_script.update(cx, |s, cx| s.set_value(r.post_script.clone(), window, cx));
+        self.gql_vars
+            .update(cx, |s, cx| s.set_value(r.body_vars.clone(), window, cx));
+        self.docs
+            .update(cx, |s, cx| s.set_value(r.description.clone(), window, cx));
+        self.pre_script
+            .update(cx, |s, cx| s.set_value(r.pre_script.clone(), window, cx));
+        self.post_script
+            .update(cx, |s, cx| s.set_value(r.post_script.clone(), window, cx));
         self.load_auth(&r.auth, window, cx);
         self.params = self.make_rows(&r.params, window, cx);
         self.headers = self.make_rows(&r.headers, window, cx);
@@ -742,10 +896,28 @@ impl Insomnia {
     }
 
     fn make_row(&mut self, p: &Pair, window: &mut Window, cx: &mut Context<Self>) -> KvRow {
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(p.name.clone()));
-        let value = cx.new(|cx| InputState::new(window, cx).placeholder("Value").default_value(p.value.clone()));
-        let desc = cx.new(|cx| InputState::new(window, cx).placeholder("Description").default_value(p.description.clone()));
-        KvRow { id: p.id.clone(), name, value, desc, enabled: p.enabled }
+        let name = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Name")
+                .default_value(p.name.clone())
+        });
+        let value = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Value")
+                .default_value(p.value.clone())
+        });
+        let desc = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Description")
+                .default_value(p.description.clone())
+        });
+        KvRow {
+            id: p.id.clone(),
+            name,
+            value,
+            desc,
+            enabled: p.enabled,
+        }
     }
 
     pub fn rebuild_row_subs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -776,12 +948,24 @@ impl Insomnia {
             if let Some(existing) = self.path_rows.iter().find(|(x, _)| x == n) {
                 rows.push(existing.clone());
             } else {
-                let v = saved.iter().find(|p| &p.name == n).map(|p| p.value.clone()).unwrap_or_default();
-                let e = cx.new(|cx| InputState::new(window, cx).placeholder("Parameter value").default_value(v));
+                let v = saved
+                    .iter()
+                    .find(|p| &p.name == n)
+                    .map(|p| p.value.clone())
+                    .unwrap_or_default();
+                let e = cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder("Parameter value")
+                        .default_value(v)
+                });
                 rows.push((n.clone(), e));
             }
         }
-        let changed = rows.len() != self.path_rows.len() || rows.iter().zip(self.path_rows.iter()).any(|(a, b)| a.1.entity_id() != b.1.entity_id());
+        let changed = rows.len() != self.path_rows.len()
+            || rows
+                .iter()
+                .zip(self.path_rows.iter())
+                .any(|(a, b)| a.1.entity_id() != b.1.entity_id());
         self.path_rows = rows;
         if changed {
             self.path_subs.clear();
@@ -812,7 +996,11 @@ impl Insomnia {
             return;
         }
         let row = self.make_row(&Pair::new(&name, &value), window, cx);
-        let focus = if which == 0 { row.name.clone() } else { row.value.clone() };
+        let focus = if which == 0 {
+            row.name.clone()
+        } else {
+            row.value.clone()
+        };
         self.rows_mut(kind).push(row);
         bn.update(cx, |s, cx| s.set_value("", window, cx));
         bv.update(cx, |s, cx| s.set_value("", window, cx));
@@ -856,9 +1044,22 @@ impl Insomnia {
         if !self.bulk {
             return;
         }
-        let kind = if self.req_tab == ReqTab::Headers { KvKind::Headers } else { KvKind::Params };
+        let kind = if self.req_tab == ReqTab::Headers {
+            KvKind::Headers
+        } else {
+            KvKind::Params
+        };
         let text = self.bulk_editor.read(cx).value().to_string();
-        let old: Vec<Pair> = self.active_req().map(|r| if kind == KvKind::Params { r.params.clone() } else { r.headers.clone() }).unwrap_or_default();
+        let old: Vec<Pair> = self
+            .active_req()
+            .map(|r| {
+                if kind == KvKind::Params {
+                    r.params.clone()
+                } else {
+                    r.headers.clone()
+                }
+            })
+            .unwrap_or_default();
         let mut pairs = vec![];
         for (i, line) in text.lines().filter(|l| !l.trim().is_empty()).enumerate() {
             let (enabled, line) = match line.strip_prefix("//") {
@@ -874,13 +1075,13 @@ impl Insomnia {
             }
             pairs.push(p);
         }
-        if let Some(id) = self.active_id() {
-            if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| i.req_mut()) {
-                if kind == KvKind::Params {
-                    r.params = pairs;
-                } else {
-                    r.headers = pairs;
-                }
+        if let Some(id) = self.active_id()
+            && let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| i.req_mut())
+        {
+            if kind == KvKind::Params {
+                r.params = pairs;
+            } else {
+                r.headers = pairs;
             }
         }
         self.data.save();
@@ -962,6 +1163,71 @@ impl Insomnia {
     }
 
     /// Called whenever an editor changes.
+    /// Re-derive the variable pills of the URL field from its text.
+    pub fn refresh_url_pills(&mut self, cx: &mut Context<Self>) {
+        let text = self.url.read(cx).value().to_string();
+        let content = pillify(&text, &self.env_value());
+        self.url.update(cx, |s, cx| {
+            let _ = s.set_tokens(content, cx);
+        });
+    }
+
+    /// Offer environment variables while the cursor sits inside an unfinished `{{`.
+    pub fn update_autocomplete(&mut self, cx: &mut Context<Self>) {
+        let text = self.url.read(cx).value().to_string();
+        let cursor = self.url.read(cx).cursor().min(text.len());
+        let before = &text[..cursor];
+        let ac = (|| {
+            let start = before.rfind("{{")?;
+            if before[start..].contains("}}") {
+                return None;
+            }
+            let query = before[start + 2..].trim().trim_start_matches("_.").to_lowercase();
+            let mut all = vec![];
+            env_paths(&self.env_value(), "", 0, &mut all);
+            all.sort();
+            let items: Vec<String> = all
+                .into_iter()
+                .filter(|p| p.trim_start_matches("_.").to_lowercase().contains(&query))
+                .take(8)
+                .collect();
+            (!items.is_empty()).then_some(Autocomplete { items, sel: 0, start })
+        })();
+        self.ac = ac;
+        cx.notify();
+    }
+
+    /// Insert the chosen variable in place of the unfinished `{{ …`.
+    pub fn accept_autocomplete(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ac) = self.ac.take() else { return };
+        let Some(name) = ac.items.get(i).cloned() else { return };
+        let text = self.url.read(cx).value().to_string();
+        let cursor = self.url.read(cx).cursor().min(text.len());
+        if ac.start > cursor {
+            return;
+        }
+        let ins = format!("{{{{ {name} }}}}");
+        let after = text[cursor..].strip_prefix("}}").unwrap_or(&text[cursor..]);
+        let new_text = format!("{}{}{}", &text[..ac.start], ins, after);
+        let caret = ac.start + ins.len();
+        let units = new_text[..caret].encode_utf16().count() as u32;
+        let content = pillify(&new_text, &self.env_value());
+        self.url.update(cx, |s, cx| {
+            s.set_value(content, window, cx);
+            s.set_cursor_position(
+                gpui_component::input::Position {
+                    line: 0,
+                    character: units,
+                },
+                window,
+                cx,
+            );
+        });
+        self.on_edit(cx);
+        self.sync_path_rows(window, cx);
+        cx.notify();
+    }
+
     pub fn on_edit(&mut self, cx: &mut Context<Self>) {
         self.commit(cx);
         self.data.save();
@@ -985,11 +1251,19 @@ impl Insomnia {
             self.auth_b.read(cx).value().to_string(),
             self.auth_c.read(cx).value().to_string(),
         );
-        let (d, e, f) = (self.auth_d.read(cx).value().to_string(), self.auth_e.read(cx).value().to_string(), self.auth_f.read(cx).value().to_string());
+        let (d, e, f) = (
+            self.auth_d.read(cx).value().to_string(),
+            self.auth_e.read(cx).value().to_string(),
+            self.auth_f.read(cx).value().to_string(),
+        );
         let params = self.read_rows(KvKind::Params, cx);
         let headers = self.read_rows(KvKind::Headers, cx);
         let form = self.read_rows(KvKind::Form, cx);
-        let path_params: Vec<Pair> = self.path_rows.iter().map(|(n, e)| Pair::new(n, e.read(cx).value().as_ref())).collect();
+        let path_params: Vec<Pair> = self
+            .path_rows
+            .iter()
+            .map(|(n, e)| Pair::new(n, e.read(cx).value().as_ref()))
+            .collect();
         let bulk = self.bulk;
         let proto_path = self.grpc_input.read(cx).value().trim().to_string();
         let Some(ws) = self.ws_mut() else { return };
@@ -1038,10 +1312,10 @@ impl Insomnia {
 
     pub fn mutate_req(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut RequestData)) {
         self.commit(cx);
-        if let Some(id) = self.active_id() {
-            if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| i.req_mut()) {
-                f(r);
-            }
+        if let Some(id) = self.active_id()
+            && let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| i.req_mut())
+        {
+            f(r);
         }
         self.data.save();
         cx.notify();
@@ -1071,7 +1345,9 @@ impl Insomnia {
         if self.sending.contains(&id) {
             return;
         }
-        let Some(mut r) = self.active_req().cloned() else { return };
+        let Some(mut r) = self.active_req().cloned() else {
+            return;
+        };
         let plugin_list = plugins::load();
         self.resolve_tags(&mut r, &plugin_list, &self.env_value());
         if r.url.trim().is_empty() {
@@ -1082,7 +1358,16 @@ impl Insomnia {
         let mut prepared = http::prepare(&r, &env);
         let mut pre_log: Vec<(char, String)> = vec![];
         if !plugin_list.is_empty() {
-            let out = plugins::request_hooks(&plugin_list, script::request_json(&prepared.url, &prepared.method, &prepared.headers, &http::body_text(&prepared.body)), env.clone());
+            let out = plugins::request_hooks(
+                &plugin_list,
+                script::request_json(
+                    &prepared.url,
+                    &prepared.method,
+                    &prepared.headers,
+                    &http::body_text(&prepared.body),
+                ),
+                env.clone(),
+            );
             for l in &out.logs {
                 pre_log.push(('*', format!("[plugin] {l}")));
             }
@@ -1092,11 +1377,23 @@ impl Insomnia {
                 let rq = &out.request;
                 prepared.url = rq["url"].as_str().unwrap_or(&prepared.url).to_string();
                 prepared.method = rq["method"].as_str().unwrap_or(&prepared.method).to_uppercase();
-                prepared.headers = rq["headers"].as_array().map(|a| a.iter().map(|h| (h[0].as_str().unwrap_or("").to_string(), h[1].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
-                if let Some(b) = rq["body"].as_str() {
-                    if b != http::body_text(&prepared.body) {
-                        prepared.body = http::PreparedBody::Raw(b.to_string());
-                    }
+                prepared.headers = rq["headers"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .map(|h| {
+                                (
+                                    h[0].as_str().unwrap_or("").to_string(),
+                                    h[1].as_str().unwrap_or("").to_string(),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Some(b) = rq["body"].as_str()
+                    && b != http::body_text(&prepared.body)
+                {
+                    prepared.body = http::PreparedBody::Raw(b.to_string());
                 }
                 self.apply_env_diff(&env, &out.env);
             }
@@ -1107,23 +1404,46 @@ impl Insomnia {
             self.apply_env_diff(&env, &out.env);
             script_timeline("pre-request", &out, &mut pre_log);
             if let Some(e) = out.error {
-                let res = Response { error: Some(format!("Pre-request script error: {e}")), url: prepared.url.clone(), at: now_secs(), timeline: pre_log, ..Default::default() };
+                let res = Response {
+                    error: Some(format!("Pre-request script error: {e}")),
+                    url: prepared.url.clone(),
+                    at: now_secs(),
+                    timeline: pre_log,
+                    ..Default::default()
+                };
                 self.on_response(id, res, window, cx);
                 return;
             }
             let rq = &out.request;
             prepared.url = rq["url"].as_str().unwrap_or(&prepared.url).to_string();
             prepared.method = rq["method"].as_str().unwrap_or(&prepared.method).to_uppercase();
-            prepared.headers = rq["headers"].as_array().map(|a| a.iter().map(|h| (h[0].as_str().unwrap_or("").to_string(), h[1].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
-            if let Some(b) = rq["body"].as_str() {
-                if b != http::body_text(&prepared.body) {
-                    prepared.body = http::PreparedBody::Raw(b.to_string());
-                }
+            prepared.headers = rq["headers"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|h| {
+                            (
+                                h[0].as_str().unwrap_or("").to_string(),
+                                h[1].as_str().unwrap_or("").to_string(),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if let Some(b) = rq["body"].as_str()
+                && b != http::body_text(&prepared.body)
+            {
+                prepared.body = http::PreparedBody::Raw(b.to_string());
             }
         }
         let env_after_pre = self.env_value();
         let post_code = r.post_script.clone();
-        let req_snapshot = script::request_json(&prepared.url, &prepared.method, &prepared.headers, &http::body_text(&prepared.body));
+        let req_snapshot = script::request_json(
+            &prepared.url,
+            &prepared.method,
+            &prepared.headers,
+            &http::body_text(&prepared.body),
+        );
         let settings = self.data.settings.clone();
         let jar = self.data.cookies.clone();
         let follow = r.follow_redirects;
@@ -1132,7 +1452,14 @@ impl Insomnia {
             let w = self.ws();
             http::Tls {
                 ca: w.map(|w| w.ca_cert.clone()).unwrap_or_default(),
-                client: w.and_then(|w| w.client_certs.iter().find(|c| c.enabled && !c.cert.is_empty() && !c.key.is_empty() && http::host_matches(&c.host, &host)).map(|c| (c.cert.clone(), c.key.clone()))),
+                client: w.and_then(|w| {
+                    w.client_certs
+                        .iter()
+                        .find(|c| {
+                            c.enabled && !c.cert.is_empty() && !c.key.is_empty() && http::host_matches(&c.host, &host)
+                        })
+                        .map(|c| (c.cert.clone(), c.key.clone()))
+                }),
             }
         };
         self.sending.insert(id.clone());
@@ -1196,19 +1523,31 @@ impl Insomnia {
 
     /// Persist `environment.set/unset` calls from a script into the active (or base) environment.
     fn apply_env_diff(&mut self, before: &serde_json::Value, after: &serde_json::Value) {
-        let (Some(b), Some(a)) = (before.as_object(), after.as_object()) else { return };
-        let changed: Vec<(String, serde_json::Value)> = a.iter().filter(|(k, v)| b.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let (Some(b), Some(a)) = (before.as_object(), after.as_object()) else {
+            return;
+        };
+        let changed: Vec<(String, serde_json::Value)> = a
+            .iter()
+            .filter(|(k, v)| b.get(*k) != Some(*v))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         let removed: Vec<String> = b.keys().filter(|k| !a.contains_key(*k)).cloned().collect();
         if changed.is_empty() && removed.is_empty() {
             return;
         }
         let Some(w) = self.ws_mut() else { return };
-        let sub = w.active_env.clone().and_then(|id| w.environments.iter().position(|e| e.id == id));
+        let sub = w
+            .active_env
+            .clone()
+            .and_then(|id| w.environments.iter().position(|e| e.id == id));
         let text = match sub {
             Some(i) => w.environments[i].data.clone(),
             None => w.base_env.clone(),
         };
-        let mut obj = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let mut obj = serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
         for (k, v) in changed {
             obj.insert(k, v);
         }
@@ -1225,7 +1564,12 @@ impl Insomnia {
 
     /// Expand `{% response ... %}` chaining tags using the latest stored responses.
     fn resolve_tags(&self, r: &mut RequestData, plugins: &[(String, String)], env: &serde_json::Value) {
-        let look = |id: &str| self.responses.get(id).cloned().or_else(|| self.history.get(id).and_then(|h| h.first().cloned()));
+        let look = |id: &str| {
+            self.responses
+                .get(id)
+                .cloned()
+                .or_else(|| self.history.get(id).and_then(|h| h.first().cloned()))
+        };
         let f = |s: &mut String| {
             if s.contains("{%") {
                 *s = http::resolve_response_tags(s, &look);
@@ -1237,29 +1581,44 @@ impl Insomnia {
         f(&mut r.url);
         f(&mut r.body_text);
         f(&mut r.body_vars);
-        for p in r.params.iter_mut().chain(r.headers.iter_mut()).chain(r.body_form.iter_mut()).chain(r.path_params.iter_mut()) {
+        for p in r
+            .params
+            .iter_mut()
+            .chain(r.headers.iter_mut())
+            .chain(r.body_form.iter_mut())
+            .chain(r.path_params.iter_mut())
+        {
             f(&mut p.name);
             f(&mut p.value);
         }
-        for a in [&mut r.auth.a, &mut r.auth.b, &mut r.auth.c, &mut r.auth.d, &mut r.auth.e, &mut r.auth.f] {
+        for a in [
+            &mut r.auth.a,
+            &mut r.auth.b,
+            &mut r.auth.c,
+            &mut r.auth.d,
+            &mut r.auth.e,
+            &mut r.auth.f,
+        ] {
             f(a);
         }
     }
 
     pub fn cancel_send(&mut self, cx: &mut Context<Self>) {
-        if let Some(id) = self.active_id() {
-            if self.sending.remove(&id) {
-                *self.send_gen.entry(id).or_insert(0) += 1;
-                self.toast("Request cancelled", cx);
-            }
+        if let Some(id) = self.active_id()
+            && self.sending.remove(&id)
+        {
+            *self.send_gen.entry(id).or_insert(0) += 1;
+            self.toast("Request cancelled", cx);
         }
         cx.notify();
     }
 
     pub fn send_after(&mut self, secs: u64, window: &mut Window, cx: &mut Context<Self>) {
-        self.toast(&format!("Sending in {secs}s…"), cx);
+        self.toast(format!("Sending in {secs}s…"), cx);
         cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(std::time::Duration::from_secs(secs)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(secs))
+                .await;
             let _ = this.update_in(cx, |this, w, cx| this.send(w, cx));
         })
         .detach();
@@ -1269,19 +1628,23 @@ impl Insomnia {
         self.repeat_gen += 1;
         let g = self.repeat_gen;
         self.repeat_secs = Some(secs);
-        self.toast(&format!("Repeating every {secs}s — stop it from the Send menu"), cx);
+        self.toast(format!("Repeating every {secs}s — stop it from the Send menu"), cx);
         self.send(window, cx);
-        cx.spawn_in(window, async move |this, cx| loop {
-            cx.background_executor().timer(std::time::Duration::from_secs(secs)).await;
-            let go = this.update_in(cx, |this, w, cx| {
-                if this.repeat_gen != g {
-                    return false;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(secs))
+                    .await;
+                let go = this.update_in(cx, |this, w, cx| {
+                    if this.repeat_gen != g {
+                        return false;
+                    }
+                    this.send(w, cx);
+                    true
+                });
+                if !matches!(go, Ok(true)) {
+                    break;
                 }
-                this.send(w, cx);
-                true
-            });
-            if !matches!(go, Ok(true)) {
-                break;
             }
         })
         .detach();
@@ -1291,7 +1654,12 @@ impl Insomnia {
         self.sending.remove(&id);
         if self.data.settings.store_cookies {
             for c in &res.cookies {
-                if let Some(e) = self.data.cookies.iter_mut().find(|e| e.domain == c.domain && e.path == c.path && e.name == c.name) {
+                if let Some(e) = self
+                    .data
+                    .cookies
+                    .iter_mut()
+                    .find(|e| e.domain == c.domain && e.path == c.path && e.name == c.name)
+                {
                     e.value = c.value.clone();
                 } else {
                     self.data.cookies.push(c.clone());
@@ -1312,7 +1680,10 @@ impl Insomnia {
     /// Fill the response viewer for the active request.
     pub fn show_response(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_req().map(|r| r.proto) == Some(ReqProto::Grpc) {
-            let text = self.active_id().and_then(|id| self.grpc_results.get(&id).map(|r| r.1.clone())).unwrap_or_default();
+            let text = self
+                .active_id()
+                .and_then(|id| self.grpc_results.get(&id).map(|r| r.1.clone()))
+                .unwrap_or_default();
             self.resp_view.update(cx, |s, cx| {
                 s.set_highlighter("json", cx);
                 s.set_value(text, window, cx);
@@ -1331,7 +1702,20 @@ impl Insomnia {
                 } else {
                     r.pretty()
                 };
-                let t = if t.len() > 3_000_000 { format!("{}\n\n… truncated ({} total)", &t[..t.char_indices().take_while(|(i, _)| *i < 3_000_000).last().map(|(i, _)| i).unwrap_or(0)], crate::ui::format_size(r.size)) } else { t };
+                let t = if t.len() > 3_000_000 {
+                    format!(
+                        "{}\n\n… truncated ({} total)",
+                        &t[..t
+                            .char_indices()
+                            .take_while(|(i, _)| *i < 3_000_000)
+                            .last()
+                            .map(|(i, _)| i)
+                            .unwrap_or(0)],
+                        crate::ui::format_size(r.size)
+                    )
+                } else {
+                    t
+                };
                 (t, if self.resp_raw { "plaintext" } else { r.language() })
             }
             None => (String::new(), "plaintext"),
@@ -1344,16 +1728,38 @@ impl Insomnia {
 
     // ---- request tree ops ------------------------------------------------
 
-    pub fn create_request(&mut self, name: &str, parent: Option<String>, proto: ReqProto, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn create_request(
+        &mut self,
+        name: &str,
+        parent: Option<String>,
+        proto: ReqProto,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = new_id("req");
-        let rd = RequestData { proto, method: match proto { ReqProto::Http => "GET", ReqProto::Ws => "WS", ReqProto::Grpc => "GRPC" }.into(), ..Default::default() };
-        let item = Item { id: id.clone(), parent: parent.clone(), name: name.into(), expanded: true, kind: ItemKind::Request(Box::new(rd)) };
+        let rd = RequestData {
+            proto,
+            method: match proto {
+                ReqProto::Http => "GET",
+                ReqProto::Ws => "WS",
+                ReqProto::Grpc => "GRPC",
+            }
+            .into(),
+            ..Default::default()
+        };
+        let item = Item {
+            id: id.clone(),
+            parent: parent.clone(),
+            name: name.into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::new(rd)),
+        };
         if let Some(w) = self.ws_mut() {
             w.items.push(item);
-            if let Some(p) = parent {
-                if let Some(pi) = w.item_mut(&p) {
-                    pi.expanded = true;
-                }
+            if let Some(p) = parent
+                && let Some(pi) = w.item_mut(&p)
+            {
+                pi.expanded = true;
             }
         }
         self.loaded_req = None;
@@ -1377,7 +1783,13 @@ impl Insomnia {
 
     pub fn create_folder(&mut self, name: &str, parent: Option<String>, cx: &mut Context<Self>) {
         if let Some(w) = self.ws_mut() {
-            w.items.push(Item { id: new_id("fld"), parent, name: name.into(), expanded: true, kind: ItemKind::Folder });
+            w.items.push(Item {
+                id: new_id("fld"),
+                parent,
+                name: name.into(),
+                expanded: true,
+                kind: ItemKind::Folder,
+            });
         }
         self.data.save();
         cx.notify();
@@ -1385,11 +1797,17 @@ impl Insomnia {
 
     pub fn delete_item(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let was_active = self.active_id();
-        let removed_active = was_active.as_ref().map(|a| self.ws().map(|w| w.is_descendant(a, id)).unwrap_or(false)).unwrap_or(false);
+        let removed_active = was_active
+            .as_ref()
+            .map(|a| self.ws().map(|w| w.is_descendant(a, id)).unwrap_or(false))
+            .unwrap_or(false);
         if let Some(w) = self.ws_mut() {
             w.remove_item(id);
         }
-        let alive: Vec<String> = self.ws().map(|w| w.items.iter().map(|i| i.id.clone()).collect()).unwrap_or_default();
+        let alive: Vec<String> = self
+            .ws()
+            .map(|w| w.items.iter().map(|i| i.id.clone()).collect())
+            .unwrap_or_default();
         self.tabs.retain(|t| alive.contains(t));
         self.ws_conns.retain(|k, _| alive.contains(k));
         self.grpc_results.retain(|k, _| alive.contains(k));
@@ -1407,7 +1825,11 @@ impl Insomnia {
         self.commit(cx);
         let new = self.ws_mut().and_then(|w| w.duplicate_item(id, None));
         if let Some(n) = new {
-            let is_req = self.ws().and_then(|w| w.item(&n)).map(|i| !i.is_folder()).unwrap_or(false);
+            let is_req = self
+                .ws()
+                .and_then(|w| w.item(&n))
+                .map(|i| !i.is_folder())
+                .unwrap_or(false);
             if is_req {
                 self.loaded_req = None;
                 self.select_request_force(&n, window, cx);
@@ -1448,17 +1870,31 @@ impl Insomnia {
 
     /// Debug helper for offscreen screenshots: apply a named scene.
     pub fn debug_scene(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(name, "plugin-demo" | "plugin-reset" | "script-demo" | "script-clear" | "image") && self.ws().is_none() {
-            if let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone()) {
-                self.open_workspace(&wid, window, cx);
-            }
+        if matches!(
+            name,
+            "plugin-demo" | "plugin-reset" | "script-demo" | "script-clear" | "image"
+        ) && self.ws().is_none()
+            && let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone())
+        {
+            self.open_workspace(&wid, window, cx);
         }
-        let reqs: Vec<String> = self.ws().map(|w| w.items.iter().filter(|i| i.req().is_some()).map(|i| i.id.clone()).collect()).unwrap_or_default();
+        let reqs: Vec<String> = self
+            .ws()
+            .map(|w| {
+                w.items
+                    .iter()
+                    .filter(|i| i.req().is_some())
+                    .map(|i| i.id.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         match name {
             "dashboard" => self.go_dashboard(cx),
             "get" | "post" => {
                 if self.ws().is_none() {
-                    let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone()) else { return };
+                    let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone()) else {
+                        return;
+                    };
                     self.open_workspace(&wid, window, cx);
                 }
                 self.modal = None;
@@ -1471,7 +1907,13 @@ impl Insomnia {
             }
             "plugin-demo" => {
                 if let Some(id) = reqs.first().cloned() {
-                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| if let ItemKind::Request(r) = &mut i.kind { Some(r) } else { None }) {
+                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| {
+                        if let ItemKind::Request(r) = &mut i.kind {
+                            Some(r)
+                        } else {
+                            None
+                        }
+                    }) {
                         r.url = "{{ _.base_url }}/get?x={% shout 'hi' %}".into();
                     }
                     self.loaded_req = None;
@@ -1482,7 +1924,13 @@ impl Insomnia {
             }
             "plugin-reset" => {
                 if let Some(id) = reqs.first().cloned() {
-                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| if let ItemKind::Request(r) = &mut i.kind { Some(r) } else { None }) {
+                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| {
+                        if let ItemKind::Request(r) = &mut i.kind {
+                            Some(r)
+                        } else {
+                            None
+                        }
+                    }) {
                         r.url = "{{ _.base_url }}/get".into();
                     }
                     self.loaded_req = None;
@@ -1491,7 +1939,13 @@ impl Insomnia {
             }
             "image" => {
                 if let Some(id) = reqs.first().cloned() {
-                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| if let ItemKind::Request(r) = &mut i.kind { Some(r) }  else { None }) {
+                    if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| {
+                        if let ItemKind::Request(r) = &mut i.kind {
+                            Some(r)
+                        } else {
+                            None
+                        }
+                    }) {
                         r.url = "https://httpbin.org/image/png".into();
                     }
                     self.loaded_req = None;
@@ -1502,9 +1956,18 @@ impl Insomnia {
             "script-demo" | "script-clear" => {
                 if let Some(id) = reqs.first().cloned() {
                     let demo = name == "script-demo";
-                    if let Some(ItemKind::Request(r)) = self.ws_mut().and_then(|w| w.item_mut(&id)).map(|i| &mut i.kind) {
-                        r.pre_script = if demo { "insomnia.request.headers.add({key: 'X-From-Script', value: 'yes'});\ninsomnia.environment.set('seen', 1);\nconsole.log('about to send', insomnia.request.url);".into() } else { String::new() };
-                        r.post_script = if demo { "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\ninsomnia.test('script header echoed', () => insomnia.expect(insomnia.response.json().headers['X-From-Script']).to.equal('yes'));\ninsomnia.test('deliberate failure', () => insomnia.expect(1).to.equal(2));".into() } else { String::new() };
+                    if let Some(ItemKind::Request(r)) = self.ws_mut().and_then(|w| w.item_mut(&id)).map(|i| &mut i.kind)
+                    {
+                        r.pre_script = if demo {
+                            "insomnia.request.headers.add({key: 'X-From-Script', value: 'yes'});\ninsomnia.environment.set('seen', 1);\nconsole.log('about to send', insomnia.request.url);".into()
+                        } else {
+                            String::new()
+                        };
+                        r.post_script = if demo {
+                            "insomnia.test('status is 200', () => insomnia.expect(insomnia.response.code).to.equal(200));\ninsomnia.test('script header echoed', () => insomnia.expect(insomnia.response.json().headers['X-From-Script']).to.equal('yes'));\ninsomnia.test('deliberate failure', () => insomnia.expect(1).to.equal(2));".into()
+                        } else {
+                            String::new()
+                        };
                     }
                     self.loaded_req = None;
                     self.select_request_force(&id, window, cx);
@@ -1536,29 +1999,60 @@ impl Insomnia {
             }
             "git" => self.open_git(window, cx),
             n if n.starts_with("new-ws:") => {
-                if self.ws().is_none() {
-                    if let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone()) {
-                        self.open_workspace(&wid, window, cx);
-                    }
+                if self.ws().is_none()
+                    && let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone())
+                {
+                    self.open_workspace(&wid, window, cx);
                 }
                 self.create_request("Demo WebSocket", None, ReqProto::Ws, window, cx);
                 let url = n["new-ws:".len()..].to_string();
                 self.url.update(cx, |s, cx| s.set_value(url, window, cx));
-                self.body.update(cx, |s, cx| s.set_value("hello from insomnia-rs".to_string(), window, cx));
+                self.body.update(cx, |s, cx| {
+                    s.set_value("hello from insomnia-rs".to_string(), window, cx)
+                });
                 self.commit(cx);
             }
             n if n.starts_with("new-grpc:") => {
-                if self.ws().is_none() {
-                    if let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone()) {
-                        self.open_workspace(&wid, window, cx);
-                    }
+                if self.ws().is_none()
+                    && let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone())
+                {
+                    self.open_workspace(&wid, window, cx);
                 }
                 self.create_request("Demo gRPC", None, ReqProto::Grpc, window, cx);
                 let spec = n["new-grpc:".len()..].to_string();
                 let (addr, proto) = spec.split_once('|').unwrap_or((spec.as_str(), ""));
                 self.url.update(cx, |s, cx| s.set_value(addr.to_string(), window, cx));
-                self.grpc_input.update(cx, |s, cx| s.set_value(proto.to_string(), window, cx));
+                self.grpc_input
+                    .update(cx, |s, cx| s.set_value(proto.to_string(), window, cx));
                 self.grpc_load(window, cx);
+            }
+            n if n.starts_with("url:") => {
+                // type into the URL field of the first request (screenshot demo); `|` marks the caret
+                if self.ws().is_none()
+                    && let Some(wid) = self.data.workspaces.first().map(|w| w.id.clone())
+                {
+                    self.open_workspace(&wid, window, cx);
+                }
+                if let Some(id) = reqs.first().cloned() {
+                    self.select_request_force(&id, window, cx);
+                }
+                let spec = n["url:".len()..].to_string();
+                let caret = spec.find('|');
+                let text = spec.replace('|', "");
+                let units = text[..caret.unwrap_or(text.len())].encode_utf16().count() as u32;
+                let content = pillify(&text, &self.env_value());
+                self.url.update(cx, |s, cx| {
+                    s.set_value(content, window, cx);
+                    s.set_cursor_position(
+                        gpui_component::input::Position {
+                            line: 0,
+                            character: units,
+                        },
+                        window,
+                        cx,
+                    );
+                });
+                self.update_autocomplete(cx);
             }
             "tab-proto" => self.req_tab = ReqTab::Proto,
             "tab-message" => self.req_tab = ReqTab::Body,
@@ -1566,17 +2060,19 @@ impl Insomnia {
             "ws-connect" => self.ws_toggle(window, cx),
             "ws-send" => self.ws_send(cx),
             "ws-close" => {
-                if let Some(id) = self.active_id() {
-                    if self.ws_live(&id) {
-                        self.ws_toggle(window, cx);
-                    }
+                if let Some(id) = self.active_id()
+                    && self.ws_live(&id)
+                {
+                    self.ws_toggle(window, cx);
                 }
             }
             n if n.starts_with("git-commit:") => {
                 self.open_git(window, cx);
                 let dir = n["git-commit:".len()..].to_string();
                 self.git_inputs[0].update(cx, |s, cx| s.set_value(dir, window, cx));
-                self.git_inputs[1].update(cx, |s, cx| s.set_value("Snapshot from insomnia-rs".to_string(), window, cx));
+                self.git_inputs[1].update(cx, |s, cx| {
+                    s.set_value("Snapshot from insomnia-rs".to_string(), window, cx)
+                });
                 self.git_run("commit", window, cx);
             }
             "import" => self.modal = Some(Modal::Import),
@@ -1587,7 +2083,11 @@ impl Insomnia {
                 }
             }
             "menu-send" => {
-                let items = vec![MenuItemDef::new("Send Now", MenuAction::SendNow), MenuItemDef::new("Generate Client Code", MenuAction::GenerateCode).sep(), MenuItemDef::new("Copy as cURL", MenuAction::CopyCurl)];
+                let items = vec![
+                    MenuItemDef::new("Send Now", MenuAction::SendNow),
+                    MenuItemDef::new("Generate Client Code", MenuAction::GenerateCode).sep(),
+                    MenuItemDef::new("Copy as cURL", MenuAction::CopyCurl),
+                ];
                 self.open_menu(point(px(540.), px(110.)), items, 200.0, cx);
             }
             "menu-item" => {
@@ -1615,7 +2115,15 @@ impl Insomnia {
         }
         self.commit(cx);
         let Some(w) = self.ws() else { return };
-        let jobs: Vec<(String, String, String)> = w.items.iter().filter_map(|i| i.req().filter(|r| r.proto == ReqProto::Http).map(|r| (i.id.clone(), i.name.clone(), r.method.clone()))).collect();
+        let jobs: Vec<(String, String, String)> = w
+            .items
+            .iter()
+            .filter_map(|i| {
+                i.req()
+                    .filter(|r| r.proto == ReqProto::Http)
+                    .map(|r| (i.id.clone(), i.name.clone(), r.method.clone()))
+            })
+            .collect();
         self.runner.clear();
         self.runner_running = true;
         self.runner_gen += 1;
@@ -1630,7 +2138,15 @@ impl Insomnia {
                     this.select_request_force(&id, w, cx);
                     this.send(w, cx);
                     if !this.sending.contains(&id) {
-                        this.runner.push(RunRow { name: name.clone(), method: method.clone(), status: 0, ms: 0, pass: 0, fail: 0, error: Some("skipped (no URL)".into()) });
+                        this.runner.push(RunRow {
+                            name: name.clone(),
+                            method: method.clone(),
+                            status: 0,
+                            ms: 0,
+                            pass: 0,
+                            fail: 0,
+                            error: Some("skipped (no URL)".into()),
+                        });
                     }
                     cx.notify();
                     true
@@ -1645,7 +2161,12 @@ impl Insomnia {
                     }
                 }
                 let _ = this.update(cx, |this, cx| {
-                    if this.runner.last().map(|r| r.name == name && r.error.as_deref() == Some("skipped (no URL)")).unwrap_or(false) {
+                    if this
+                        .runner
+                        .last()
+                        .map(|r| r.name == name && r.error.as_deref() == Some("skipped (no URL)"))
+                        .unwrap_or(false)
+                    {
                         return;
                     }
                     let row = match this.responses.get(&id) {
@@ -1654,11 +2175,27 @@ impl Insomnia {
                             method: method.clone(),
                             status: r.status,
                             ms: r.elapsed_ms,
-                            pass: r.timeline.iter().filter(|(c, l)| *c == '+' && l.starts_with('✓')).count(),
-                            fail: r.timeline.iter().filter(|(c, l)| *c == '!' && l.starts_with('✗')).count(),
+                            pass: r
+                                .timeline
+                                .iter()
+                                .filter(|(c, l)| *c == '+' && l.starts_with('✓'))
+                                .count(),
+                            fail: r
+                                .timeline
+                                .iter()
+                                .filter(|(c, l)| *c == '!' && l.starts_with('✗'))
+                                .count(),
                             error: r.error.clone(),
                         },
-                        None => RunRow { name: name.clone(), method: method.clone(), status: 0, ms: 0, pass: 0, fail: 0, error: Some("no response".into()) },
+                        None => RunRow {
+                            name: name.clone(),
+                            method: method.clone(),
+                            status: 0,
+                            ms: 0,
+                            pass: 0,
+                            fail: 0,
+                            error: Some("no response".into()),
+                        },
                     };
                     this.runner.push(row);
                     cx.notify();
@@ -1694,7 +2231,12 @@ impl Insomnia {
                 .spawn(async move {
                     let git = |args: &[&str]| -> String {
                         match std::process::Command::new("git").args(args).current_dir(&dir).output() {
-                            Ok(o) => format!("$ git {}\n{}{}", args.join(" "), String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),
+                            Ok(o) => format!(
+                                "$ git {}\n{}{}",
+                                args.join(" "),
+                                String::from_utf8_lossy(&o.stdout),
+                                String::from_utf8_lossy(&o.stderr)
+                            ),
                             Err(e) => format!("$ git {}\n{e}\n", args.join(" ")),
                         }
                     };
@@ -1706,7 +2248,11 @@ impl Insomnia {
                                 return (format!("Could not write {}: {e}", path.display()), None);
                             }
                             log += &git(&["add", &file]);
-                            let m = if msg.is_empty() { "Update collection" } else { msg.as_str() };
+                            let m = if msg.is_empty() {
+                                "Update collection"
+                            } else {
+                                msg.as_str()
+                            };
                             log += &git(&["commit", "-m", m]);
                             (log, None)
                         }
@@ -1752,11 +2298,17 @@ impl Insomnia {
     // ---- WebSocket requests ------------------------------------------------
 
     pub fn ws_live(&self, id: &str) -> bool {
-        self.ws_conns.get(id).map(|c| !c.done.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(false)
+        self.ws_conns
+            .get(id)
+            .map(|c| !c.done.load(std::sync::atomic::Ordering::SeqCst))
+            .unwrap_or(false)
     }
 
     pub fn ws_open(&self, id: &str) -> bool {
-        self.ws_conns.get(id).map(|c| c.open.load(std::sync::atomic::Ordering::SeqCst)).unwrap_or(false)
+        self.ws_conns
+            .get(id)
+            .map(|c| c.open.load(std::sync::atomic::Ordering::SeqCst))
+            .unwrap_or(false)
     }
 
     /// Connect the active WebSocket request, or disconnect it when already live.
@@ -1776,17 +2328,25 @@ impl Insomnia {
         }
         let env = self.env_value();
         let url = interpolate(r.url.trim(), &env);
-        let headers: Vec<(String, String)> = r.headers.iter().filter(|h| h.enabled && !h.name.is_empty()).map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env))).collect();
-        self.ws_conns.insert(id.clone(), crate::ws::WsConn::connect(url, headers));
+        let headers: Vec<(String, String)> = r
+            .headers
+            .iter()
+            .filter(|h| h.enabled && !h.name.is_empty())
+            .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
+            .collect();
+        self.ws_conns
+            .insert(id.clone(), crate::ws::WsConn::connect(url, headers));
         // repaint while the connection is alive
-        cx.spawn_in(window, async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_millis(150)).await;
-            let alive = this.update_in(cx, |this, _w, cx| {
-                cx.notify();
-                this.ws_live(&id)
-            });
-            if !matches!(alive, Ok(true)) {
-                break;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(150)).await;
+                let alive = this.update_in(cx, |this, _w, cx| {
+                    cx.notify();
+                    this.ws_live(&id)
+                });
+                if !matches!(alive, Ok(true)) {
+                    break;
+                }
             }
         })
         .detach();
@@ -1797,7 +2357,9 @@ impl Insomnia {
     pub fn ws_send(&mut self, cx: &mut Context<Self>) {
         self.commit(cx);
         let Some(id) = self.active_id() else { return };
-        let Some(m) = self.active_req().map(|r| r.body_text.clone()) else { return };
+        let Some(m) = self.active_req().map(|r| r.body_text.clone()) else {
+            return;
+        };
         if m.is_empty() {
             self.toast("Type a message first", cx);
             return;
@@ -1861,8 +2423,14 @@ impl Insomnia {
         let Some(m) = methods.get(i).cloned() else { return };
         self.commit(cx);
         let Some(r) = self.active_req().cloned() else { return };
-        let Some(Ok((pool, _))) = self.grpc_cache.get(&r.grpc_proto) else { return };
-        let old_tpl = if r.grpc_method.is_empty() { String::new() } else { crate::grpc::request_template(pool, &r.grpc_method) };
+        let Some(Ok((pool, _))) = self.grpc_cache.get(&r.grpc_proto) else {
+            return;
+        };
+        let old_tpl = if r.grpc_method.is_empty() {
+            String::new()
+        } else {
+            crate::grpc::request_template(pool, &r.grpc_method)
+        };
         let tpl = crate::grpc::request_template(pool, &m.path);
         let replace = r.body_text.trim().is_empty() || r.body_text == old_tpl;
         self.mutate_req(cx, |r| {
@@ -1888,14 +2456,18 @@ impl Insomnia {
         let (pool, methods) = match self.grpc_cache.get(&r.grpc_proto) {
             Some(Ok((p, m))) => (p.clone(), m.clone()),
             _ => {
-                self.grpc_results.insert(id, ("Load a .proto file first (Proto tab).".into(), String::new(), true));
+                self.grpc_results.insert(
+                    id,
+                    ("Load a .proto file first (Proto tab).".into(), String::new(), true),
+                );
                 self.show_response(window, cx);
                 cx.notify();
                 return;
             }
         };
         let Some(m) = methods.iter().find(|m| m.path == r.grpc_method).cloned() else {
-            self.grpc_results.insert(id, ("Pick a method first (Proto tab).".into(), String::new(), true));
+            self.grpc_results
+                .insert(id, ("Pick a method first (Proto tab).".into(), String::new(), true));
             self.show_response(window, cx);
             cx.notify();
             return;
@@ -1907,17 +2479,39 @@ impl Insomnia {
         let env = self.env_value();
         let json = interpolate(&r.body_text, &env);
         let addr = interpolate(r.url.trim(), &env);
-        let meta: Vec<(String, String)> = r.headers.iter().filter(|h| h.enabled && !h.name.is_empty()).map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env))).collect();
+        let meta: Vec<(String, String)> = r
+            .headers
+            .iter()
+            .filter(|h| h.enabled && !h.name.is_empty())
+            .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
+            .collect();
         self.grpc_busy.insert(id.clone());
-        self.grpc_results.insert(id.clone(), (format!("Calling {}…", m.label), String::new(), false));
+        self.grpc_results
+            .insert(id.clone(), (format!("Calling {}…", m.label), String::new(), false));
         self.show_response(window, cx);
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let res = cx.background_executor().spawn(async move { crate::grpc::call(pool, m.path, addr, json, meta) }).await;
+            let res = cx
+                .background_executor()
+                .spawn(async move { crate::grpc::call(pool, m.path, addr, json, meta) })
+                .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.grpc_busy.remove(&id);
                 let out = match res {
-                    Ok(r) => (format!("{}{} · {} ms", r.status, if r.detail.is_empty() { String::new() } else { format!(" — {}", r.detail) }, r.elapsed_ms), r.messages.join("\n\n"), r.status != "Ok"),
+                    Ok(r) => (
+                        format!(
+                            "{}{} · {} ms",
+                            r.status,
+                            if r.detail.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" — {}", r.detail)
+                            },
+                            r.elapsed_ms
+                        ),
+                        r.messages.join("\n\n"),
+                        r.status != "Ok",
+                    ),
                     Err(e) => ("Error".to_string(), e, true),
                 };
                 this.grpc_results.insert(id, out);
@@ -1958,26 +2552,31 @@ impl Insomnia {
     pub fn open_certs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ca = self.ws().map(|w| w.ca_cert.clone()).unwrap_or_default();
         self.cert_inputs[0].update(cx, |s, cx| s.set_value(ca, window, cx));
-        for i in 1..4 {
-            self.cert_inputs[i].update(cx, |s, cx| s.set_value(String::new(), window, cx));
+        for input in &self.cert_inputs[1..4] {
+            input.update(cx, |s, cx| s.set_value(String::new(), window, cx));
         }
         self.modal = Some(Modal::Certs);
         cx.notify();
     }
 
     pub fn pick_file(&mut self, which: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(p) = paths.first() {
-                    let v = p.display().to_string();
-                    let _ = this.update_in(cx, |this, w, cx| {
-                        this.cert_inputs[which].update(cx, |s, cx| s.set_value(v, w, cx));
-                        if which == 0 {
-                            this.save_ca(cx);
-                        }
-                    });
-                }
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(p) = paths.first()
+            {
+                let v = p.display().to_string();
+                let _ = this.update_in(cx, |this, w, cx| {
+                    this.cert_inputs[which].update(cx, |s, cx| s.set_value(v, w, cx));
+                    if which == 0 {
+                        this.save_ca(cx);
+                    }
+                });
             }
         })
         .detach();
@@ -2006,9 +2605,13 @@ impl Insomnia {
     }
 
     pub fn render_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Modal::Code(id)) = self.modal.clone() else { return };
+        let Some(Modal::Code(id)) = self.modal.clone() else {
+            return;
+        };
         let env = self.env_value();
-        let Some(r) = self.ws().and_then(|w| w.item(&id)).and_then(|i| i.req()).cloned() else { return };
+        let Some(r) = self.ws().and_then(|w| w.item(&id)).and_then(|i| i.req()).cloned() else {
+            return;
+        };
         let out = crate::codegen::generate(self.code_lang, &http::prepare(&r, &env));
         let hl = match self.code_lang {
             1 => "python",
@@ -2028,7 +2631,9 @@ impl Insomnia {
     pub fn copy_curl(&mut self, id: &str, cx: &mut Context<Self>) {
         self.commit(cx);
         let env = self.env_value();
-        let Some(r) = self.ws().and_then(|w| w.item(id)).and_then(|i| i.req()).cloned() else { return };
+        let Some(r) = self.ws().and_then(|w| w.item(id)).and_then(|i| i.req()).cloned() else {
+            return;
+        };
         let curl = http::to_curl(&http::prepare(&r, &env));
         cx.write_to_clipboard(ClipboardItem::new_string(curl));
         self.toast("Copied as cURL", cx);
@@ -2055,10 +2660,10 @@ impl Insomnia {
                 self.data.save();
                 self.modal = None;
                 self.toast(format!("Imported {n} collection{}", if n == 1 { "" } else { "s" }), cx);
-                if n == 1 {
-                    if let Some(f) = first {
-                        self.open_workspace(&f, window, cx);
-                    }
+                if n == 1
+                    && let Some(f) = first
+                {
+                    self.open_workspace(&f, window, cx);
                 }
             }
             Err(e) => self.toast(format!("Import failed: {e}"), cx),
@@ -2076,7 +2681,6 @@ impl Insomnia {
     pub fn run_action(&mut self, a: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         match a {
-            MenuAction::Noop => {}
             MenuAction::SetMethod(m) => self.mutate_req(cx, |r| r.method = m),
             MenuAction::SetBody(k) => {
                 self.mutate_req(cx, |r| r.body_kind = k);
@@ -2108,13 +2712,24 @@ impl Insomnia {
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
             MenuAction::ItemRename(id) => {
-                let name = self.ws().and_then(|w| w.item(&id)).map(|i| i.name.clone()).unwrap_or_default();
+                let name = self
+                    .ws()
+                    .and_then(|w| w.item(&id))
+                    .map(|i| i.name.clone())
+                    .unwrap_or_default();
                 self.open_name_modal(NameKind::RenameItem(id), &name, window, cx);
             }
             MenuAction::ItemDuplicate(id) => self.duplicate_item(&id, window, cx),
             MenuAction::ItemDelete(id) => {
-                let name = self.ws().and_then(|w| w.item(&id)).map(|i| i.name.clone()).unwrap_or_default();
-                self.modal = Some(Modal::Confirm(format!("Delete \"{name}\"? This cannot be undone."), MenuAction::ItemDelete(id)));
+                let name = self
+                    .ws()
+                    .and_then(|w| w.item(&id))
+                    .map(|i| i.name.clone())
+                    .unwrap_or_default();
+                self.modal = Some(Modal::Confirm(
+                    format!("Delete \"{name}\"? This cannot be undone."),
+                    MenuAction::ItemDelete(id),
+                ));
             }
             MenuAction::ItemCopyCurl(id) => self.copy_curl(&id, cx),
             MenuAction::ItemGenerateCode(id) => self.generate_code(&id, window, cx),
@@ -2144,20 +2759,26 @@ impl Insomnia {
             }
             MenuAction::NewFolderIn(p) => self.open_name_modal(NameKind::NewFolder(p), "New Folder", window, cx),
             MenuAction::WsRename(id) => {
-                let name = self.data.workspaces.iter().find(|w| w.id == id).map(|w| w.name.clone()).unwrap_or_default();
+                let name = self
+                    .data
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
                 self.open_name_modal(NameKind::RenameWorkspace(id), &name, window, cx);
             }
             MenuAction::WsDuplicate(id) => {
                 if let Some(src) = self.data.workspaces.iter().find(|w| w.id == id).cloned() {
                     let text = io::export_workspace(&src);
-                    if let Ok(mut ws) = io::import(&text) {
-                        if let Some(mut w) = ws.pop() {
-                            w.name = format!("{} (Copy)", src.name);
-                            w.environments = src.environments.clone();
-                            w.base_env = src.base_env.clone();
-                            self.data.workspaces.insert(0, w);
-                            self.data.save();
-                        }
+                    if let Ok(mut ws) = io::import(&text)
+                        && let Some(mut w) = ws.pop()
+                    {
+                        w.name = format!("{} (Copy)", src.name);
+                        w.environments = src.environments.clone();
+                        w.base_env = src.base_env.clone();
+                        self.data.workspaces.insert(0, w);
+                        self.data.save();
                     }
                 }
             }
@@ -2168,8 +2789,17 @@ impl Insomnia {
                 }
             }
             MenuAction::WsDelete(id) => {
-                let name = self.data.workspaces.iter().find(|w| w.id == id).map(|w| w.name.clone()).unwrap_or_default();
-                self.modal = Some(Modal::Confirm(format!("Delete collection \"{name}\" and all of its requests?"), MenuAction::WsDelete(id)));
+                let name = self
+                    .data
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
+                self.modal = Some(Modal::Confirm(
+                    format!("Delete collection \"{name}\" and all of its requests?"),
+                    MenuAction::WsDelete(id),
+                ));
             }
             MenuAction::NewWorkspace => self.open_name_modal(NameKind::NewWorkspace, "My Collection", window, cx),
             MenuAction::ImportDialog => {
@@ -2202,7 +2832,6 @@ impl Insomnia {
                 }
             }
             MenuAction::PickFile(i) => self.pick_file(i, window, cx),
-            MenuAction::RunAll => self.run_all(window, cx),
             MenuAction::PluginsOpen => {
                 let d = plugins::dir();
                 let _ = std::fs::create_dir_all(&d);
@@ -2217,7 +2846,10 @@ impl Insomnia {
                 let f = d.join(plugins::EXAMPLE_NAME);
                 if f.exists() {
                     self.toast("The example plugin already exists", cx);
-                } else if std::fs::create_dir_all(&d).and_then(|_| std::fs::write(&f, plugins::EXAMPLE)).is_ok() {
+                } else if std::fs::create_dir_all(&d)
+                    .and_then(|_| std::fs::write(&f, plugins::EXAMPLE))
+                    .is_ok()
+                {
                     self.toast(format!("Created {}", f.display()), cx);
                 } else {
                     self.toast("Could not create the example plugin", cx);
@@ -2225,25 +2857,27 @@ impl Insomnia {
             }
             MenuAction::GrpcLoad => self.grpc_load(window, cx),
             MenuAction::GrpcSelect(i) => self.grpc_select(i, window, cx),
-            MenuAction::GrpcSend => self.grpc_send(window, cx),
             MenuAction::GrpcPick => {
-                let rx = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+                let rx = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: None,
+                });
                 cx.spawn_in(window, async move |this, cx| {
-                    if let Ok(Ok(Some(paths))) = rx.await {
-                        if let Some(p) = paths.first() {
-                            let v = p.display().to_string();
-                            let _ = this.update_in(cx, |this, w, cx| {
-                                this.grpc_input.update(cx, |s, cx| s.set_value(v, w, cx));
-                                this.grpc_load(w, cx);
-                            });
-                        }
+                    if let Ok(Ok(Some(paths))) = rx.await
+                        && let Some(p) = paths.first()
+                    {
+                        let v = p.display().to_string();
+                        let _ = this.update_in(cx, |this, w, cx| {
+                            this.grpc_input.update(cx, |s, cx| s.set_value(v, w, cx));
+                            this.grpc_load(w, cx);
+                        });
                     }
                 })
                 .detach();
             }
             MenuAction::GitRun(op) => self.git_run(op, window, cx),
-            MenuAction::WsToggle => self.ws_toggle(window, cx),
-            MenuAction::WsSend => self.ws_send(cx),
             MenuAction::MockToggle => {
                 if self.mock.is_some() {
                     self.mock = None;
@@ -2270,13 +2904,35 @@ impl Insomnia {
             MenuAction::AddMockRoute => {
                 let method = self.mock_inputs[0].read(cx).value().trim().to_uppercase();
                 let path = self.mock_inputs[1].read(cx).value().trim().to_string();
-                let status = self.mock_inputs[2].read(cx).value().trim().parse::<u16>().unwrap_or(200);
+                let status = self.mock_inputs[2]
+                    .read(cx)
+                    .value()
+                    .trim()
+                    .parse::<u16>()
+                    .unwrap_or(200);
                 let body = self.modal_editor.read(cx).value().to_string();
                 if path.is_empty() {
                     self.toast("Enter a path, e.g. /users/:id", cx);
                 } else {
-                    let content_type = if body.trim_start().starts_with(['{', '[']) { "application/json" } else { "text/plain" }.to_string();
-                    let route = MockRoute { id: new_id("mock"), method: if method.is_empty() { "GET".into() } else { method }, path: if path.starts_with('/') { path } else { format!("/{path}") }, status, body, content_type, enabled: true };
+                    let content_type = if body.trim_start().starts_with(['{', '[']) {
+                        "application/json"
+                    } else {
+                        "text/plain"
+                    }
+                    .to_string();
+                    let route = MockRoute {
+                        id: new_id("mock"),
+                        method: if method.is_empty() { "GET".into() } else { method },
+                        path: if path.starts_with('/') {
+                            path
+                        } else {
+                            format!("/{path}")
+                        },
+                        status,
+                        body,
+                        content_type,
+                        enabled: true,
+                    };
                     if let Some(w) = self.ws_mut() {
                         w.mock_routes.push(route);
                     }
@@ -2293,7 +2949,10 @@ impl Insomnia {
                 self.sync_mock();
             }
             MenuAction::ToggleMockRoute(id) => {
-                if let Some(r) = self.ws_mut().and_then(|w| w.mock_routes.iter_mut().find(|r| r.id == id)) {
+                if let Some(r) = self
+                    .ws_mut()
+                    .and_then(|w| w.mock_routes.iter_mut().find(|r| r.id == id))
+                {
                     r.enabled = !r.enabled;
                 }
                 self.data.save();
@@ -2307,11 +2966,17 @@ impl Insomnia {
                     self.toast("Choose both a certificate and a key file", cx);
                 } else {
                     if let Some(w) = self.ws_mut() {
-                        w.client_certs.push(ClientCert { id: new_id("cert"), host, cert, key, enabled: true });
+                        w.client_certs.push(ClientCert {
+                            id: new_id("cert"),
+                            host,
+                            cert,
+                            key,
+                            enabled: true,
+                        });
                     }
                     self.data.save();
-                    for i in 1..4 {
-                        self.cert_inputs[i].update(cx, |s, cx| s.set_value(String::new(), window, cx));
+                    for input in &self.cert_inputs[1..4] {
+                        input.update(cx, |s, cx| s.set_value(String::new(), window, cx));
                     }
                 }
             }
@@ -2322,17 +2987,20 @@ impl Insomnia {
                 self.data.save();
             }
             MenuAction::ToggleCert(id) => {
-                if let Some(c) = self.ws_mut().and_then(|w| w.client_certs.iter_mut().find(|c| c.id == id)) {
+                if let Some(c) = self
+                    .ws_mut()
+                    .and_then(|w| w.client_certs.iter_mut().find(|c| c.id == id))
+                {
                     c.enabled = !c.enabled;
                 }
                 self.data.save();
             }
             MenuAction::ShowHistory(i) => {
-                if let Some(id) = self.active_id() {
-                    if let Some(r) = self.history.get(&id).and_then(|h| h.get(i)).cloned() {
-                        self.responses.insert(id, r);
-                        self.show_response(window, cx);
-                    }
+                if let Some(id) = self.active_id()
+                    && let Some(r) = self.history.get(&id).and_then(|h| h.get(i)).cloned()
+                {
+                    self.responses.insert(id, r);
+                    self.show_response(window, cx);
                 }
             }
             MenuAction::SendDelay => self.open_name_modal(NameKind::SendDelay, "5", window, cx),
@@ -2342,16 +3010,23 @@ impl Insomnia {
                 self.repeat_secs = None;
                 self.toast("Stopped repeating", cx);
             }
-            MenuAction::CancelSend => self.cancel_send(cx),
             MenuAction::SaveResponse => {
                 if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
-                    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)]).trim_start().to_string();
-                    let ext = if head.starts_with(['{', '[']) { "json" } else if head.starts_with('<') { "html" } else { "txt" };
+                    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)])
+                        .trim_start()
+                        .to_string();
+                    let ext = if head.starts_with(['{', '[']) {
+                        "json"
+                    } else if head.starts_with('<') {
+                        "html"
+                    } else {
+                        "txt"
+                    };
                     let dir = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default();
                     let path = dir.join(format!("response-{}.{ext}", r.at));
                     match std::fs::write(&path, &r.body) {
-                        Ok(_) => self.toast(&format!("Saved to {}", path.display()), cx),
-                        Err(e) => self.toast(&format!("Save failed: {e}"), cx),
+                        Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),
+                        Err(e) => self.toast(format!("Save failed: {e}"), cx),
                     }
                 }
             }
@@ -2468,7 +3143,12 @@ impl Insomnia {
                         self.data.save();
                     }
                     NameKind::NewEnv => {
-                        let env = Environment { id: new_id("env"), name, data: "{\n  \n}".into(), color: 0x7d69cb };
+                        let env = Environment {
+                            id: new_id("env"),
+                            name,
+                            data: "{\n  \n}".into(),
+                            color: 0x7d69cb,
+                        };
                         let id = env.id.clone();
                         if let Some(w) = self.ws_mut() {
                             w.environments.push(env);
@@ -2479,7 +3159,10 @@ impl Insomnia {
                         self.sync_env_editor(window, cx);
                     }
                     NameKind::RenameEnv(id) => {
-                        if let Some(e) = self.ws_mut().and_then(|w| w.environments.iter_mut().find(|e| e.id == id)) {
+                        if let Some(e) = self
+                            .ws_mut()
+                            .and_then(|w| w.environments.iter_mut().find(|e| e.id == id))
+                        {
                             e.name = name;
                         }
                         self.data.save();
@@ -2509,10 +3192,10 @@ impl Insomnia {
 
     pub fn open_env_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.env_sel = self.ws().and_then(|w| w.active_env.clone());
-        if let (Some(sel), Some(w)) = (&self.env_sel, self.ws()) {
-            if !w.environments.iter().any(|e| &e.id == sel) {
-                self.env_sel = None;
-            }
+        if let (Some(sel), Some(w)) = (&self.env_sel, self.ws())
+            && !w.environments.iter().any(|e| &e.id == sel)
+        {
+            self.env_sel = None;
         }
         self.sync_env_editor(window, cx);
         self.modal = Some(Modal::Env);
@@ -2523,10 +3206,17 @@ impl Insomnia {
     pub fn sync_env_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = match (&self.env_sel, self.ws()) {
             (None, Some(w)) => w.base_env.clone(),
-            (Some(id), Some(w)) => w.environments.iter().find(|e| &e.id == id).map(|e| e.data.clone()).unwrap_or_default(),
+            (Some(id), Some(w)) => w
+                .environments
+                .iter()
+                .find(|e| &e.id == id)
+                .map(|e| e.data.clone())
+                .unwrap_or_default(),
             _ => String::new(),
         };
-        self.env_error = serde_json::from_str::<serde_json::Value>(&text).err().map(|e| e.to_string());
+        self.env_error = serde_json::from_str::<serde_json::Value>(&text)
+            .err()
+            .map(|e| e.to_string());
         self.modal_editor.update(cx, |s, cx| {
             s.set_highlighter("json", cx);
             s.set_value(text, window, cx);
@@ -2538,7 +3228,9 @@ impl Insomnia {
             return;
         }
         let text = self.modal_editor.read(cx).value().to_string();
-        self.env_error = serde_json::from_str::<serde_json::Value>(&text).err().map(|e| e.to_string());
+        self.env_error = serde_json::from_str::<serde_json::Value>(&text)
+            .err()
+            .map(|e| e.to_string());
         let sel = self.env_sel.clone();
         if self.env_error.is_none() {
             if let Some(w) = self.ws_mut() {
@@ -2569,10 +3261,21 @@ impl Insomnia {
 
     /// Recompute the palette from settings (+ system appearance when auto-detect is on).
     pub fn refresh_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let sys_dark = matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
+        let sys_dark = matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
         self.pal = Pal::by_name(&effective_theme(&self.data.settings, sys_dark));
         self.data.settings.dark = self.pal.dark;
-        gpui_component::Theme::change(if self.pal.dark { gpui_component::ThemeMode::Dark } else { gpui_component::ThemeMode::Light }, Some(window), cx);
+        gpui_component::Theme::change(
+            if self.pal.dark {
+                gpui_component::ThemeMode::Dark
+            } else {
+                gpui_component::ThemeMode::Light
+            },
+            Some(window),
+            cx,
+        );
         apply_theme(&self.pal, cx);
         self.data.save();
         cx.notify();
@@ -2581,7 +3284,11 @@ impl Insomnia {
 
 pub fn effective_theme(s: &Settings, system_dark: bool) -> String {
     if s.auto_theme {
-        if system_dark { s.dark_theme.clone() } else { s.light_theme.clone() }
+        if system_dark {
+            s.dark_theme.clone()
+        } else {
+            s.light_theme.clone()
+        }
     } else if s.theme.is_empty() {
         // settings saved before themes existed: fall back to the old dark flag
         (if s.dark { "default" } else { "studio-light" }).to_string()
@@ -2626,19 +3333,70 @@ fn seed_data(mut data: Data) -> Data {
     let mut w = Workspace::new("My Collection");
     w.base_env = "{\n  \"base_url\": \"https://httpbin.org\"\n}".into();
     let folder = new_id("fld");
-    w.items.push(Item { id: folder.clone(), parent: None, name: "Examples".into(), expanded: true, kind: ItemKind::Folder });
-    let mut get = RequestData::default();
-    get.url = "{{ _.base_url }}/get".into();
-    get.params.push(Pair::new("hello", "world"));
+    w.items.push(Item {
+        id: folder.clone(),
+        parent: None,
+        name: "Examples".into(),
+        expanded: true,
+        kind: ItemKind::Folder,
+    });
+    let get = RequestData {
+        url: "{{ _.base_url }}/get".into(),
+        params: vec![Pair::new("hello", "world")],
+        ..Default::default()
+    };
     let get_id = new_id("req");
-    w.items.push(Item { id: get_id.clone(), parent: Some(folder.clone()), name: "Get something".into(), expanded: true, kind: ItemKind::Request(Box::new(get)) });
-    let mut post = RequestData::default();
-    post.method = "POST".into();
-    post.url = "{{ _.base_url }}/post".into();
-    post.body_kind = BodyKind::Json;
-    post.body_text = "{\n  \"name\": \"insomnia-rs\"\n}".into();
-    w.items.push(Item { id: new_id("req"), parent: Some(folder), name: "Post JSON".into(), expanded: true, kind: ItemKind::Request(Box::new(post)) });
+    w.items.push(Item {
+        id: get_id.clone(),
+        parent: Some(folder.clone()),
+        name: "Get something".into(),
+        expanded: true,
+        kind: ItemKind::Request(Box::new(get)),
+    });
+    let post = RequestData {
+        method: "POST".into(),
+        url: "{{ _.base_url }}/post".into(),
+        body_kind: BodyKind::Json,
+        body_text: "{\n  \"name\": \"insomnia-rs\"\n}".into(),
+        ..Default::default()
+    };
+    w.items.push(Item {
+        id: new_id("req"),
+        parent: Some(folder),
+        name: "Post JSON".into(),
+        expanded: true,
+        kind: ItemKind::Request(Box::new(post)),
+    });
     w.active_request = Some(get_id);
     data.workspaces.push(w);
     data
+}
+
+#[cfg(test)]
+mod pill_tests {
+    use super::{env_paths, pillify};
+
+    #[test]
+    fn pills_mark_defined_and_missing_variables() {
+        let env = serde_json::json!({"base_url": "https://x.test"});
+        let c = pillify("{{ _.base_url }}/a?b={{ nope }}&id={% uuid %}&open={{ ", &env);
+        let t = c.tokens();
+        assert_eq!(t.len(), 3);
+        assert_eq!(t[0].token().id().as_ref(), "ok");
+        assert_eq!(t[0].token().label().as_ref(), "base_url");
+        assert_eq!(t[1].token().id().as_ref(), "missing");
+        assert_eq!(t[2].token().label().as_ref(), "uuid");
+        assert_eq!(
+            c.text().as_ref(),
+            "{{ _.base_url }}/a?b={{ nope }}&id={% uuid %}&open={{ "
+        );
+    }
+
+    #[test]
+    fn env_paths_are_dotted() {
+        let mut out = vec![];
+        env_paths(&serde_json::json!({"a": {"b": 1}, "c": 2}), "", 0, &mut out);
+        out.sort();
+        assert_eq!(out, vec!["_.a", "_.a.b", "_.c"]);
+    }
 }

@@ -1,7 +1,17 @@
 //! Client code generation ("Generate Client Code" dialog).
 use crate::http::{Prepared, PreparedBody};
 
-pub const LANGS: &[&str] = &["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "Go (net/http)", "PHP (cURL)", "Ruby (net/http)", "Shell (wget)", "HTTPie"];
+pub const LANGS: &[&str] = &[
+    "cURL",
+    "Python (requests)",
+    "JavaScript (fetch)",
+    "Node.js (axios)",
+    "Go (net/http)",
+    "PHP (cURL)",
+    "Ruby (net/http)",
+    "Shell (wget)",
+    "HTTPie",
+];
 
 fn q(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| format!("\"{s}\""))
@@ -28,7 +38,12 @@ fn body_str(p: &Prepared) -> Option<String> {
     match &p.body {
         PreparedBody::None => None,
         PreparedBody::Raw(s) => Some(s.clone()),
-        PreparedBody::Form(f) => Some(f.iter().map(|(k, v)| format!("{}={}", k, v)).collect::<Vec<_>>().join("&")),
+        PreparedBody::Form(f) => Some(
+            f.iter()
+                .map(|(k, v)| format!("{}={}", k, v))
+                .collect::<Vec<_>>()
+                .join("&"),
+        ),
         PreparedBody::Multipart(_) => None,
     }
 }
@@ -70,7 +85,11 @@ fn python(p: &Prepared) -> String {
         }
         PreparedBody::None => {}
     }
-    s += &format!("\nresponse = requests.request({}, {})\n\nprint(response.text)\n", q(&p.method), args.join(", "));
+    s += &format!(
+        "\nresponse = requests.request({}, {})\n\nprint(response.text)\n",
+        q(&p.method),
+        args.join(", ")
+    );
     s
 }
 
@@ -78,7 +97,12 @@ fn fetch(p: &Prepared) -> String {
     let mut s = String::new();
     let mut opts = vec![format!("  method: {}", q(&p.method))];
     if !p.headers.is_empty() {
-        let h = p.headers.iter().map(|(k, v)| format!("    {}: {}", q(k), q(v))).collect::<Vec<_>>().join(",\n");
+        let h = p
+            .headers
+            .iter()
+            .map(|(k, v)| format!("    {}: {}", q(k), q(v)))
+            .collect::<Vec<_>>()
+            .join(",\n");
         opts.push(format!("  headers: {{\n{h}\n  }}"));
     }
     match &p.body {
@@ -96,21 +120,36 @@ fn fetch(p: &Prepared) -> String {
             }
         }
     }
-    s += &format!("const response = await fetch({}, {{\n{}\n}});\n\nconst data = await response.text();\nconsole.log(data);\n", q(&p.url), opts.join(",\n"));
+    s += &format!(
+        "const response = await fetch({}, {{\n{}\n}});\n\nconst data = await response.text();\nconsole.log(data);\n",
+        q(&p.url),
+        opts.join(",\n")
+    );
     s
 }
 
 fn axios(p: &Prepared) -> String {
     let mut s = String::from("const axios = require('axios');\n\n");
-    let mut opts = vec![format!("  method: {}", q(&p.method.to_lowercase())), format!("  url: {}", q(&p.url))];
+    let mut opts = vec![
+        format!("  method: {}", q(&p.method.to_lowercase())),
+        format!("  url: {}", q(&p.url)),
+    ];
     if !p.headers.is_empty() {
-        let h = p.headers.iter().map(|(k, v)| format!("    {}: {}", q(k), q(v))).collect::<Vec<_>>().join(",\n");
+        let h = p
+            .headers
+            .iter()
+            .map(|(k, v)| format!("    {}: {}", q(k), q(v)))
+            .collect::<Vec<_>>()
+            .join(",\n");
         opts.push(format!("  headers: {{\n{h}\n  }}"));
     }
     if let Some(b) = body_str(p) {
         opts.push(format!("  data: {}", q(&b)));
     }
-    s += &format!("axios.request({{\n{}\n}}).then((response) => {{\n  console.log(response.data);\n}}).catch((error) => {{\n  console.error(error);\n}});\n", opts.join(",\n"));
+    s += &format!(
+        "axios.request({{\n{}\n}}).then((response) => {{\n  console.log(response.data);\n}}).catch((error) => {{\n  console.error(error);\n}});\n",
+        opts.join(",\n")
+    );
     s
 }
 
@@ -137,7 +176,11 @@ fn go(p: &Prepared) -> String {
 
 fn php(p: &Prepared) -> String {
     let mut s = String::from("<?php\n$curl = curl_init();\n\ncurl_setopt_array($curl, [\n");
-    s += &format!("  CURLOPT_URL => {},\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_CUSTOMREQUEST => {},\n", q(&p.url), q(&p.method));
+    s += &format!(
+        "  CURLOPT_URL => {},\n  CURLOPT_RETURNTRANSFER => true,\n  CURLOPT_CUSTOMREQUEST => {},\n",
+        q(&p.url),
+        q(&p.method)
+    );
     if let Some(b) = body_str(p) {
         s += &format!("  CURLOPT_POSTFIELDS => {},\n", q(&b));
     }
@@ -154,7 +197,10 @@ fn php(p: &Prepared) -> String {
 
 fn ruby(p: &Prepared) -> String {
     let mut s = String::from("require 'uri'\nrequire 'net/http'\n\n");
-    s += &format!("url = URI({})\n\nhttp = Net::HTTP.new(url.host, url.port)\nhttp.use_ssl = url.scheme == 'https'\n\n", q(&p.url));
+    s += &format!(
+        "url = URI({})\n\nhttp = Net::HTTP.new(url.host, url.port)\nhttp.use_ssl = url.scheme == 'https'\n\n",
+        q(&p.url)
+    );
     let class = match p.method.as_str() {
         "GET" => "Get",
         "POST" => "Post",
@@ -205,10 +251,17 @@ mod tests {
     use super::*;
     #[test]
     fn all_langs_render() {
-        let p = Prepared { method: "POST".into(), url: "https://a.io/x?y=1".into(), headers: vec![("Content-Type".into(), "application/json".into())], body: PreparedBody::Raw("{\"a\":1}".into()), digest: None, oauth: None };
-        for i in 0..LANGS.len() {
+        let p = Prepared {
+            method: "POST".into(),
+            url: "https://a.io/x?y=1".into(),
+            headers: vec![("Content-Type".into(), "application/json".into())],
+            body: PreparedBody::Raw("{\"a\":1}".into()),
+            digest: None,
+            oauth: None,
+        };
+        for (i, lang) in LANGS.iter().enumerate() {
             let out = generate(i, &p);
-            assert!(out.contains("a.io/x"), "{} missing url", LANGS[i]);
+            assert!(out.contains("a.io/x"), "{lang} missing url");
         }
         assert!(generate(1, &p).contains("requests.request(\"POST\""));
         assert!(generate(4, &p).contains("strings.NewReader"));

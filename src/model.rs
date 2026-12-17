@@ -20,7 +20,13 @@ pub struct Pair {
 
 impl Pair {
     pub fn new(name: &str, value: &str) -> Self {
-        Pair { id: new_id("pair"), name: name.into(), value: value.into(), enabled: true, description: String::new() }
+        Pair {
+            id: new_id("pair"),
+            name: name.into(),
+            value: value.into(),
+            enabled: true,
+            description: String::new(),
+        }
     }
 }
 
@@ -60,18 +66,6 @@ impl BodyKind {
             BodyKind::Text => "Plain Text",
         }
     }
-    pub fn short(self) -> &'static str {
-        match self {
-            BodyKind::None => "Body",
-            BodyKind::Json => "JSON",
-            BodyKind::FormUrlEncoded => "Form",
-            BodyKind::Multipart => "Multipart",
-            BodyKind::Graphql => "GraphQL",
-            BodyKind::Xml => "XML",
-            BodyKind::Yaml => "YAML",
-            BodyKind::Text => "Text",
-        }
-    }
     pub fn content_type(self) -> Option<&'static str> {
         match self {
             BodyKind::None => None,
@@ -105,7 +99,14 @@ pub enum AuthKind {
 }
 
 impl AuthKind {
-    pub const ALL: [AuthKind; 6] = [AuthKind::None, AuthKind::Basic, AuthKind::Digest, AuthKind::Bearer, AuthKind::OAuth2, AuthKind::ApiKey];
+    pub const ALL: [AuthKind; 6] = [
+        AuthKind::None,
+        AuthKind::Basic,
+        AuthKind::Digest,
+        AuthKind::Bearer,
+        AuthKind::OAuth2,
+        AuthKind::ApiKey,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             AuthKind::None => "No Authentication",
@@ -114,16 +115,6 @@ impl AuthKind {
             AuthKind::ApiKey => "API Key",
             AuthKind::Digest => "Digest Auth",
             AuthKind::OAuth2 => "OAuth 2.0",
-        }
-    }
-    pub fn short(self) -> &'static str {
-        match self {
-            AuthKind::None => "Auth",
-            AuthKind::Basic => "Basic",
-            AuthKind::Bearer => "Bearer",
-            AuthKind::ApiKey => "API Key",
-            AuthKind::Digest => "Digest",
-            AuthKind::OAuth2 => "OAuth 2",
         }
     }
 }
@@ -214,7 +205,10 @@ impl Default for RequestData {
             body_text: String::new(),
             body_vars: String::new(),
             body_form: vec![],
-            auth: Auth { c: "Bearer".into(), ..Default::default() },
+            auth: Auth {
+                c: "Bearer".into(),
+                ..Default::default()
+            },
             description: String::new(),
             follow_redirects: true,
             pre_script: String::new(),
@@ -364,20 +358,27 @@ impl Workspace {
         if it.name.to_lowercase().contains(filter) {
             return true;
         }
-        if let Some(r) = it.req() {
-            if r.url.to_lowercase().contains(filter) || r.method.to_lowercase().contains(filter) {
-                return true;
-            }
+        if let Some(r) = it.req()
+            && (r.url.to_lowercase().contains(filter) || r.method.to_lowercase().contains(filter))
+        {
+            return true;
         }
         if it.is_folder() {
-            return self.items.iter().any(|c| c.parent.as_deref() == Some(&it.id) && self.matches(c, filter));
+            return self
+                .items
+                .iter()
+                .any(|c| c.parent.as_deref() == Some(&it.id) && self.matches(c, filter));
         }
         false
     }
 
     pub fn remove_item(&mut self, id: &str) {
-        let children: Vec<String> =
-            self.items.iter().filter(|i| i.parent.as_deref() == Some(id)).map(|i| i.id.clone()).collect();
+        let children: Vec<String> = self
+            .items
+            .iter()
+            .filter(|i| i.parent.as_deref() == Some(id))
+            .map(|i| i.id.clone())
+            .collect();
         for c in children {
             self.remove_item(&c);
         }
@@ -399,21 +400,35 @@ impl Workspace {
             copy.parent = p;
         }
         if let Some(r) = copy.req_mut() {
-            for p in r.params.iter_mut().chain(r.headers.iter_mut()).chain(r.body_form.iter_mut()) {
+            for p in r
+                .params
+                .iter_mut()
+                .chain(r.headers.iter_mut())
+                .chain(r.body_form.iter_mut())
+            {
                 p.id = new_id("pair");
             }
         }
         let new_id_s = copy.id.clone();
         // insert right after the source for top-level duplication
-        let pos = self.items.iter().position(|i| i.id == id).map(|p| p + 1).unwrap_or(self.items.len());
+        let pos = self
+            .items
+            .iter()
+            .position(|i| i.id == id)
+            .map(|p| p + 1)
+            .unwrap_or(self.items.len());
         if top {
             self.items.insert(pos, copy);
         } else {
             self.items.push(copy);
         }
         if src.is_folder() {
-            let kids: Vec<String> =
-                self.items.iter().filter(|i| i.parent.as_deref() == Some(id)).map(|i| i.id.clone()).collect();
+            let kids: Vec<String> = self
+                .items
+                .iter()
+                .filter(|i| i.parent.as_deref() == Some(id))
+                .map(|i| i.id.clone())
+                .collect();
             for k in kids {
                 self.duplicate_item(&k, Some(Some(new_id_s.clone())));
             }
@@ -435,12 +450,14 @@ impl Workspace {
 
     /// Move `id` to be placed before `before` (or at the end of `parent` when None).
     pub fn move_item(&mut self, id: &str, parent: Option<String>, before: Option<&str>) {
-        if let Some(p) = &parent {
-            if self.is_descendant(p, id) {
-                return;
-            }
+        if let Some(p) = &parent
+            && self.is_descendant(p, id)
+        {
+            return;
         }
-        let Some(pos) = self.items.iter().position(|i| i.id == id) else { return };
+        let Some(pos) = self.items.iter().position(|i| i.id == id) else {
+            return;
+        };
         let mut it = self.items.remove(pos);
         it.parent = parent;
         let at = before
@@ -612,7 +629,9 @@ pub fn interpolate(input: &str, env: &serde_json::Value) -> String {
             }
         };
         let close = if is_tag { "%}" } else { "}}" };
-        let Some(end_rel) = rest[start + 2..].find(close) else { break };
+        let Some(end_rel) = rest[start + 2..].find(close) else {
+            break;
+        };
         let inner = rest[start + 2..start + 2 + end_rel].trim();
         out.push_str(&rest[..start]);
         let replacement = if is_tag { eval_tag(inner) } else { eval_var(inner, env) };
@@ -675,7 +694,10 @@ mod tests {
     #[test]
     fn interpolates() {
         let env = merged_env(r#"{"host":"a.com","n":{"x":1}}"#, Some(r#"{"host":"b.com"}"#));
-        assert_eq!(interpolate("https://{{ _.host }}/{{n.x}}/{{ missing }}", &env), "https://b.com/1/{{ missing }}");
+        assert_eq!(
+            interpolate("https://{{ _.host }}/{{n.x}}/{{ missing }}", &env),
+            "https://b.com/1/{{ missing }}"
+        );
     }
 
     #[test]
@@ -695,10 +717,12 @@ pub fn path_param_names(url: &str) -> Vec<String> {
     let path = path.split(['?', '#']).next().unwrap_or("");
     let mut out: Vec<String> = vec![];
     for seg in path.split('/') {
-        if let Some(n) = seg.strip_prefix(':') {
-            if !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') && !out.contains(&n.to_string()) {
-                out.push(n.to_string());
-            }
+        if let Some(n) = seg.strip_prefix(':')
+            && !n.is_empty()
+            && n.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+            && !out.contains(&n.to_string())
+        {
+            out.push(n.to_string());
         }
     }
     out
@@ -709,7 +733,10 @@ mod path_tests {
     use super::*;
     #[test]
     fn finds_path_params() {
-        assert_eq!(path_param_names("https://a.b/users/:id/posts/:post_id?x=:no"), vec!["id", "post_id"]);
+        assert_eq!(
+            path_param_names("https://a.b/users/:id/posts/:post_id?x=:no"),
+            vec!["id", "post_id"]
+        );
         assert!(path_param_names("http://localhost:8080").is_empty());
     }
 }

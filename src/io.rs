@@ -1,7 +1,9 @@
+// Importers build a request up field by field as they meet each key; struct-init syntax would obscure that.
+#![allow(clippy::field_reassign_with_default)]
 //! Import / export in the Insomnia v4 export format (plus raw curl import).
 
 use crate::model::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
@@ -41,14 +43,18 @@ pub fn export_workspace(w: &Workspace) -> String {
     for it in &w.items {
         let parent = it.parent.clone().unwrap_or_else(|| w.id.clone());
         match &it.kind {
-            ItemKind::Folder => res.push(json!({"_id": it.id, "_type": "request_group", "parentId": parent, "name": it.name})),
+            ItemKind::Folder => {
+                res.push(json!({"_id": it.id, "_type": "request_group", "parentId": parent, "name": it.name}))
+            }
             ItemKind::Request(r) => {
                 let plist = |v: &Vec<Pair>| -> Vec<Value> {
                     v.iter().map(|p| json!({"name": p.name, "value": p.value, "description": p.description, "disabled": !p.enabled})).collect()
                 };
                 let body = match r.body_kind {
                     BodyKind::None => json!({}),
-                    BodyKind::FormUrlEncoded => json!({"mimeType": "application/x-www-form-urlencoded", "params": plist(&r.body_form)}),
+                    BodyKind::FormUrlEncoded => {
+                        json!({"mimeType": "application/x-www-form-urlencoded", "params": plist(&r.body_form)})
+                    }
                     BodyKind::Multipart => json!({"mimeType": "multipart/form-data", "params": plist(&r.body_form)}),
                     BodyKind::Graphql => {
                         let vars = serde_json::from_str::<Value>(&r.body_vars).unwrap_or(Value::Null);
@@ -63,11 +69,21 @@ pub fn export_workspace(w: &Workspace) -> String {
                 };
                 let auth = match r.auth.kind {
                     AuthKind::None => json!({}),
-                    AuthKind::OAuth2 => json!({"type": "oauth2", "grantType": r.auth.g, "accessTokenUrl": r.auth.a, "clientId": r.auth.b, "clientSecret": r.auth.c, "scope": r.auth.d, "username": r.auth.e, "password": r.auth.f, "disabled": r.auth.disabled}),
-                    AuthKind::Digest => json!({"type": "digest", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled}),
-                    AuthKind::Basic => json!({"type": "basic", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled}),
-                    AuthKind::Bearer => json!({"type": "bearer", "token": r.auth.b, "prefix": r.auth.c, "disabled": r.auth.disabled}),
-                    AuthKind::ApiKey => json!({"type": "apikey", "key": r.auth.a, "value": r.auth.b, "addTo": if r.auth.c == "query" {"queryParams"} else {"header"}, "disabled": r.auth.disabled}),
+                    AuthKind::OAuth2 => {
+                        json!({"type": "oauth2", "grantType": r.auth.g, "accessTokenUrl": r.auth.a, "clientId": r.auth.b, "clientSecret": r.auth.c, "scope": r.auth.d, "username": r.auth.e, "password": r.auth.f, "disabled": r.auth.disabled})
+                    }
+                    AuthKind::Digest => {
+                        json!({"type": "digest", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled})
+                    }
+                    AuthKind::Basic => {
+                        json!({"type": "basic", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled})
+                    }
+                    AuthKind::Bearer => {
+                        json!({"type": "bearer", "token": r.auth.b, "prefix": r.auth.c, "disabled": r.auth.disabled})
+                    }
+                    AuthKind::ApiKey => {
+                        json!({"type": "apikey", "key": r.auth.a, "value": r.auth.b, "addTo": if r.auth.c == "query" {"queryParams"} else {"header"}, "disabled": r.auth.disabled})
+                    }
                 };
                 if r.proto == ReqProto::Ws {
                     res.push(json!({"_id": it.id, "_type": "websocket_request", "parentId": parent, "name": it.name, "url": r.url, "description": r.description, "headers": plist(&r.headers), "message": r.body_text}));
@@ -103,12 +119,25 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
     if text.starts_with("curl") {
         let r = crate::http::from_curl(text).ok_or("Could not parse curl command")?;
         let mut w = Workspace::new("Imported from curl");
-        let name = if r.url.is_empty() { "curl request".to_string() } else { r.url.clone() };
-        w.items.push(Item { id: new_id("req"), parent: None, name, expanded: true, kind: ItemKind::Request(Box::new(r)) });
+        let name = if r.url.is_empty() {
+            "curl request".to_string()
+        } else {
+            r.url.clone()
+        };
+        w.items.push(Item {
+            id: new_id("req"),
+            parent: None,
+            name,
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
         return Ok(vec![w]);
     }
     let v: Value = serde_json::from_str(text).map_err(|e| format!("Not valid JSON: {e}"))?;
-    let resources = v.get("resources").and_then(|r| r.as_array()).ok_or("No `resources` array found; is this an Insomnia export?")?;
+    let resources = v
+        .get("resources")
+        .and_then(|r| r.as_array())
+        .ok_or("No `resources` array found; is this an Insomnia export?")?;
 
     let mut workspaces: Vec<Workspace> = vec![];
     // old id -> new id handled by keeping the ids
@@ -129,7 +158,10 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
             if let Some(i) = ws_ids.iter().position(|w| *w == pid) {
                 return Some(i);
             }
-            let next = resources.iter().find(|r| s(r, "_id") == pid).map(|r| s(r, "parentId"))?;
+            let next = resources
+                .iter()
+                .find(|r| s(r, "_id") == pid)
+                .map(|r| s(r, "parentId"))?;
             pid = next;
         }
         None
@@ -164,11 +196,21 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                     rd.grpc_proto = s(r, "protoFilePath");
                     rd.grpc_method = s(r, "protoMethodName");
                 }
-                workspaces[wi].items.push(Item { id: s(r, "_id"), parent, name: s(r, "name"), expanded: true, kind: ItemKind::Request(Box::new(rd)) });
+                workspaces[wi].items.push(Item {
+                    id: s(r, "_id"),
+                    parent,
+                    name: s(r, "name"),
+                    expanded: true,
+                    kind: ItemKind::Request(Box::new(rd)),
+                });
             }
             "request" => {
                 let mut rd = RequestData::default();
-                rd.method = if s(r, "method").is_empty() { "GET".into() } else { s(r, "method") };
+                rd.method = if s(r, "method").is_empty() {
+                    "GET".into()
+                } else {
+                    s(r, "method")
+                };
                 rd.url = s(r, "url");
                 rd.description = s(r, "description");
                 rd.pre_script = s(r, "preRequestScript");
@@ -187,7 +229,10 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                         rd.body_kind = BodyKind::Graphql;
                         if let Ok(g) = serde_json::from_str::<Value>(&text) {
                             rd.body_text = s(&g, "query");
-                            rd.body_vars = g.get("variables").map(|v| serde_json::to_string_pretty(v).unwrap_or_default()).unwrap_or_default();
+                            rd.body_vars = g
+                                .get("variables")
+                                .map(|v| serde_json::to_string_pretty(v).unwrap_or_default())
+                                .unwrap_or_default();
                         } else {
                             rd.body_text = text;
                         }
@@ -211,22 +256,96 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                 if let Some(a) = r.get("authentication") {
                     let off = a.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false);
                     match s(a, "type").as_str() {
-                        "basic" => rd.auth = Auth { kind: AuthKind::Basic, a: s(a, "username"), b: s(a, "password"), c: "Bearer".into(), disabled: off, ..Default::default() },
-                        "oauth2" => rd.auth = Auth { kind: AuthKind::OAuth2, a: s(a, "accessTokenUrl"), b: s(a, "clientId"), c: s(a, "clientSecret"), d: s(a, "scope"), e: s(a, "username"), f: s(a, "password"), g: if s(a, "grantType").is_empty() { "client_credentials".into() } else { s(a, "grantType") }, disabled: off, ..Default::default() },
-                        "digest" => rd.auth = Auth { kind: AuthKind::Digest, a: s(a, "username"), b: s(a, "password"), c: "Bearer".into(), disabled: off, ..Default::default() },
-                        "bearer" => rd.auth = Auth { kind: AuthKind::Bearer, a: String::new(), b: s(a, "token"), c: if s(a, "prefix").is_empty() { "Bearer".into() } else { s(a, "prefix") }, disabled: off, ..Default::default() },
-                        "apikey" => rd.auth = Auth { kind: AuthKind::ApiKey, a: s(a, "key"), b: s(a, "value"), c: if s(a, "addTo") == "queryParams" { "query".into() } else { "header".into() }, disabled: off, ..Default::default() },
+                        "basic" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Basic,
+                                a: s(a, "username"),
+                                b: s(a, "password"),
+                                c: "Bearer".into(),
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "oauth2" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::OAuth2,
+                                a: s(a, "accessTokenUrl"),
+                                b: s(a, "clientId"),
+                                c: s(a, "clientSecret"),
+                                d: s(a, "scope"),
+                                e: s(a, "username"),
+                                f: s(a, "password"),
+                                g: if s(a, "grantType").is_empty() {
+                                    "client_credentials".into()
+                                } else {
+                                    s(a, "grantType")
+                                },
+                                disabled: off,
+                            }
+                        }
+                        "digest" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Digest,
+                                a: s(a, "username"),
+                                b: s(a, "password"),
+                                c: "Bearer".into(),
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "bearer" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Bearer,
+                                a: String::new(),
+                                b: s(a, "token"),
+                                c: if s(a, "prefix").is_empty() {
+                                    "Bearer".into()
+                                } else {
+                                    s(a, "prefix")
+                                },
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "apikey" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::ApiKey,
+                                a: s(a, "key"),
+                                b: s(a, "value"),
+                                c: if s(a, "addTo") == "queryParams" {
+                                    "query".into()
+                                } else {
+                                    "header".into()
+                                },
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
                         _ => {}
                     }
                 }
-                workspaces[wi].items.push(Item { id: s(r, "_id"), parent, name: s(r, "name"), expanded: true, kind: ItemKind::Request(Box::new(rd)) });
+                workspaces[wi].items.push(Item {
+                    id: s(r, "_id"),
+                    parent,
+                    name: s(r, "name"),
+                    expanded: true,
+                    kind: ItemKind::Request(Box::new(rd)),
+                });
             }
             "environment" => {
-                let data = r.get("data").map(|d| serde_json::to_string_pretty(d).unwrap_or_default()).unwrap_or_else(|| "{}".into());
+                let data = r
+                    .get("data")
+                    .map(|d| serde_json::to_string_pretty(d).unwrap_or_default())
+                    .unwrap_or_else(|| "{}".into());
                 if is_ws_parent || s(r, "name") == "Base Environment" {
                     workspaces[wi].base_env = data;
                 } else {
-                    workspaces[wi].environments.push(Environment { id: s(r, "_id"), name: s(r, "name"), data, color: 0x7d69cb });
+                    workspaces[wi].environments.push(Environment {
+                        id: s(r, "_id"),
+                        name: s(r, "name"),
+                        data,
+                        color: 0x7d69cb,
+                    });
                 }
             }
             _ => {}
@@ -257,12 +376,24 @@ mod tests {
     fn export_import_roundtrip() {
         let mut w = Workspace::new("W");
         let fid = new_id("fld");
-        w.items.push(Item { id: fid.clone(), parent: None, name: "F".into(), expanded: true, kind: ItemKind::Folder });
+        w.items.push(Item {
+            id: fid.clone(),
+            parent: None,
+            name: "F".into(),
+            expanded: true,
+            kind: ItemKind::Folder,
+        });
         let mut r = RequestData::default();
         r.url = "https://a.b".into();
         r.body_kind = BodyKind::Json;
         r.body_text = "{}".into();
-        w.items.push(Item { id: new_id("req"), parent: Some(fid), name: "R".into(), expanded: true, kind: ItemKind::Request(Box::new(r)) });
+        w.items.push(Item {
+            id: new_id("req"),
+            parent: Some(fid),
+            name: "R".into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
         let out = export_workspace(&w);
         let back = import(&out).unwrap();
         assert_eq!(back.len(), 1);
@@ -336,9 +467,34 @@ fn pm_auth_field(list: &Value, key: &str) -> String {
 fn pm_auth(a: &Value) -> Option<Auth> {
     let ty = s(a, "type");
     match ty.as_str() {
-        "bearer" => Some(Auth { kind: AuthKind::Bearer, a: String::new(), b: pm_auth_field(&a["bearer"], "token"), c: "Bearer".into(), disabled: false, ..Default::default() }),
-        "basic" => Some(Auth { kind: AuthKind::Basic, a: pm_auth_field(&a["basic"], "username"), b: pm_auth_field(&a["basic"], "password"), c: "Bearer".into(), disabled: false, ..Default::default() }),
-        "apikey" => Some(Auth { kind: AuthKind::ApiKey, a: pm_auth_field(&a["apikey"], "key"), b: pm_auth_field(&a["apikey"], "value"), c: if pm_auth_field(&a["apikey"], "in") == "query" { "query".into() } else { "header".into() }, disabled: false, ..Default::default() }),
+        "bearer" => Some(Auth {
+            kind: AuthKind::Bearer,
+            a: String::new(),
+            b: pm_auth_field(&a["bearer"], "token"),
+            c: "Bearer".into(),
+            disabled: false,
+            ..Default::default()
+        }),
+        "basic" => Some(Auth {
+            kind: AuthKind::Basic,
+            a: pm_auth_field(&a["basic"], "username"),
+            b: pm_auth_field(&a["basic"], "password"),
+            c: "Bearer".into(),
+            disabled: false,
+            ..Default::default()
+        }),
+        "apikey" => Some(Auth {
+            kind: AuthKind::ApiKey,
+            a: pm_auth_field(&a["apikey"], "key"),
+            b: pm_auth_field(&a["apikey"], "value"),
+            c: if pm_auth_field(&a["apikey"], "in") == "query" {
+                "query".into()
+            } else {
+                "header".into()
+            },
+            disabled: false,
+            ..Default::default()
+        }),
         _ => None,
     }
 }
@@ -349,13 +505,23 @@ fn pm_items(items: &Value, parent: Option<String>, inherited_auth: &Option<Auth>
         let name = s(it, "name");
         if let Some(children) = it.get("item") {
             let id = new_id("fld");
-            out.push(Item { id: id.clone(), parent: parent.clone(), name: if name.is_empty() { "Folder".into() } else { name }, expanded: true, kind: ItemKind::Folder });
+            out.push(Item {
+                id: id.clone(),
+                parent: parent.clone(),
+                name: if name.is_empty() { "Folder".into() } else { name },
+                expanded: true,
+                kind: ItemKind::Folder,
+            });
             pm_items(children, Some(id), inherited_auth, out);
             continue;
         }
         let Some(req) = it.get("request") else { continue };
         let mut r = RequestData::default();
-        r.method = if s(req, "method").is_empty() { "GET".into() } else { s(req, "method").to_uppercase() };
+        r.method = if s(req, "method").is_empty() {
+            "GET".into()
+        } else {
+            s(req, "method").to_uppercase()
+        };
         r.description = match req.get("description") {
             Some(Value::String(d)) => d.clone(),
             Some(o) => s(o, "content"),
@@ -379,7 +545,13 @@ fn pm_items(items: &Value, parent: Option<String>, inherited_auth: &Option<Auth>
                     r.body_kind = match lang.as_str() {
                         "json" => BodyKind::Json,
                         "xml" => BodyKind::Xml,
-                        "" => if r.body_text.trim_start().starts_with(['{', '[']) { BodyKind::Json } else { BodyKind::Text },
+                        "" => {
+                            if r.body_text.trim_start().starts_with(['{', '[']) {
+                                BodyKind::Json
+                            } else {
+                                BodyKind::Text
+                            }
+                        }
                         _ => BodyKind::Text,
                     };
                 }
@@ -394,8 +566,18 @@ fn pm_items(items: &Value, parent: Option<String>, inherited_auth: &Option<Auth>
                         .map(|a| {
                             a.iter()
                                 .map(|p| {
-                                    let v = if s(p, "type") == "file" { format!("@{}", s(p, "src")) } else { pm_vars(&s(p, "value")) };
-                                    Pair { id: new_id("pair"), name: pm_vars(&s(p, "key")), value: v, enabled: !p.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false), description: String::new() }
+                                    let v = if s(p, "type") == "file" {
+                                        format!("@{}", s(p, "src"))
+                                    } else {
+                                        pm_vars(&s(p, "value"))
+                                    };
+                                    Pair {
+                                        id: new_id("pair"),
+                                        name: pm_vars(&s(p, "key")),
+                                        value: v,
+                                        enabled: !p.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false),
+                                        description: String::new(),
+                                    }
                                 })
                                 .collect()
                         })
@@ -412,7 +594,13 @@ fn pm_items(items: &Value, parent: Option<String>, inherited_auth: &Option<Auth>
         if let Some(a) = req.get("auth").and_then(pm_auth).or_else(|| inherited_auth.clone()) {
             r.auth = a;
         }
-        out.push(Item { id: new_id("req"), parent: parent.clone(), name: if name.is_empty() { r.url.clone() } else { name }, expanded: true, kind: ItemKind::Request(Box::new(r)) });
+        out.push(Item {
+            id: new_id("req"),
+            parent: parent.clone(),
+            name: if name.is_empty() { r.url.clone() } else { name },
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
     }
 }
 
@@ -448,29 +636,60 @@ pub fn import_har(v: &Value) -> Result<Vec<Workspace>, String> {
         r.method = s(rq, "method").to_uppercase();
         let full = s(rq, "url");
         r.url = full.split('?').next().unwrap_or("").to_string();
-        r.params = rq["queryString"].as_array().map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect()).unwrap_or_default();
+        r.params = rq["queryString"]
+            .as_array()
+            .map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect())
+            .unwrap_or_default();
         r.headers = rq["headers"]
             .as_array()
-            .map(|a| a.iter().filter(|h| !s(h, "name").starts_with(':')).map(|h| Pair::new(&s(h, "name"), &s(h, "value"))).collect())
+            .map(|a| {
+                a.iter()
+                    .filter(|h| !s(h, "name").starts_with(':'))
+                    .map(|h| Pair::new(&s(h, "name"), &s(h, "value")))
+                    .collect()
+            })
             .unwrap_or_default();
         if let Some(pd) = rq.get("postData") {
             let mime = s(pd, "mimeType");
             if mime.contains("x-www-form-urlencoded") {
                 r.body_kind = BodyKind::FormUrlEncoded;
-                r.body_form = pd["params"].as_array().map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect()).unwrap_or_default();
+                r.body_form = pd["params"]
+                    .as_array()
+                    .map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect())
+                    .unwrap_or_default();
             } else if mime.contains("multipart") {
                 r.body_kind = BodyKind::Multipart;
-                r.body_form = pd["params"].as_array().map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect()).unwrap_or_default();
+                r.body_form = pd["params"]
+                    .as_array()
+                    .map(|a| a.iter().map(|p| Pair::new(&s(p, "name"), &s(p, "value"))).collect())
+                    .unwrap_or_default();
             } else {
                 r.body_text = s(pd, "text");
-                r.body_kind = if mime.contains("json") { BodyKind::Json } else if mime.contains("xml") { BodyKind::Xml } else { BodyKind::Text };
+                r.body_kind = if mime.contains("json") {
+                    BodyKind::Json
+                } else if mime.contains("xml") {
+                    BodyKind::Xml
+                } else {
+                    BodyKind::Text
+                };
             }
             // Content-Type is implied by the body kind.
             r.headers.retain(|h| !h.name.eq_ignore_ascii_case("content-type"));
         }
-        let path = r.url.split("://").nth(1).and_then(|x| x.find('/').map(|i| x[i..].to_string())).unwrap_or_default();
+        let path = r
+            .url
+            .split("://")
+            .nth(1)
+            .and_then(|x| x.find('/').map(|i| x[i..].to_string()))
+            .unwrap_or_default();
         let name = format!("{} {}", r.method, if path.is_empty() { r.url.clone() } else { path });
-        w.items.push(Item { id: new_id("req"), parent: None, name, expanded: true, kind: ItemKind::Request(Box::new(r)) });
+        w.items.push(Item {
+            id: new_id("req"),
+            parent: None,
+            name,
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
     }
     Ok(vec![w])
 }
@@ -512,7 +731,14 @@ fn schema_example(root: &Value, schema: &Value, depth: usize) -> Value {
             }
         }
     }
-    match schema.get("type").and_then(|t| t.as_str()).unwrap_or(if schema.get("properties").is_some() { "object" } else { "" }) {
+    match schema
+        .get("type")
+        .and_then(|t| t.as_str())
+        .unwrap_or(if schema.get("properties").is_some() {
+            "object"
+        } else {
+            ""
+        }) {
         "object" => {
             let mut m = serde_json::Map::new();
             if let Some(props) = schema.get("properties").and_then(|p| p.as_object()) {
@@ -545,7 +771,12 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
     let base = if let Some(u) = v["servers"].as_array().and_then(|a| a.first()).map(|x| s(x, "url")) {
         u
     } else if v.get("swagger").is_some() {
-        let scheme = v["schemes"].as_array().and_then(|a| a.first()).and_then(|x| x.as_str()).unwrap_or("https").to_string();
+        let scheme = v["schemes"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(|x| x.as_str())
+            .unwrap_or("https")
+            .to_string();
         format!("{scheme}://{}{}", s(v, "host"), s(v, "basePath"))
     } else {
         "http://localhost".into()
@@ -579,7 +810,13 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
                 }
             }
             r.url = format!("{{{{ _.base_url }}}}{url_path}");
-            let all_params: Vec<&Value> = ops.get("parameters").and_then(|p| p.as_array()).into_iter().flatten().chain(op["parameters"].as_array().into_iter().flatten()).collect();
+            let all_params: Vec<&Value> = ops
+                .get("parameters")
+                .and_then(|p| p.as_array())
+                .into_iter()
+                .flatten()
+                .chain(op["parameters"].as_array().into_iter().flatten())
+                .collect();
             for prm in all_params {
                 let prm = if let Some(rf) = prm.get("$ref").and_then(|x| x.as_str()) {
                     let mut cur = v;
@@ -590,10 +827,14 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
                 } else {
                     prm
                 };
-                let ex = prm.get("example").or_else(|| prm["schema"].get("example")).or_else(|| prm["schema"].get("default")).map(|e| match e {
-                    Value::String(x) => x.clone(),
-                    o => o.to_string(),
-                });
+                let ex = prm
+                    .get("example")
+                    .or_else(|| prm["schema"].get("example"))
+                    .or_else(|| prm["schema"].get("default"))
+                    .map(|e| match e {
+                        Value::String(x) => x.clone(),
+                        o => o.to_string(),
+                    });
                 match s(prm, "in").as_str() {
                     "query" => {
                         let mut p = Pair::new(&s(prm, "name"), &ex.unwrap_or_default());
@@ -610,18 +851,34 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
                     _ => {}
                 }
             }
-            if let Some(content) = op["requestBody"]["content"].as_object() {
-                if let Some((mime, media)) = content.iter().find(|(m, _)| m.contains("json")).or_else(|| content.iter().next()) {
-                    if mime.contains("json") {
-                        r.body_kind = BodyKind::Json;
-                        let ex = media.get("example").cloned().unwrap_or_else(|| schema_example(v, &media["schema"], 0));
-                        r.body_text = serde_json::to_string_pretty(&ex).unwrap_or_default();
-                    } else if mime.contains("x-www-form-urlencoded") || mime.contains("multipart") {
-                        r.body_kind = if mime.contains("multipart") { BodyKind::Multipart } else { BodyKind::FormUrlEncoded };
-                        if let Value::Object(o) = schema_example(v, &media["schema"], 0) {
-                            for (k, val) in o {
-                                r.body_form.push(Pair::new(&k, &match val { Value::String(x) => x, o => o.to_string() }));
-                            }
+            if let Some(content) = op["requestBody"]["content"].as_object()
+                && let Some((mime, media)) = content
+                    .iter()
+                    .find(|(m, _)| m.contains("json"))
+                    .or_else(|| content.iter().next())
+            {
+                if mime.contains("json") {
+                    r.body_kind = BodyKind::Json;
+                    let ex = media
+                        .get("example")
+                        .cloned()
+                        .unwrap_or_else(|| schema_example(v, &media["schema"], 0));
+                    r.body_text = serde_json::to_string_pretty(&ex).unwrap_or_default();
+                } else if mime.contains("x-www-form-urlencoded") || mime.contains("multipart") {
+                    r.body_kind = if mime.contains("multipart") {
+                        BodyKind::Multipart
+                    } else {
+                        BodyKind::FormUrlEncoded
+                    };
+                    if let Value::Object(o) = schema_example(v, &media["schema"], 0) {
+                        for (k, val) in o {
+                            r.body_form.push(Pair::new(
+                                &k,
+                                &match val {
+                                    Value::String(x) => x,
+                                    o => o.to_string(),
+                                },
+                            ));
                         }
                     }
                 }
@@ -632,19 +889,39 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
             };
             let name = {
                 let sm = s(op, "summary");
-                if sm.is_empty() { format!("{} {}", r.method, path) } else { sm }
+                if sm.is_empty() {
+                    format!("{} {}", r.method, path)
+                } else {
+                    sm
+                }
             };
-            let parent = op["tags"].as_array().and_then(|t| t.first()).and_then(|t| t.as_str()).map(|tag| {
-                folders
-                    .entry(tag.to_string())
-                    .or_insert_with(|| {
-                        let id = new_id("fld");
-                        w.items.push(Item { id: id.clone(), parent: None, name: tag.to_string(), expanded: true, kind: ItemKind::Folder });
-                        id
-                    })
-                    .clone()
+            let parent = op["tags"]
+                .as_array()
+                .and_then(|t| t.first())
+                .and_then(|t| t.as_str())
+                .map(|tag| {
+                    folders
+                        .entry(tag.to_string())
+                        .or_insert_with(|| {
+                            let id = new_id("fld");
+                            w.items.push(Item {
+                                id: id.clone(),
+                                parent: None,
+                                name: tag.to_string(),
+                                expanded: true,
+                                kind: ItemKind::Folder,
+                            });
+                            id
+                        })
+                        .clone()
+                });
+            w.items.push(Item {
+                id: new_id("req"),
+                parent,
+                name,
+                expanded: true,
+                kind: ItemKind::Request(Box::new(r)),
             });
-            w.items.push(Item { id: new_id("req"), parent, name, expanded: true, kind: ItemKind::Request(Box::new(r)) });
         }
     }
     Ok(vec![w])
@@ -660,7 +937,12 @@ pub fn import_any(text: &str) -> Result<Vec<Workspace>, String> {
     if v.get("_type").and_then(|x| x.as_str()) == Some("export") || v.get("resources").is_some() {
         return import(&serde_json::to_string(&v).unwrap_or_default());
     }
-    if v["info"]["schema"].as_str().map(|x| x.contains("postman")).unwrap_or(false) || (v.get("item").is_some() && v.get("info").is_some()) {
+    if v["info"]["schema"]
+        .as_str()
+        .map(|x| x.contains("postman"))
+        .unwrap_or(false)
+        || (v.get("item").is_some() && v.get("info").is_some())
+    {
         return import_postman(&v);
     }
     if v["log"]["entries"].is_array() {
@@ -669,7 +951,10 @@ pub fn import_any(text: &str) -> Result<Vec<Workspace>, String> {
     if v.get("openapi").is_some() || v.get("swagger").is_some() {
         return import_openapi(&v);
     }
-    Err("Unrecognised format. Supported: Insomnia v4, Postman v2.1, HAR, OpenAPI/Swagger (JSON or YAML) and cURL.".into())
+    Err(
+        "Unrecognised format. Supported: Insomnia v4, Postman v2.1, HAR, OpenAPI/Swagger (JSON or YAML) and cURL."
+            .into(),
+    )
 }
 
 #[cfg(test)]
@@ -714,7 +999,13 @@ mod import_tests {
         let get = w.items.iter().find(|i| i.name == "Get pet").unwrap().req().unwrap();
         assert_eq!(get.url, "{{ _.base_url }}/pets/:id");
         assert_eq!(get.params[0].name, "verbose");
-        let post = w.items.iter().find(|i| i.req().map(|r| r.method == "POST").unwrap_or(false)).unwrap().req().unwrap();
+        let post = w
+            .items
+            .iter()
+            .find(|i| i.req().map(|r| r.method == "POST").unwrap_or(false))
+            .unwrap()
+            .req()
+            .unwrap();
         assert!(post.body_text.contains("\"name\": \"string\""));
         assert!(w.items.iter().any(|i| i.is_folder() && i.name == "pets"));
     }
@@ -722,16 +1013,52 @@ mod import_tests {
     #[test]
     fn ws_and_grpc_roundtrip() {
         let mut w = Workspace::new("T");
-        let ws = RequestData { proto: ReqProto::Ws, url: "wss://x.test/s".into(), body_text: "ping".into(), headers: vec![Pair::new("X-A", "1")], ..Default::default() };
-        let gr = RequestData { proto: ReqProto::Grpc, url: "localhost:50051".into(), body_text: "{\"name\":\"a\"}".into(), grpc_proto: "/p/hello.proto".into(), grpc_method: "/h.Greeter/SayHello".into(), headers: vec![Pair::new("authorization", "t")], ..Default::default() };
-        w.items.push(Item { id: "w1".into(), parent: None, name: "sock".into(), expanded: true, kind: ItemKind::Request(Box::new(ws)) });
-        w.items.push(Item { id: "g1".into(), parent: None, name: "rpc".into(), expanded: true, kind: ItemKind::Request(Box::new(gr)) });
+        let ws = RequestData {
+            proto: ReqProto::Ws,
+            url: "wss://x.test/s".into(),
+            body_text: "ping".into(),
+            headers: vec![Pair::new("X-A", "1")],
+            ..Default::default()
+        };
+        let gr = RequestData {
+            proto: ReqProto::Grpc,
+            url: "localhost:50051".into(),
+            body_text: "{\"name\":\"a\"}".into(),
+            grpc_proto: "/p/hello.proto".into(),
+            grpc_method: "/h.Greeter/SayHello".into(),
+            headers: vec![Pair::new("authorization", "t")],
+            ..Default::default()
+        };
+        w.items.push(Item {
+            id: "w1".into(),
+            parent: None,
+            name: "sock".into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::new(ws)),
+        });
+        w.items.push(Item {
+            id: "g1".into(),
+            parent: None,
+            name: "rpc".into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::new(gr)),
+        });
         let back = import(&export_workspace(&w)).unwrap();
         let rs: Vec<_> = back[0].items.iter().filter_map(|i| i.req()).collect();
         assert_eq!(rs.len(), 2);
         let a = rs.iter().find(|r| r.proto == ReqProto::Ws).unwrap();
-        assert_eq!((a.url.as_str(), a.body_text.as_str(), a.headers[0].name.as_str()), ("wss://x.test/s", "ping", "X-A"));
+        assert_eq!(
+            (a.url.as_str(), a.body_text.as_str(), a.headers[0].name.as_str()),
+            ("wss://x.test/s", "ping", "X-A")
+        );
         let b = rs.iter().find(|r| r.proto == ReqProto::Grpc).unwrap();
-        assert_eq!((b.grpc_proto.as_str(), b.grpc_method.as_str(), b.headers[0].value.as_str()), ("/p/hello.proto", "/h.Greeter/SayHello", "t"));
+        assert_eq!(
+            (
+                b.grpc_proto.as_str(),
+                b.grpc_method.as_str(),
+                b.headers[0].value.as_str()
+            ),
+            ("/p/hello.proto", "/h.Greeter/SayHello", "t")
+        );
     }
 }
