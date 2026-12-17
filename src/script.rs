@@ -233,4 +233,24 @@ mod tests {
         assert!(run("let x = ;", &input).error.is_some());
         assert!(run("while(true){}", &input).error.is_some());
     }
+
+    #[test]
+    fn unbounded_recursion_is_contained() {
+        let input = json!({"request": request_json("u", "GET", &[], ""), "environment": {}});
+        let out = run("function f(n) { return f(n + 1); } f(0);", &input);
+        assert!(out.error.is_some(), "recursion must stop with an error");
+    }
+
+    #[test]
+    fn runaway_loop_stops_within_a_few_seconds() {
+        let input = json!({"request": request_json("u", "GET", &[], ""), "environment": {}});
+        let started = std::time::Instant::now();
+        let out = run("let n = 0; while (true) { n++; }", &input);
+        assert!(out.error.is_some());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "took {:?}",
+            started.elapsed()
+        );
+    }
 }
