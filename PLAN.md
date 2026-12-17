@@ -6,7 +6,7 @@ Everything still to do on this project, in priority order. Work top to bottom; e
 Current state (for reference): ~13k lines of Rust on gpui 0.3 + gpui-component 1.0, pinned to nightly-2026-12-16 (gpui needs it).
 51 unit tests pass. `cargo clippy --all-targets -- -D warnings` passes with restriction lints. `cargo deny check` passes.
 CI workflow covers Linux, macOS and Windows but has only run locally. Work is pushed to `claude/gracious-tesla-5gfhyf`, not `main`.
-Line coverage baseline is 24.17%. The GUI window does not render under Xvfb on Linux yet (see Phase 6 / Phase 3.4 notes).
+Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard and request view verified by screenshot). Known Linux bug: the `prefs` scene captures black.
 
 ---
 

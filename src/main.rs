@@ -152,7 +152,9 @@ fn main() {
                                 Ok(img) => {
                                     img.save(&path).ok();
                                 }
-                                Err(e) => eprintln!("SHOT_ERR {e}"),
+                                // Platforms without offscreen rendering (Linux today) hand the capture to
+                                // scripts/screenshots-xvfb.sh, which screenshots the window at this moment.
+                                Err(_) => eprintln!("SHOT_EXTERNAL {path}"),
                             })
                             .ok();
                         }
