@@ -95,7 +95,7 @@ Code-level and architecture analysis:
 - [ ] Duplicate-code detection: `jscpd` or `cargo dupes` with a threshold; ratchet down after the Phase 3.2 refactor.
 - [ ] Dead-code check across features (`cargo clippy -- -W dead_code` on each feature combination) and `cargo udeps` on `--all-features`.
 - [x] `typos` (spelling in code, docs, `PLAN.md`) and `markdownlint-cli2` for every Markdown file. — both clean; CI `docs` job.
-- [ ] `actionlint` and `zizmor` for the GitHub Actions workflows (shell injection, untrusted inputs, pinned action SHAs).
+- [ ] `actionlint` and `zizmor` for the GitHub Actions workflows (shell injection, untrusted inputs, pinned action SHAs). — `actionlint` passes locally and runs in the CI `docs` job; `zizmor` and SHA pinning still to do.
 - [ ] `gitleaks` (or `trufflehog`) secret scanning on every PR and in the pre-commit hook.
 - [ ] `shellcheck` for `scripts/` and any shell in workflows (`bench/`, `scripts/sync-upstream`).
 

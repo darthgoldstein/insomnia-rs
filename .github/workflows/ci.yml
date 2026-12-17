@@ -73,11 +73,13 @@ jobs:
       - run: cargo test --locked
 
   docs:
-    name: typos and markdown lint
+    name: typos, markdown and workflow lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: crate-ci/typos@v1
+      - name: actionlint (GitHub workflow files)
+        uses: rhysd/actionlint@v1
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
