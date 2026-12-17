@@ -3401,3 +3401,88 @@ mod pill_tests {
         assert_eq!(out, vec!["_.a", "_.a.b", "_.c"]);
     }
 }
+
+#[cfg(test)]
+mod helper_tests {
+    use super::{effective_theme, env_paths, script_timeline, seed_data};
+    use crate::model::{Data, Settings};
+    use crate::script::ScriptOut;
+
+    fn settings() -> Settings {
+        Settings {
+            auto_theme: false,
+            theme: String::new(),
+            dark: false,
+            light_theme: "light-x".into(),
+            dark_theme: "dark-x".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn effective_theme_follows_system_when_auto() {
+        let mut s = settings();
+        s.auto_theme = true;
+        assert_eq!(effective_theme(&s, true), "dark-x");
+        assert_eq!(effective_theme(&s, false), "light-x");
+    }
+
+    #[test]
+    fn effective_theme_uses_explicit_theme_or_legacy_dark_flag() {
+        let mut s = settings();
+        s.theme = "solarized".into();
+        assert_eq!(effective_theme(&s, true), "solarized");
+        s.theme.clear();
+        s.dark = true;
+        assert_eq!(effective_theme(&s, false), "default");
+        s.dark = false;
+        assert_eq!(effective_theme(&s, false), "studio-light");
+    }
+
+    #[test]
+    fn env_paths_stop_at_depth_three() {
+        let mut out = vec![];
+        env_paths(&serde_json::json!({"a": {"b": {"c": {"d": 1}}}}), "", 0, &mut out);
+        out.sort();
+        assert_eq!(out, vec!["_.a", "_.a.b", "_.a.b.c", "_.a.b.c.d"]);
+        // non-objects produce nothing
+        let mut none = vec![];
+        env_paths(&serde_json::json!([1, 2]), "", 0, &mut none);
+        assert!(none.is_empty());
+    }
+
+    #[test]
+    fn script_timeline_labels_logs_tests_and_errors() {
+        let out = ScriptOut {
+            request: serde_json::Value::Null,
+            env: serde_json::Value::Null,
+            logs: vec!["hello".into()],
+            tests: vec![
+                ("ok test".into(), true, String::new()),
+                ("bad".into(), false, "expected 200".into()),
+            ],
+            error: Some("boom".into()),
+        };
+        let mut tl = vec![];
+        script_timeline("pre", &out, &mut tl);
+        let texts: Vec<(char, &str)> = tl.iter().map(|(c, s)| (*c, s.as_str())).collect();
+        assert_eq!(
+            texts,
+            vec![
+                ('*', "[pre] hello"),
+                ('+', "✓ ok test"),
+                ('!', "✗ bad: expected 200"),
+                ('!', "[pre] boom"),
+            ]
+        );
+    }
+
+    #[test]
+    fn seed_data_creates_an_example_collection() {
+        let data = seed_data(Data::default());
+        let ws = data.workspaces.first().expect("one seeded workspace");
+        assert_eq!(ws.name, "My Collection");
+        assert!(ws.base_env.contains("https://httpbin.org"));
+        assert_eq!(ws.visible("").len(), 3, "folder plus two requests");
+    }
+}
