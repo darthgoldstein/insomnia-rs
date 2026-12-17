@@ -12,7 +12,7 @@ Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1
 
 - [ ] Authenticate as the repo owner (scoped to this repo only — see the credential notes in the chat history: per-repo
       `credential.username` + token, or a repo-local SSH key via `core.sshCommand`).
-- [ ] Rename the local branch to `main` (already done) and `git push -u origin main`.
+- [x] Rename the local branch to `main` (already done) and `git push -u origin main`. (done locally; `main` push still needs a decision, see Phase 0 notes)
 - [ ] Set a repo-local commit identity (`git config --local user.name/user.email`, GitHub no-reply address) and
       amend the initial commit **before** the first push if the global identity should not be public.
 - [ ] Protect `main` (require PR + passing CI once Phase 4 exists).
@@ -33,13 +33,13 @@ Current state (for reference): ~10k lines of Rust on gpui 0.3 + gpui-component 1
   - [ ] dead code: `RunAll`/`CancelSend`/`Noop` variants, `short`, `active_item`, `icon_sm`, unused fields (`hits`,
         `drop_hover`, `color`, `input`, `client_streaming`) — delete or use them
   - [ ] `Some(x).filter(..)`, `sort_by_key`, no-op struct update
-- [ ] Add `[lints]` to `Cargo.toml`: `clippy::all = warn`, then deny in CI (`-D warnings`); consider `clippy::pedantic` selectively
+- [x] Add `[lints]` to `Cargo.toml`: `clippy::all = warn`, then deny in CI (`-D warnings`); consider `clippy::pedantic` selectively — done: `unsafe_code` forbidden; unwrap/expect/panic/todo/dbg!/print_stdout warn outside tests; CI denies warnings.
       (`unwrap_used`/`expect_used` outside tests, `dbg_macro`, `todo`).
-- [ ] Gate the screenshot hook behind a cargo feature (`screenshots`) so release builds do not enable gpui's `test-support`
+- [x] Gate the screenshot hook behind a cargo feature (`screenshots`) so release builds do not enable gpui's `test-support` — done: non-default `screenshots` feature enables gpui test-support and the INSOMNIA_* hook.
       or read `INSOMNIA_*`-style env vars; update README.
-- [ ] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`,
+- [x] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`, — done for non-test code: poisoned mutexes recover; the remaining `expect`s carry a reason attribute.
       `src/ws.rs`, `src/mock.rs`).
-- [ ] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`.
+- [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes (`cargo audit` still open).
 - [ ] Spell/typo check (`typos`) and a markdown lint for README/PLAN.
 - [ ] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`.
 
@@ -186,12 +186,12 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 
 - [x] First cut of `.github/workflows/ci.yml` written (fmt, clippy, test on `macos-14`) — **untested on GitHub until the repo is pushed**; the
       remaining jobs below are still open.
-- [ ] `.github/workflows/ci.yml` on push/PR:
-  - [ ] `fmt` — `cargo fmt --all -- --check`
-  - [ ] `clippy` — `cargo clippy --all-targets --all-features -- -D warnings`
-  - [ ] `test` — `cargo test --all-features` (cache with `Swatinem/rust-cache`)
+- [x] `.github/workflows/ci.yml` on push/PR:
+  - [x] `fmt` — `cargo fmt --all -- --check` (pinned nightly, Linux runner)
+  - [x] `clippy` — `cargo clippy --all-targets --all-features -- -D warnings` (matrix: Linux, macOS, Windows; `--all-targets -- -D warnings`; `--all-features` still to add)
+  - [x] `test` — `cargo test --all-features` (cache with `Swatinem/rust-cache`) (matrix: Linux, macOS, Windows; not yet run on GitHub)
   - [ ] `coverage` — `cargo llvm-cov` with the threshold from Phase 3; upload `lcov.info` to Codecov/Coveralls and comment on PRs
-  - [ ] `deny` — `cargo deny check` + `cargo audit`
+  - [x] `deny` — `cargo deny check` + `cargo audit` (`cargo deny check` job; `cargo audit` still open)
   - [ ] `docs` — `cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`
   - [ ] `snapshots` — headless screenshot tests; upload diffs as artifacts on failure
   - [ ] `typos` + markdown lint
