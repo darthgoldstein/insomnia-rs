@@ -549,11 +549,75 @@ fn data_path() -> PathBuf {
     p
 }
 
+/// Outcome of reading `data.json`.
+#[derive(Debug)]
+pub enum LoadResult {
+    /// No data file yet: start empty.
+    Missing,
+    Loaded(Box<Data>),
+    /// The file exists but cannot be used. It was moved to `backup` (when the move worked) so nothing is lost,
+    /// and the app starts empty.
+    Corrupt {
+        backup: Option<PathBuf>,
+        error: String,
+    },
+}
+
+/// Read a data file. A file that cannot be parsed is renamed aside (`data.json.corrupt-<unix time>`) rather than
+/// being overwritten by the next save.
+pub fn load_from(path: &std::path::Path) -> LoadResult {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return LoadResult::Missing,
+        Err(e) => {
+            return LoadResult::Corrupt {
+                backup: None,
+                error: format!("cannot read: {e}"),
+            };
+        }
+    };
+    match serde_json::from_str::<Data>(&text) {
+        Ok(d) => LoadResult::Loaded(Box::new(d)),
+        Err(e) => {
+            let name = format!("data.json.corrupt-{}", now_secs());
+            let backup = path.with_file_name(name);
+            let backup = std::fs::rename(path, &backup).ok().map(|()| backup);
+            LoadResult::Corrupt {
+                backup,
+                error: e.to_string(),
+            }
+        }
+    }
+}
+
+/// Write `bytes` to `path` atomically: write a temporary file, flush it to disk, then rename it over the target.
+pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension("json.tmp");
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+    }
+    std::fs::rename(&tmp, path)
+}
+
 impl Data {
-    pub fn load() -> Data {
-        match std::fs::read_to_string(data_path()) {
-            Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
-            Err(_) => Data::default(),
+    /// Load the app's data file. Returns the data and a message for the user when the file was corrupt.
+    pub fn load() -> (Data, Option<String>) {
+        match load_from(&data_path()) {
+            LoadResult::Missing => (Data::default(), None),
+            LoadResult::Loaded(d) => (*d, None),
+            LoadResult::Corrupt { backup, error } => {
+                let notice = match backup {
+                    Some(b) => format!(
+                        "Your data file could not be read ({error}). It was kept at {}.",
+                        b.display()
+                    ),
+                    None => format!("Your data file could not be read ({error}) and could not be moved aside."),
+                };
+                (Data::default(), Some(notice))
+            }
         }
     }
 
@@ -564,11 +628,7 @@ impl Data {
             return;
         }
         if let Ok(s) = serde_json::to_string_pretty(self) {
-            let path = data_path();
-            let tmp = path.with_extension("json.tmp");
-            if std::fs::write(&tmp, s).is_ok() {
-                let _ = std::fs::rename(tmp, path);
-            }
+            let _ = write_atomic(&data_path(), s.as_bytes());
         }
     }
 }
@@ -933,5 +993,72 @@ mod tree_tests {
         assert_eq!(iso8601(0), "1970-01-01T00:00:00.000Z");
         assert_eq!(iso8601(951782400), "2000-02-29T00:00:00.000Z");
         assert_eq!(iso8601(1767225599), "2025-12-31T23:59:59.000Z");
+    }
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::{LoadResult, load_from, write_atomic};
+    use std::path::PathBuf;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("insomnia-rs-test-{name}-{}", super::new_id("t")));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        dir
+    }
+
+    #[test]
+    fn missing_file_is_reported_as_missing() {
+        let dir = scratch("missing");
+        assert!(matches!(load_from(&dir.join("data.json")), LoadResult::Missing));
+    }
+
+    #[test]
+    fn valid_file_loads() {
+        let dir = scratch("valid");
+        let path = dir.join("data.json");
+        std::fs::write(&path, serde_json::to_string(&super::Data::default()).unwrap()).unwrap();
+        assert!(matches!(load_from(&path), LoadResult::Loaded(_)));
+    }
+
+    #[test]
+    fn corrupt_file_is_kept_as_a_backup_not_overwritten() {
+        let dir = scratch("corrupt");
+        let path = dir.join("data.json");
+        std::fs::write(&path, "{ this is not json").unwrap();
+        match load_from(&path) {
+            LoadResult::Corrupt { backup: Some(b), error } => {
+                assert!(!error.is_empty());
+                assert!(!path.exists(), "the damaged file must be moved away");
+                assert_eq!(std::fs::read_to_string(&b).unwrap(), "{ this is not json");
+                assert!(
+                    b.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with("data.json.corrupt-")
+                );
+            }
+            other => panic!("expected a kept backup, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn unreadable_path_is_reported_without_a_backup() {
+        let dir = scratch("unreadable");
+        // a directory cannot be read as a file
+        match load_from(&dir) {
+            LoadResult::Corrupt { backup: None, .. } => {}
+            other => panic!("expected corrupt with no backup, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn atomic_write_replaces_the_file_and_leaves_no_temp_file() {
+        let dir = scratch("atomic");
+        let path = dir.join("data.json");
+        std::fs::write(&path, "old").unwrap();
+        write_atomic(&path, b"new contents").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new contents");
+        assert!(!path.with_extension("json.tmp").exists());
     }
 }

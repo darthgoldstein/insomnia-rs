@@ -385,7 +385,7 @@ impl Render for DragItem {
 
 impl Insomnia {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut data = Data::load();
+        let (mut data, startup_notice) = Data::load();
         let sys_dark = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
@@ -527,7 +527,7 @@ impl Insomnia {
             code_lang: 0,
             env_sel: None,
             env_error: None,
-            toast: None,
+            toast: startup_notice,
             toast_gen: 0,
             drag: None,
             subs: vec![],
