@@ -42,7 +42,7 @@ Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard
 - [x] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`, — done for non-test code: poisoned mutexes recover; the remaining `expect`s carry a reason attribute.
       `src/ws.rs`, `src/mock.rs`).
 - [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes. `cargo audit`: 0 vulnerabilities, 6 unmaintained-crate warnings (paste, ttf-parser, unsafe-libyaml, zbus_names, zvariant, zvariant_derive), accepted in `ci.yml` by ID until upstream replaces them.
-- [ ] Spell/typo check (`typos`) and a markdown lint for README/PLAN.
+- [x] Spell/typo check (`typos`) and a markdown lint for README/PLAN. — `typos` clean (allowlist in `.typos.toml`); `markdownlint-cli2` clean; both run in the CI `docs` job.
 - [x] Pre-commit hooks (`cargo fmt --check`, `cargo clippy -D warnings`) via `lefthook` or `.githooks/`. — `lefthook.yml` committed (run `lefthook install` to activate; not yet exercised).
 
 **Done when:** `cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo deny check` all exit 0.
@@ -55,6 +55,7 @@ Goal: catch bugs, dead code, unsafe patterns and maintainability problems automa
 Each tool is added to CI (Phase 4) and to the local `justfile`, with its configuration committed so results are reproducible.
 
 Rust compiler and lint configuration:
+
 - [ ] `[lints]` table in `Cargo.toml` (or `[workspace.lints]` once split): `rust` lints `unsafe_code = "forbid"` (or `deny` with
       a documented allowlist for any FFI), `missing_debug_implementations = "warn"`, `unused_qualifications = "warn"`,
       `rust_2018_idioms = "warn"`; `clippy::all`, `clippy::pedantic` and `clippy::nursery` enabled with a documented allow list.
@@ -65,15 +66,17 @@ Rust compiler and lint configuration:
 - [ ] `rustfmt.toml` kept; `cargo fmt --check` enforced.
 
 Dependency and supply-chain checks:
+
 - [ ] `cargo deny check` with `deny.toml`: licences (allowlist: MIT, Apache-2.0, BSD-*, ISC, Unicode-3.0, Zlib, MPL-2.0 with review),
       advisories, bans (duplicate major versions reported, banned crates listed), sources (crates.io only, no git deps without review).
 - [x] `cargo audit` on the lockfile on every PR (`audit` job in `ci.yml`, via rustsec/audit-check). Nightly run still open.
-- [ ] `cargo machete` or `cargo udeps` (nightly): unused dependencies removed.
+- [x] `cargo machete` or `cargo udeps` (nightly): unused dependencies removed. — `cargo machete` clean; removed unused `image`. Installed with `cargo +nightly-2026-12-16 install cargo-machete` (0.10.1 needs the nightly). `md-5` is a false positive (package name differs from crate name), listed under `[package.metadata.cargo-machete]`.
 - [ ] `cargo outdated` (weekly, report only) and Dependabot for Cargo and GitHub Actions.
 - [ ] `cargo vet` or an equivalent audit record for new dependencies (who reviewed, what was checked), once the dependency count settles.
 - [ ] `cargo geiger` report to track `unsafe` usage across our code and dependencies; no growth without review.
 
 Bug-finding and deeper analysis:
+
 - [ ] `cargo miri test` on the pure-Rust modules (`model`, `io`, `http` parsing, `json_filter`, `interpolate`) to catch undefined
       behaviour and UB in tests; exclude gpui-touching tests.
 - [ ] Sanitizers in a nightly CI job: AddressSanitizer and ThreadSanitizer (`-Zsanitizer=address|thread`) on the WebSocket, mock
@@ -84,18 +87,20 @@ Bug-finding and deeper analysis:
 - [ ] `cargo semver-checks` is not needed for an application; skip unless a library crate is split out.
 
 Code-level and architecture analysis:
+
 - [ ] `cargo modules` / `cargo-depgraph` to produce a module dependency graph; fail CI if the `ui` layer is imported by
       `model`, `io`, `http`, `script` or `codegen` (keep logic free of gpui).
 - [ ] Complexity and size metrics: `rust-code-analysis` (or `tokei` + `scc`) reports for cyclomatic complexity and function length;
       thresholds enforced for new code, a baseline recorded for existing code (`app.rs`, `views.rs`, `overlays.rs`).
 - [ ] Duplicate-code detection: `jscpd` or `cargo dupes` with a threshold; ratchet down after the Phase 3.2 refactor.
 - [ ] Dead-code check across features (`cargo clippy -- -W dead_code` on each feature combination) and `cargo udeps` on `--all-features`.
-- [ ] `typos` (spelling in code, docs, `PLAN.md`) and `markdownlint-cli2` for every Markdown file.
+- [x] `typos` (spelling in code, docs, `PLAN.md`) and `markdownlint-cli2` for every Markdown file. — both clean; CI `docs` job.
 - [ ] `actionlint` and `zizmor` for the GitHub Actions workflows (shell injection, untrusted inputs, pinned action SHAs).
 - [ ] `gitleaks` (or `trufflehog`) secret scanning on every PR and in the pre-commit hook.
 - [ ] `shellcheck` for `scripts/` and any shell in workflows (`bench/`, `scripts/sync-upstream`).
 
-Repowise codebase analysis (https://github.com/repowise-dev/repowise, `pip install repowise`, currently v0.64.1, AGPL-3.0):
+Repowise codebase analysis (<https://github.com/repowise-dev/repowise>, `pip install repowise`, currently v0.64.1, AGPL-3.0):
+
 - [ ] Before adopting it, check what it sends off the machine (code, paths or prompts to an LLM provider) and whether it can run fully
       local with no API key; record the answer here. Do not run it on private code until that is confirmed.
 - [ ] Run `repowise` once on a clean checkout (tree-sitter parsing across languages, dependency graph, git history) and commit the
@@ -112,6 +117,7 @@ Repowise codebase analysis (https://github.com/repowise-dev/repowise, `pip insta
       generated docs are fine to publish under our `MIT OR Apache-2.0` licence before committing them.
 
 Process:
+
 - [ ] Pre-commit hook runs `cargo fmt --check`, `cargo clippy -D warnings`, `typos`, `gitleaks protect --staged`; `lefthook` config committed.
 - [ ] `CODEOWNERS` review required for `Cargo.lock`, `deny.toml`, `clippy.toml` and `.github/workflows/**` changes.
 - [ ] Code-quality dashboard: one `quality.md` report generated by CI (clippy count, complexity, duplication, unsafe count, deny/audit
@@ -130,6 +136,7 @@ make everything *except* gpui element-building directly testable, then test the 
 and enforce the number in CI. Any line excluded from coverage must be annotated with a reason.
 
 ### 3.1 Tooling
+
 - [ ] Install `cargo-llvm-cov` (`rustup component add llvm-tools-preview` is already available); add `cargo cov` alias
       and a `just`/`make` target.
 - [x] Baseline measured (nightly-2026-12-16, `cargo llvm-cov --summary-only`, 79 tests). First run: **24.17% lines**. Latest run: **36.30% lines**.
@@ -142,6 +149,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       `#[test]` — import names explicitly in test modules (already done for `pill_tests`).
 
 ### 3.2 Refactor for testability (prerequisite to 100%)
+
 - [~] Split `src/app.rs` (2.8k lines) into modules: `state`, `requests`, `send`, `workspace`, `settings`, `tools/{git,mock,runner,certs}`, — started: the pure helpers moved to `src/app/helpers.rs` (app.rs is now 3.2k lines). Still to split: state, requests, send, workspace, settings, tools.
       `autocomplete`; keep UI-free logic in functions that take plain data, not `Context<Self>`.
 - [ ] Split `src/views.rs` (1.7k lines) by pane (sidebar, tabs, request, response, dashboard) so each can be mounted in a test.
@@ -151,6 +159,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       (e.g. the OAuth browser opener is currently `true` under `cfg(test)` — make it injectable).
 
 ### 3.3 Unit tests per module (current → target 100%)
+
 - [~] `model.rs` (13 tests added: tree ops, env merge, interpolate edge cases, tags, iso8601; serde migrations still open):  (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
       (unterminated, nested, unicode, tags), `merged_env`, `Workspace` tree ops (`move_item` cycles, `duplicate_item`, `remove_item`).
 - [ ] `http.rs`: every auth type, body kind, redirect policy, proxy/no-proxy matching, cookie jar, gzip, timeouts, digest `qop`/`algorithm`
@@ -168,6 +177,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       env diff, history cap, cancel/generation logic.
 
 ### 3.4 UI tests (gpui `TestAppContext`, `test-support` feature)
+
 - [ ] Mount `Insomnia` headless; drive actions (`NewRequest`, `SendRequest`, `GoDashboard`, …) and assert model state.
 - [ ] Snapshot tests: `render_to_image` for each scene in `debug_scene` compared against committed reference PNGs with a tolerance
       (store under `tests/snapshots/`, regenerate with an env flag).
@@ -176,6 +186,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [ ] End-to-end tests against local servers started in-process: HTTP (echo), WebSocket (echo), gRPC (tonic), mock server.
 
 ### 3.5 Robustness
+
 - [ ] Property tests (`proptest`) for `interpolate`, importers, `json_filter`, URL building.
 - [ ] Fuzz targets (`cargo fuzz`) for the importers and `from_curl`.
 - [ ] Concurrency tests for the thread-per-connection WebSocket and the mock server (no deadlocks, clean shutdown).
@@ -198,7 +209,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
   - [x] `deny` — `cargo deny check` + `cargo audit` (`cargo deny check` and `cargo audit` jobs)
   - [ ] `docs` — `cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`
   - [ ] `snapshots` — headless screenshot tests; upload diffs as artifacts on failure
-  - [ ] `typos` + markdown lint
+  - [x] `typos` + markdown lint
 - [~] `.github/workflows/release.yml` on tag `v*` — written (untested on GitHub): builds and tests on Linux, Apple Silicon macOS and Windows, publishes archives plus SHA256SUMS. Signing, notarization, .dmg/.msi, Intel macOS and SBOM still open:
   - [ ] build `--release` for `aarch64-apple-darwin` and `x86_64-apple-darwin`
   - [ ] bundle `.app`, create universal binary (`lipo`), build a `.dmg`
@@ -230,6 +241,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 ## Phase 5 — Remaining product work
 
 ### 5.1 Parity gaps already known
+
 - [ ] gRPC: client-streaming and bidirectional streaming (message composer UI, "send message"/"end stream" controls, per-message log),
       cancellation, per-call TLS/CA options, reflection (server reflection instead of a local `.proto`), multiple proto files/imports with include paths.
 - [ ] WebSocket: binary messages, auto-scroll of the log, message history/reuse, subprotocols, ping/pong controls, per-connection TLS options.
@@ -252,6 +264,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 - [ ] Localization scaffolding (strings in one place).
 
 ### 5.2 Security hardening
+
 - [ ] Secrets at rest: store OAuth tokens/passwords/API keys in the macOS Keychain, not plain `data.json`.
 - [~] Atomic, versioned `data.json` with backup rotation and a migration framework; corruption recovery instead of silent reset. — done: corrupt files are kept as `data.json.corrupt-<time>` instead of being overwritten, and writes are fsynced. Not done: versioning, backup rotation, migrations.
 - [~] Plugin/script sandbox review (`boa_engine` limits, no filesystem/network), resource caps, timeouts. — done: loop and recursion limits are tested. Not done: a wall-clock timeout and a review of the boa configuration.
@@ -259,17 +272,20 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 - [ ] Threat-model note in `SECURITY.md` (imports of untrusted collections, plugin execution, mock server bound to loopback only).
 
 ### 5.3 Performance and reliability
+
 - [ ] Profile startup, large collections (10k requests), large responses (100 MB), long-running WebSocket logs (cap + virtualized list).
 - [x] Replace the 150 ms polling repaint for WebSocket with channel-driven notifications. The connection thread signals a `futures` channel on every log entry; the view repaints only then (covered by a test).
 - [~] Remove `unwrap()` panics on poisoned mutexes; add a panic hook that writes a crash log and offers to restore. — done: a panic hook writes `crash-<time>.log` (not yet exercised by a real panic).
 - [x] Release profile: `lto`, `codegen-units = 1`, `strip`; measure binary size; drop unused features (`test-support`, `runtime_shaders` once the full Xcode toolchain is used in CI). — done: `lto = "thin"`, `codegen-units = 1`, stripped. The release build takes about 7 minutes here and gives a 55.7 MB binary.
 
 ### 5.3b Benchmarks against Insomnia
+
 Goal: a reproducible, published comparison between the official Insomnia desktop app and this app's equivalent workflow, so
 "faster and lighter than Electron" is a measured claim, not a marketing one. Linux is the first benchmark platform (Phase 5.4b);
 macOS and Windows follow once their CI runners exist.
 
 Method (applies to every benchmark):
+
 - [ ] Pin both apps: the Insomnia release from `upstream.lock` and this app's tagged build. Record versions, OS, CPU, RAM, GPU, and
       display scale in every result file.
 - [ ] Use the same workload on both sides: the same collection exported from Insomnia (v4) and imported into this app, pointing at
@@ -282,6 +298,7 @@ Method (applies to every benchmark):
       via Xvfb + `xdotool` on Linux, and the local test server). No Insomnia code is copied into the harness.
 
 Metrics and tooling:
+
 - [ ] **Cold startup**: time from process launch to first window painted and to first interactive frame. Tool: `hyperfine` for
       the process, plus an in-app `--bench-startup` timer that prints when the first frame is presented.
 - [ ] **Idle resources**: resident memory (RSS, summed across all child processes), CPU % over 60 s idle, and open file descriptors/threads.
@@ -305,6 +322,7 @@ Metrics and tooling:
 - [ ] **Script execution**: time for a pre-request script that runs 10,000 simple operations (our `boa_engine` vs Insomnia's Node runtime).
 
 Reporting and guardrails:
+
 - [ ] Each metric gets a target (`faster`, `same`, `slower`, `not supported`) and a short explanation. Where Insomnia is faster, say so.
 - [ ] A `bench/README.md` documents how to reproduce every number, including the exact commands and the local test server.
 - [ ] Nightly CI job (`bench.yml`) runs a reduced subset on Linux and fails the job when startup, idle RSS or send latency regress
@@ -317,6 +335,7 @@ Reporting and guardrails:
 tagged release, and the README comparison table is generated from that file, not written by hand.
 
 ### 5.4 Packaging and docs
+
 - [ ] `.app` bundle with `Info.plist` (bundle id, version, URL scheme for `ws://`/`http://` open-with if wanted, UTIs for `.json` collections), icon, entitlements.
 - [ ] Homebrew cask / tap once releases exist.
 - [ ] Auto-update (Sparkle or a minimal GitHub-release check).
@@ -324,11 +343,13 @@ tagged release, and the README comparison table is generated from that file, not
 - [ ] `CHANGELOG.md` (Keep a Changelog) and semantic versioning; bump from `0.1.0`.
 
 ### 5.4b Cross-platform packages and package-manager distribution
+
 Target platforms: **macOS** (Apple Silicon + Intel), **Linux** (x86_64 + aarch64; Linux is the first platform we test on
 in this environment), **Windows** (x86_64; aarch64 if the toolchain allows). Every package below is built and published
 by the release workflow from the same tag, so each package manager gets the same version and checksums.
 
 Prerequisites (must land first):
+
 - [ ] Platform-neutral data/config directories via `dirs` (`~/Library/Application Support` on macOS, `~/.local/share` on Linux,
       `%APPDATA%` on Windows). Migrate the old macOS-only path with a one-time move (Phase 1.1).
 - [ ] Replace macOS-only UI assumptions: the native menu bar (use an in-window menu on Linux/Windows), `Menlo` font
@@ -339,6 +360,7 @@ Prerequisites (must land first):
 - [ ] Release-profile build per target, with checksums (`SHA256SUMS`) and an SBOM for each artifact.
 
 Per-platform packages:
+
 - **macOS**
   - [ ] `.dmg` (signed + notarized, Phase 4) — direct download from GitHub Releases.
   - [ ] Homebrew cask in a tap (`homebrew-<name>` repo), then submit to `homebrew-cask` once it has users.
@@ -365,6 +387,7 @@ Per-platform packages:
         without a checksum check.
 
 Release process:
+
 - [ ] One `release.yml` run per `v*` tag builds every artifact above, uploads them to the GitHub Release, and then opens
       the PR/update for each package-manager repo (winget, Scoop, Chocolatey, Homebrew tap, AUR, Flathub, Snap, Nix) with the new
       version and hashes. A package-manager publish step never runs for a tag that failed any earlier job.
@@ -378,6 +401,7 @@ Release process:
 on the matching platform, and `cargo install <name>` builds it from crates.io.
 
 ### 5.5 Explicitly out of scope
+
 - Cloud sync, teams, organizations, sign-in, and anything needing a proprietary backend. Replace with the git-based sync above;
   remove the dead UI for them in Phase 1.3.
 
@@ -394,6 +418,7 @@ Goal: a clean-room, generically-named API client that can be published without t
 Compatibility with *Insomnia file formats and script API* is a feature and is kept (see "Keep" below).
 
 #### 1.1 Pick a product name
+
 - [ ] Choose a new name and crate/binary name (placeholder: `restler`). Check it is free on crates.io, GitHub and as a trademark.
 - [ ] Rename crate in `Cargo.toml`, binary, window title, macOS menu title (`src/main.rs`), About dialog, README.
 - [ ] Rename data directory from `~/Library/Application Support/insomnia-rs/` to the new name **with a one-time
@@ -403,6 +428,7 @@ Compatibility with *Insomnia file formats and script API* is a feature and is ke
 - [ ] Rename temp dir prefix `insomnia-grpc-*` in `src/grpc.rs` tests and the `User-Agent` string (`insomnia-rs/0.1.0`).
 
 #### 1.2 Remove the logo and look-alike branding
+
 - [ ] Replace the purple-disc/crescent mark (`logo()` in `src/views.rs`) with an original logo; replace the dashboard
       and empty-state artwork.
 - [ ] Create an original app icon (`.icns`) for the bundle (Phase 5).
@@ -414,6 +440,7 @@ Compatibility with *Insomnia file formats and script API* is a feature and is ke
 - [ ] Remove the git-ignored Insomnia source dependency from tooling (`scratchpad/th/dump.mjs` was a one-off; do not commit it).
 
 #### 1.3 Remove copied code/design that is Kong's
+
 - [ ] Audit every file that was "ported from" Insomnia (`src/ui.rs` design tokens ported from `ui/css/main.css`,
       `src/views.rs` Tailwind class mapping from `routes/organization.tsx`, `src/icons.rs` layout) and either rewrite from
       scratch or keep with the Apache-2.0 notice (Insomnia core is Apache-2.0; confirm per file/commit and keep `NOTICE`).
@@ -430,6 +457,7 @@ Compatibility with *Insomnia file formats and script API* is a feature and is ke
 - [ ] Remove Insomnia-specific copy in the Docs/About/Import dialogs (`src/overlays.rs`).
 
 #### 1.4 Keep (deliberate compatibility, not business content)
+
 - Import/export of the Insomnia v4 format, Postman, HAR, OpenAPI, cURL — keep; label by format name only.
 - The `insomnia.*` / `pm.*` scripting object and `{% %}` / `{{ _.x }}` template syntax — keep as a compatibility layer,
   but expose a neutral primary alias (e.g. `api.*`) and document `insomnia`/`pm` as aliases.
@@ -491,13 +519,12 @@ and cannot miss that it was built by AI.
 
 ---
 
-
 ---
 
 ## Suggested order of work
 
 1. Phase 0 (push) → 2. Phase 2 (fmt + clippy to zero; quick win, unblocks CI) → 3. Phase 4 CI skeleton (fmt/clippy/test only) →
-4. Phase 2b static analysis → 5. Phase 3 refactor + tests, ratcheting coverage in CI → 6. Phase 5 features, hardening, benchmarks and packaging,
+2. Phase 2b static analysis → 5. Phase 3 refactor + tests, ratcheting coverage in CI → 6. Phase 5 features, hardening, benchmarks and packaging,
 each with tests at 100% from day one → 7. Phase 4 release/signing → 8. Phase 6 rebrand and README (last) → first tagged release.
 
 ## Definition of done for the project

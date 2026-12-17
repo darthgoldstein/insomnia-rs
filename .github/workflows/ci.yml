@@ -72,6 +72,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
 
+  docs:
+    name: typos and markdown lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crate-ci/typos@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npx -y markdownlint-cli2 "**/*.md" "!target/**"
+
   deny:
     name: cargo deny
     runs-on: ubuntu-latest

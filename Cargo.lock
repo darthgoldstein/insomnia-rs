@@ -3521,7 +3521,6 @@ dependencies = [
  "gpui-component",
  "gpui_platform",
  "http",
- "image",
  "md-5",
  "prost",
  "prost-reflect",
