@@ -13,7 +13,9 @@ screenshots = ["gpui/test-support", "gpui_platform/test-support"]
 dirs = "7"
 gpui = "0.3.0"
 gpui-component = "1.0.0"
-gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit"] }
+# x11 and wayland must be named: gpui_platform builds gpui_platform_linux without default features, so without them
+# the Linux build has no windowing backend and falls back to headless (no window is ever created).
+gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit", "x11", "wayland"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
