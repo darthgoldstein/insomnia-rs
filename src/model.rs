@@ -541,12 +541,16 @@ pub fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-fn data_path() -> PathBuf {
+/// The app's own directory (data file, crash logs). Created on first use.
+pub fn app_dir() -> PathBuf {
     let mut p = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     p.push("insomnia-rs");
     let _ = std::fs::create_dir_all(&p);
-    p.push("data.json");
     p
+}
+
+fn data_path() -> PathBuf {
+    app_dir().join("data.json")
 }
 
 /// Outcome of reading `data.json`.

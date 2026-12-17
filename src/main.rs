@@ -27,6 +27,7 @@ use gpui::*;
     reason = "a missing bundled icon font is a build error, not a runtime condition"
 )]
 fn main() {
+    install_crash_log();
     gpui_platform::application().run(|cx: &mut gpui::App| {
         gpui_component::init(cx);
         cx.text_system()
@@ -173,4 +174,23 @@ fn main() {
         .detach();
         cx.activate(true);
     });
+}
+
+/// On panic, write a crash report to the app directory before the default message is printed.
+/// The report holds the panic message, location and a backtrace, so a user can attach it to an issue.
+fn install_crash_log() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let now = model::now_secs();
+        let path = model::app_dir().join(format!("crash-{now}.log"));
+        let report = format!(
+            "insomnia-rs {} crashed at unix time {now}\n{info}\n\n{}\n",
+            env!("CARGO_PKG_VERSION"),
+            std::backtrace::Backtrace::force_capture()
+        );
+        if std::fs::write(&path, report).is_ok() {
+            eprintln!("Crash report written to {}", path.display());
+        }
+        default(info);
+    }));
 }
