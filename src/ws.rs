@@ -204,10 +204,7 @@ mod tests {
                 .any(|(d, m)| matches!(d, Dir::In) && m == "echo:hello")
             {
                 // every log entry must have signalled the UI at least once
-                assert!(
-                    woken.try_next().is_ok_and(|v| v.is_some()),
-                    "no wake-up after log entries"
-                );
+                assert!(woken.try_recv().is_ok(), "no wake-up after log entries");
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));
