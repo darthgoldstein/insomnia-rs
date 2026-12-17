@@ -3516,6 +3516,7 @@ dependencies = [
  "boa_engine",
  "bytes",
  "dirs 7.0.0",
+ "futures",
  "gpui",
  "gpui-component",
  "gpui_platform",

@@ -260,7 +260,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 
 ### 5.3 Performance and reliability
 - [ ] Profile startup, large collections (10k requests), large responses (100 MB), long-running WebSocket logs (cap + virtualized list).
-- [ ] Replace the 150 ms polling repaint for WebSocket with channel-driven notifications.
+- [x] Replace the 150 ms polling repaint for WebSocket with channel-driven notifications. The connection thread signals a `futures` channel on every log entry; the view repaints only then (covered by a test).
 - [~] Remove `unwrap()` panics on poisoned mutexes; add a panic hook that writes a crash log and offers to restore. — done: a panic hook writes `crash-<time>.log` (not yet exercised by a real panic).
 - [x] Release profile: `lto`, `codegen-units = 1`, `strip`; measure binary size; drop unused features (`test-support`, `runtime_shaders` once the full Xcode toolchain is used in CI). — done: `lto = "thin"`, `codegen-units = 1`, stripped. The release build takes about 7 minutes here and gives a 55.7 MB binary.
 

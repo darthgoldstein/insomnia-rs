@@ -2276,12 +2276,14 @@ impl Insomnia {
             .filter(|h| h.enabled && !h.name.is_empty())
             .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
             .collect();
+        // The connection thread signals `wake_rx` on every log entry, so the view repaints only when something changed.
+        // The channel closes when the thread ends, which also ends this task.
+        let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
         self.ws_conns
-            .insert(id.clone(), crate::ws::WsConn::connect(url, headers));
-        // repaint while the connection is alive
+            .insert(id.clone(), crate::ws::WsConn::connect(url, headers, wake_tx));
         cx.spawn_in(window, async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_millis(150)).await;
+            use futures::StreamExt;
+            while wake_rx.next().await.is_some() {
                 let alive = this.update_in(cx, |this, _w, cx| {
                     cx.notify();
                     this.ws_live(&id)
@@ -2290,6 +2292,7 @@ impl Insomnia {
                     break;
                 }
             }
+            let _ = this.update_in(cx, |_, _, cx| cx.notify());
         })
         .detach();
         cx.notify();

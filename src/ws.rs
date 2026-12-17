@@ -15,6 +15,22 @@ pub enum Dir {
     Err,
 }
 
+/// Log writer for the connection thread: every entry also wakes the UI, so it can repaint on demand instead of polling.
+struct Sink {
+    log: Arc<Mutex<Vec<(Dir, String)>>>,
+    wake: futures::channel::mpsc::UnboundedSender<()>,
+}
+
+impl Sink {
+    fn push(&self, entry: (Dir, String)) {
+        self.log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(entry);
+        let _ = self.wake.unbounded_send(());
+    }
+}
+
 pub struct WsConn {
     tx: Sender<String>,
     pub log: Arc<Mutex<Vec<(Dir, String)>>>,
@@ -43,7 +59,12 @@ fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, d: Duration) {
 }
 
 impl WsConn {
-    pub fn connect(url: String, headers: Vec<(String, String)>) -> WsConn {
+    /// Start a connection on its own thread. `wake` is signalled after every log entry.
+    pub fn connect(
+        url: String,
+        headers: Vec<(String, String)>,
+        wake: futures::channel::mpsc::UnboundedSender<()>,
+    ) -> WsConn {
         let (tx, rx): (Sender<String>, Receiver<String>) = channel();
         let log = Arc::new(Mutex::new(vec![(Dir::Info, format!("Connecting to {url}…"))]));
         let (open, stop, done) = (
@@ -51,7 +72,8 @@ impl WsConn {
             Arc::new(AtomicBool::new(false)),
             Arc::new(AtomicBool::new(false)),
         );
-        let (l2, o2, s2, d2) = (log.clone(), open.clone(), stop.clone(), done.clone());
+        let (o2, s2, d2) = (open.clone(), stop.clone(), done.clone());
+        let sink = Sink { log: log.clone(), wake };
         std::thread::spawn(move || {
             struct Done(Arc<AtomicBool>);
             impl Drop for Done {
@@ -74,23 +96,17 @@ impl WsConn {
                     r
                 }
                 Err(e) => {
-                    l2.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((Dir::Err, format!("Invalid URL: {e}")));
+                    sink.push((Dir::Err, format!("Invalid URL: {e}")));
                     return;
                 }
             };
             let mut ws = match tungstenite::connect(req) {
                 Ok((ws, resp)) => {
-                    l2.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((Dir::Info, format!("Connected ({})", resp.status())));
+                    sink.push((Dir::Info, format!("Connected ({})", resp.status())));
                     ws
                 }
                 Err(e) => {
-                    l2.lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((Dir::Err, format!("Connection failed: {e}")));
+                    sink.push((Dir::Err, format!("Connection failed: {e}")));
                     return;
                 }
             };
@@ -99,27 +115,15 @@ impl WsConn {
             while !s2.load(Ordering::SeqCst) {
                 while let Ok(m) = rx.try_recv() {
                     match ws.send(Message::text(m.clone())) {
-                        Ok(_) => l2
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .push((Dir::Out, m)),
-                        Err(e) => l2
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .push((Dir::Err, format!("Send failed: {e}"))),
+                        Ok(_) => sink.push((Dir::Out, m)),
+                        Err(e) => sink.push((Dir::Err, format!("Send failed: {e}"))),
                     }
                 }
                 match ws.read() {
-                    Ok(Message::Text(t)) => l2
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((Dir::In, t.to_string())),
-                    Ok(Message::Binary(b)) => l2
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .push((Dir::In, format!("<{} bytes binary>", b.len()))),
+                    Ok(Message::Text(t)) => sink.push((Dir::In, t.to_string())),
+                    Ok(Message::Binary(b)) => sink.push((Dir::In, format!("<{} bytes binary>", b.len()))),
                     Ok(Message::Close(f)) => {
-                        l2.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((
+                        sink.push((
                             Dir::Info,
                             format!(
                                 "Closed by server{}",
@@ -132,18 +136,14 @@ impl WsConn {
                     Err(tungstenite::Error::Io(e))
                         if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
                     Err(e) => {
-                        l2.lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .push((Dir::Err, format!("{e}")));
+                        sink.push((Dir::Err, format!("{e}")));
                         break;
                     }
                 }
             }
             let _ = ws.close(None);
             o2.store(false, Ordering::SeqCst);
-            l2.lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push((Dir::Info, "Disconnected".into()));
+            sink.push((Dir::Info, "Disconnected".into()));
         });
         WsConn {
             tx,
@@ -178,7 +178,12 @@ mod tests {
                 }
             }
         });
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![("X-Test".into(), "1".into())]);
+        let (wake, mut woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(
+            format!("ws://127.0.0.1:{port}/"),
+            vec![("X-Test".into(), "1".into())],
+            wake,
+        );
         for _ in 0..50 {
             if c.open.load(Ordering::SeqCst) {
                 break;
@@ -198,6 +203,11 @@ mod tests {
                 .iter()
                 .any(|(d, m)| matches!(d, Dir::In) && m == "echo:hello")
             {
+                // every log entry must have signalled the UI at least once
+                assert!(
+                    woken.try_next().is_ok_and(|v| v.is_some()),
+                    "no wake-up after log entries"
+                );
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));
