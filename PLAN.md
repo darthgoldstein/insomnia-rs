@@ -199,7 +199,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
   - [ ] `docs` — `cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`
   - [ ] `snapshots` — headless screenshot tests; upload diffs as artifacts on failure
   - [ ] `typos` + markdown lint
-- [ ] `.github/workflows/release.yml` on tag `v*`:
+- [~] `.github/workflows/release.yml` on tag `v*` — written (untested on GitHub): builds and tests on Linux, Apple Silicon macOS and Windows, publishes archives plus SHA256SUMS. Signing, notarization, .dmg/.msi, Intel macOS and SBOM still open:
   - [ ] build `--release` for `aarch64-apple-darwin` and `x86_64-apple-darwin`
   - [ ] bundle `.app`, create universal binary (`lipo`), build a `.dmg`
   - [ ] **code-sign and notarize** (Apple Developer ID cert + `notarytool`; secrets in GitHub Environments)
