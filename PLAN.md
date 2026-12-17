@@ -18,7 +18,7 @@ Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard
 - [ ] Set a repo-local commit identity (`git config --local user.name/user.email`, GitHub no-reply address) and
       amend the initial commit **before** the first push if the global identity should not be public.
 - [ ] Protect `main` (require PR + passing CI once Phase 4 exists).
-- [ ] Add `.gitignore` entries: `target/`, `.DS_Store`, `*.png` scratch shots, `.idea/`, `.vscode/` (partly done).
+- [x] Add `.gitignore` entries: `target/`, `.DS_Store`, `*.png` scratch shots, `.idea/`, `.vscode/` (partly done).
 
 **Done when:** `origin/main` has the code and `git status` is clean.
 
