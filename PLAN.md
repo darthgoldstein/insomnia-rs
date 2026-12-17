@@ -142,7 +142,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       `#[test]` — import names explicitly in test modules (already done for `pill_tests`).
 
 ### 3.2 Refactor for testability (prerequisite to 100%)
-- [ ] Split `src/app.rs` (2.8k lines) into modules: `state`, `requests`, `send`, `workspace`, `settings`, `tools/{git,mock,runner,certs}`,
+- [~] Split `src/app.rs` (2.8k lines) into modules: `state`, `requests`, `send`, `workspace`, `settings`, `tools/{git,mock,runner,certs}`, — started: the pure helpers moved to `src/app/helpers.rs` (app.rs is now 3.2k lines). Still to split: state, requests, send, workspace, settings, tools.
       `autocomplete`; keep UI-free logic in functions that take plain data, not `Context<Self>`.
 - [ ] Split `src/views.rs` (1.7k lines) by pane (sidebar, tabs, request, response, dashboard) so each can be mounted in a test.
 - [ ] Move `git_run` command construction, `run_all` result aggregation, history/response bookkeeping, and `apply_env_diff` into
@@ -253,16 +253,16 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 
 ### 5.2 Security hardening
 - [ ] Secrets at rest: store OAuth tokens/passwords/API keys in the macOS Keychain, not plain `data.json`.
-- [ ] Atomic, versioned `data.json` with backup rotation and a migration framework; corruption recovery instead of silent reset.
-- [ ] Plugin/script sandbox review (`boa_engine` limits, no filesystem/network), resource caps, timeouts.
-- [ ] TLS: verify defaults, expose "disable verification" per request only with a visible warning.
+- [~] Atomic, versioned `data.json` with backup rotation and a migration framework; corruption recovery instead of silent reset. — done: corrupt files are kept as `data.json.corrupt-<time>` instead of being overwritten, and writes are fsynced. Not done: versioning, backup rotation, migrations.
+- [~] Plugin/script sandbox review (`boa_engine` limits, no filesystem/network), resource caps, timeouts. — done: loop and recursion limits are tested. Not done: a wall-clock timeout and a review of the boa configuration.
+- [~] TLS: verify defaults, expose "disable verification" per request only with a visible warning. — done: verification is on by default and pinned by a test. Not done: per-request "disable verification" with a visible warning.
 - [ ] Threat-model note in `SECURITY.md` (imports of untrusted collections, plugin execution, mock server bound to loopback only).
 
 ### 5.3 Performance and reliability
 - [ ] Profile startup, large collections (10k requests), large responses (100 MB), long-running WebSocket logs (cap + virtualized list).
 - [ ] Replace the 150 ms polling repaint for WebSocket with channel-driven notifications.
-- [ ] Remove `unwrap()` panics on poisoned mutexes; add a panic hook that writes a crash log and offers to restore.
-- [ ] Release profile: `lto`, `codegen-units = 1`, `strip`; measure binary size; drop unused features (`test-support`, `runtime_shaders` once the full Xcode toolchain is used in CI).
+- [~] Remove `unwrap()` panics on poisoned mutexes; add a panic hook that writes a crash log and offers to restore. — done: a panic hook writes `crash-<time>.log` (not yet exercised by a real panic).
+- [x] Release profile: `lto`, `codegen-units = 1`, `strip`; measure binary size; drop unused features (`test-support`, `runtime_shaders` once the full Xcode toolchain is used in CI). — done: `lto = "thin"`, `codegen-units = 1`, stripped. The release build takes about 7 minutes here and gives a 55.7 MB binary.
 
 ### 5.3b Benchmarks against Insomnia
 Goal: a reproducible, published comparison between the official Insomnia desktop app and this app's equivalent workflow, so
