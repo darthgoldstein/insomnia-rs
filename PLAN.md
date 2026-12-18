@@ -186,7 +186,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [ ] Mount `Insomnia` headless; drive actions (`NewRequest`, `SendRequest`, `GoDashboard`, …) and assert model state.
 - [ ] Snapshot tests: `render_to_image` for each scene in `debug_scene` compared against committed reference PNGs with a tolerance
       (store under `tests/snapshots/`, regenerate with an env flag).
-- [ ] Interaction tests: keyboard navigation of the autocomplete popup, tab switching, menu open/close, modal flows (rename, import, env editor),
+- [~] Interaction tests: done for autocomplete insert, tab switching, menu open/close, and the rename and empty-name dialog flows (`src/view_tests/interactions.rs`). Still open: import and env editor flows,
       drag-and-drop reordering in the sidebar, filter box.
 - [ ] End-to-end tests against local servers started in-process: HTTP (echo), WebSocket (echo), gRPC (tonic), mock server.
 

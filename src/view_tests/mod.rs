@@ -6,6 +6,7 @@ use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 
 /// Open the app in a test window and render its first frame.
 mod host;
+mod interactions;
 mod modals;
 mod render;
 mod sending;
