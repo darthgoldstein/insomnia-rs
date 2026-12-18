@@ -409,6 +409,19 @@ on the matching platform, and `cargo install <name>` builds it from crates.io.
 
 ---
 
+## Deferred — remaining code splits (later)
+
+Not started. Pick up after the app-quality work.
+
+- [ ] `views/workspace/sidebar.rs` `render_sidebar` (~157 lines): header bar, "…" workspace menu, empty state.
+- [ ] `app/state/init.rs` `new` (~100 lines).
+- [ ] `overlays/modals/mock.rs` (~133 lines).
+- [ ] `views/request/tabs/query.rs` (~131 lines).
+- [ ] `views/tabs.rs` tab strip (~129 lines) and a second ~112-line function.
+- [ ] `app/actions/mock.rs` (~127), `app/actions/items.rs` (~116), `app/actions/request.rs` (~114).
+- [ ] `views/request/mod.rs` `request_send` (~111), `overlays/settings/env.rs` (~110).
+- [ ] Files still over ~350 lines: `views/request/tabs/mod.rs`, `views/request/mod.rs`, `model/types.rs`, `app.rs`, `script.rs`, `sidebar.rs`, `http/tests/send.rs`.
+
 ## Phase 6 — Rebrand and de-branding (LAST)
 
 Deferred on purpose: the project keeps the name `insomnia-rs` until every feature in Phases 0–5 is done. Window title and menu
