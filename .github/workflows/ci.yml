@@ -19,7 +19,7 @@ jobs:
     name: fmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # rust-toolchain.toml pins the nightly compiler; rustup installs it on first use.
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -35,7 +35,7 @@ jobs:
         os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux system libraries for gpui
         if: runner.os == 'Linux'
         run: |
@@ -58,7 +58,7 @@ jobs:
         os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux system libraries for gpui
         if: runner.os == 'Linux'
         run: |
@@ -76,7 +76,7 @@ jobs:
     name: lint (all files)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux system libraries for gpui (clippy compiles the app)
         run: |
           sudo apt-get update
@@ -110,7 +110,7 @@ jobs:
     name: cargo deny
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check
@@ -122,7 +122,7 @@ jobs:
       contents: read
       checks: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Accepted for now: all six are "unmaintained" notices with no fixed upgrade (see PLAN.md Phase 2b).
       # Remove an ID from this list as soon as its crate is replaced or upgraded.
       - uses: rustsec/audit-check@v2
@@ -134,7 +134,7 @@ jobs:
     name: coverage (line floor)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux system libraries for gpui
         run: |
           sudo apt-get update
