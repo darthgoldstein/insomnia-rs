@@ -243,8 +243,37 @@ impl Insomnia {
                 .into_any_element(),
         };
 
-        // RequestUrlBar inside PaneHeader
-        let url_bar = h_flex()
+        let url_bar = self.request_url_bar(p, method_el, send_el, (danger_bg, danger_fg, pill_bg, pill_fg), cx);
+        let (tabs, content) = self.request_tabs(
+            p,
+            proto,
+            &req,
+            (nparams, nheaders, body_set, auth_set, docs_set),
+            (ws_live, ws_connecting),
+            window,
+            cx,
+        );
+        let popup = self.request_popup(p, window, cx);
+        v_flex()
+            .relative()
+            .size_full()
+            .bg(p.panel)
+            .child(url_bar)
+            .child(tabs)
+            .child(div().flex_1().min_h_0().child(content))
+            .children(popup)
+            .into_any_element()
+    }
+
+    fn request_url_bar(
+        &mut self,
+        p: Pal,
+        method_el: AnyElement,
+        send_el: AnyElement,
+        (danger_bg, danger_fg, pill_bg, pill_fg): (Hsla, Hsla, Hsla, Hsla),
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        h_flex()
             .h(lh_sm())
             .flex_none()
             .items_center()
@@ -290,8 +319,19 @@ impl Insomnia {
                         }
                     })),
             )
-            .child(send_el);
+            .child(send_el)
+    }
 
+    fn request_tabs(
+        &mut self,
+        p: Pal,
+        proto: ReqProto,
+        req: &RequestData,
+        (nparams, nheaders, body_set, auth_set, docs_set): (usize, usize, bool, bool, bool),
+        (ws_live, ws_connecting): (bool, bool),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (impl IntoElement + use<>, AnyElement) {
         let t =
             |id: &'static str, label: &str, count: Option<usize>, dot: bool, tab: ReqTab, cx: &mut Context<Self>| {
                 let mut d = tab_label(id, label.to_string(), count, self.req_tab == tab, &p).on_click(cx.listener(
@@ -486,11 +526,11 @@ impl Insomnia {
                     .child(chips)
                     .into_any_element()
             }
-            ReqTab::Body => self.render_body_tab(&req, window, cx).into_any_element(),
-            ReqTab::Auth => self.render_auth_tab(&req, cx).into_any_element(),
+            ReqTab::Body => self.render_body_tab(req, window, cx).into_any_element(),
+            ReqTab::Auth => self.render_auth_tab(req, cx).into_any_element(),
             ReqTab::Query => {
                 let env = self.env_value();
-                let preview = crate::http::build_url(&req, &env);
+                let preview = crate::http::build_url(req, &env);
                 let has_query = req.url.contains('?');
                 let bulk = self.bulk;
                 let heading = |label: &str| {
@@ -665,26 +705,34 @@ impl Insomnia {
                     }))
                 };
                 v_flex()
-                    .size_full()
-                    .child(h_flex().h(lh_sm()).flex_none().px(sp(2.)).items_center().border_b_1().border_color(p.hl_md).child(sub("sc-pre", "Pre-request", !post, false, cx)).child(sub("sc-post", "After-response", post, true, cx)))
-                    .child(div().flex_1().min_h_0().child(Editor::new(if post { &self.post_script } else { &self.pre_script }).h(relative(1.))))
-                    .child(
-                        div().flex_none().px(pad_md()).py(sp(1.)).border_t_1().border_color(p.hl_md).text_size(fs_xs()).text_color(p.muted).child(if post {
-                            "insomnia.response · insomnia.test(name, fn) · insomnia.expect(v) · insomnia.environment.set(k, v) · console.log"
-                        } else {
-                            "insomnia.request.url / .method / .headers.add({key, value}) / .body.raw · insomnia.environment.get(k) · console.log"
-                        }),
-                    )
-                    .into_any_element()
+                .size_full()
+                .child(h_flex().h(lh_sm()).flex_none().px(sp(2.)).items_center().border_b_1().border_color(p.hl_md).child(sub("sc-pre", "Pre-request", !post, false, cx)).child(sub("sc-post", "After-response", post, true, cx)))
+                .child(div().flex_1().min_h_0().child(Editor::new(if post { &self.post_script } else { &self.pre_script }).h(relative(1.))))
+                .child(
+                    div().flex_none().px(pad_md()).py(sp(1.)).border_t_1().border_color(p.hl_md).text_size(fs_xs()).text_color(p.muted).child(if post {
+                        "insomnia.response · insomnia.test(name, fn) · insomnia.expect(v) · insomnia.environment.set(k, v) · console.log"
+                    } else {
+                        "insomnia.request.url / .method / .headers.add({key, value}) / .body.raw · insomnia.environment.get(k) · console.log"
+                    }),
+                )
+                .into_any_element()
             }
             ReqTab::Docs => div()
                 .size_full()
                 .child(Editor::new(&self.docs).h(relative(1.)))
                 .into_any_element(),
         };
+        (tabs, content)
+    }
 
+    fn request_popup(
+        &mut self,
+        p: Pal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
         let url_focused = self.url.read(cx).focus_handle(cx).is_focused(window);
-        let popup = self.ac.clone().filter(|_| url_focused).map(|ac| {
+        self.ac.clone().filter(|_| url_focused).map(|ac| {
             let mut list = v_flex().py(sp(1.));
             for (i, name) in ac.items.iter().enumerate() {
                 let sel = i == ac.sel;
@@ -723,16 +771,7 @@ impl Insomnia {
                     .child(list),
             )
             .with_priority(10)
-        });
-        v_flex()
-            .relative()
-            .size_full()
-            .bg(p.panel)
-            .child(url_bar)
-            .child(tabs)
-            .child(div().flex_1().min_h_0().child(content))
-            .children(popup)
-            .into_any_element()
+        })
     }
 
     pub(super) fn render_body_tab(
