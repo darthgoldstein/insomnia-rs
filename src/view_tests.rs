@@ -590,9 +590,12 @@ fn operating_system_calls_go_through_the_host(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     let calls = recorder.calls();
-    assert!(calls.iter().any(|c| c.starts_with("open ") && c.contains("plugins")), "{calls:?}");
     assert!(
-        calls.contains(&"run git pull --ff-only in /work/repo".to_string()),
+        calls.iter().any(|c| c.starts_with("open ") && c.contains("plugins")),
+        "{calls:?}"
+    );
+    assert!(
+        calls.iter().any(|c| c == "run git pull --ff-only in /work/repo"),
         "{calls:?}"
     );
 }
