@@ -41,3 +41,30 @@ pub fn item_menu(id: &str, folder: bool, http: bool) -> Vec<MenuItemDef> {
     v.push(MenuItemDef::new("Delete", MenuAction::ItemDelete(id.into())).danger());
     v
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{item_menu, new_request_items, ws_menu};
+
+    #[test]
+    fn websocket_menu_offers_rename_duplicate_export_and_delete() {
+        assert_eq!(ws_menu("w1").len(), 4);
+    }
+
+    #[test]
+    fn new_request_menu_has_one_entry_per_protocol() {
+        assert_eq!(new_request_items(None).len(), 3);
+        assert_eq!(new_request_items(Some("f".into())).len(), 3);
+    }
+
+    #[test]
+    fn folder_menus_add_request_and_folder_entries() {
+        assert_eq!(item_menu("f", true, false).len(), 7);
+    }
+
+    #[test]
+    fn http_request_menus_add_code_and_curl_entries() {
+        assert_eq!(item_menu("r", false, true).len(), 5);
+        assert_eq!(item_menu("r", false, false).len(), 3);
+    }
+}

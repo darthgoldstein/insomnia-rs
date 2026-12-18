@@ -106,4 +106,14 @@ pub mod testing {
             ["open /tmp/x", "browse https://a.io", "run git status in /repo"]
         );
     }
+
+    #[test]
+    fn system_runs_a_program_and_reports_its_exit_status() {
+        let exe = std::env::current_exe().unwrap();
+        let out = System.run(exe.to_str().unwrap(), &["--list"], Path::new(".")).unwrap();
+        assert!(out.success);
+        assert!(out.stdout.contains("system_runs_a_program"));
+        let missing = System.run("/definitely/not/a/program", &[], Path::new("."));
+        assert!(missing.is_err());
+    }
 }
