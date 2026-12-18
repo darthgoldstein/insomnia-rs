@@ -1,0 +1,337 @@
+//! Startup wiring: key bindings, menus, fonts, the main window and the crash log.
+//! The data is built by plain functions and `start` runs against any gpui context, so the
+//! headless test context exercises it. Only `main` itself talks to the platform directly.
+use crate::app::*;
+use crate::{icons, model};
+use gpui::*;
+use std::path::{Path, PathBuf};
+
+pub const WINDOW_SIZE: (f32, f32) = (1360., 860.);
+pub const TITLE: &str = "insomnia-rs";
+
+pub fn key_bindings() -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new("cmd-enter", SendRequest, Some("InsomniaApp")),
+        KeyBinding::new("cmd-n", NewRequest, Some("InsomniaApp")),
+        KeyBinding::new("cmd-shift-n", NewFolder, Some("InsomniaApp")),
+        KeyBinding::new("cmd-l", FocusUrl, Some("InsomniaApp")),
+        KeyBinding::new("cmd-,", OpenSettings, Some("InsomniaApp")),
+        KeyBinding::new("cmd-\\", ToggleSidebar, Some("InsomniaApp")),
+        KeyBinding::new("cmd-d", DuplicateRequest, Some("InsomniaApp")),
+        KeyBinding::new("escape", CloseOverlay, Some("InsomniaApp")),
+        KeyBinding::new("cmd-shift-d", GoDashboard, Some("InsomniaApp")),
+        KeyBinding::new("cmd-q", Quit, None),
+    ]
+}
+
+pub fn menus() -> Vec<Menu> {
+    vec![
+        Menu {
+            name: TITLE.into(),
+            items: vec![
+                MenuItem::action("Preferences…", OpenSettings),
+                MenuItem::separator(),
+                MenuItem::action("Quit insomnia-rs", Quit),
+            ],
+            disabled: false,
+        },
+        Menu {
+            name: "File".into(),
+            items: vec![
+                MenuItem::action("New Request", NewRequest),
+                MenuItem::action("New Folder", NewFolder),
+                MenuItem::action("Duplicate Request", DuplicateRequest),
+                MenuItem::separator(),
+                MenuItem::action("Go to Dashboard", GoDashboard),
+            ],
+            disabled: false,
+        },
+        Menu {
+            name: "View".into(),
+            items: vec![
+                MenuItem::action("Toggle Sidebar", ToggleSidebar),
+                MenuItem::action("Focus URL Bar", FocusUrl),
+            ],
+            disabled: false,
+        },
+        Menu {
+            name: "Request".into(),
+            items: vec![MenuItem::action("Send", SendRequest)],
+            disabled: false,
+        },
+    ]
+}
+
+pub fn titlebar() -> TitlebarOptions {
+    TitlebarOptions {
+        title: Some(TITLE.into()),
+        ..Default::default()
+    }
+}
+
+/// Register fonts, key bindings and menus, then open the main window.
+#[allow(
+    clippy::expect_used,
+    reason = "a missing bundled icon font is a build error, not a runtime condition"
+)]
+pub fn start(cx: &mut App) {
+    gpui_component::init(cx);
+    cx.text_system()
+        .add_fonts(vec![std::borrow::Cow::Owned(icons::FA_TTF.to_vec())])
+        .expect("load icon font");
+    log_icon_fonts(
+        &cx.text_system().all_font_names(),
+        std::env::var_os("INSOMNIA_DEBUG_FONTS").is_some(),
+    );
+    cx.bind_keys(key_bindings());
+    cx.set_menus(menus());
+
+    let (w, h) = WINDOW_SIZE;
+    let opts = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))),
+        titlebar: Some(titlebar()),
+        ..Default::default()
+    };
+    cx.open_window(opts, |window, cx| {
+        let view = cx.new(|cx| Insomnia::new(window, cx));
+        let focus = view.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        #[cfg(feature = "screenshots")]
+        screenshots::maybe_run(&view, window, cx);
+        cx.new(|cx| gpui_component::Root::new(view, window, cx))
+    })
+    .detach();
+    cx.activate(true);
+}
+
+/// Diagnostic: list the installed fonts whose names suggest the icon font.
+fn log_icon_fonts(names: &[String], enabled: bool) {
+    if !enabled {
+        return;
+    }
+    for n in names.iter().filter(|n| is_icon_font_name(n)) {
+        eprintln!("font: {n}");
+    }
+}
+
+pub fn is_icon_font_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.contains("awesome") || lower.contains("fa-")
+}
+
+#[cfg(any(feature = "screenshots", test))]
+/// Screenshot capture is a debug aid; each scene gets a fixed time to settle before its frame is taken.
+pub fn scene_settle_ms(scene: &str) -> u64 {
+    const SLOW: [&str; 8] = [
+        "get",
+        "post",
+        "image",
+        "script-demo",
+        "runner",
+        "plugin-demo",
+        "ws-connect",
+        "ws-send",
+    ];
+    if SLOW.contains(&scene) { 3500 } else { 700 }
+}
+
+#[cfg(any(feature = "screenshots", test))]
+/// Scenes that change state without a frame worth keeping.
+pub fn captures_frame(scene: &str) -> bool {
+    !matches!(scene, "close" | "light" | "dark") && !scene.starts_with("theme:")
+}
+
+#[cfg(any(feature = "screenshots", test))]
+/// The output file for scene `n`; characters outside `[A-Za-z0-9-]` become `_` and the name is capped at 24.
+pub fn capture_path(dir: &str, n: usize, scene: &str) -> String {
+    let safe: String = scene
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+        .take(24)
+        .collect();
+    format!("{dir}/{n:02}-{safe}.png")
+}
+
+#[cfg(any(feature = "screenshots", test))]
+pub fn scenes_from_env(list: &str) -> Vec<String> {
+    list.split(',').filter(|x| !x.is_empty()).map(String::from).collect()
+}
+
+/// Text of a crash report: the version, the time, the panic and the backtrace.
+pub fn crash_report(version: &str, now: u64, panic: &str, backtrace: &str) -> String {
+    format!("insomnia-rs {version} crashed at unix time {now}\n{panic}\n\n{backtrace}\n")
+}
+
+/// Write a crash report into `dir`, returning the file written.
+pub fn write_crash_report(dir: &Path, now: u64, report: &str) -> Option<PathBuf> {
+    let path = dir.join(format!("crash-{now}.log"));
+    std::fs::write(&path, report).ok().map(|()| path)
+}
+
+/// On panic, write a crash report to the app directory before the default message is printed.
+/// The report holds the panic message, location and a backtrace, so a user can attach it to an issue.
+pub fn install_crash_log() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let now = model::now_secs();
+        let report = crash_report(
+            env!("CARGO_PKG_VERSION"),
+            now,
+            &info.to_string(),
+            &std::backtrace::Backtrace::force_capture().to_string(),
+        );
+        if let Some(path) = write_crash_report(&model::app_dir(), now, &report) {
+            eprintln!("Crash report written to {}", path.display());
+        }
+        default(info);
+    }));
+}
+
+/// Debug aid for capturing screenshots of named scenes; enabled by the `screenshots` feature.
+#[cfg(feature = "screenshots")]
+mod screenshots {
+    use super::*;
+
+    pub fn maybe_run(view: &Entity<Insomnia>, window: &mut Window, cx: &mut App) {
+        if let Ok(dir) = std::env::var("INSOMNIA_SHOT") {
+            let scenes = scenes_from_env(&std::env::var("INSOMNIA_SCENES").unwrap_or_default());
+            let v = view.clone();
+            window
+                .spawn(cx, async move |cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(800))
+                        .await;
+                    for (n, scene) in scenes.iter().enumerate() {
+                        cx.update(|window, cx| v.update(cx, |this, cx| this.debug_scene(scene, window, cx)))
+                            .ok();
+                        let wait = scene_settle_ms(scene);
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(wait))
+                            .await;
+                        if !captures_frame(scene) {
+                            continue;
+                        }
+                        let path = capture_path(&dir, n, scene);
+                        // Ask for a fresh frame so the capture shows this scene, not the previous one.
+                        cx.update(|window, _| window.refresh()).ok();
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(400))
+                            .await;
+                        cx.update(|window, _| match window.render_to_image() {
+                            Ok(img) => {
+                                img.save(&path).ok();
+                            }
+                            // Platforms without offscreen rendering (Linux today) hand the capture to
+                            // scripts/screenshots-xvfb.sh, which screenshots the window at this moment.
+                            Err(_) => eprintln!("SHOT_EXTERNAL {path}"),
+                        })
+                        .ok();
+                    }
+                    eprintln!("SHOTS_DONE");
+                    cx.update(|_, cx| cx.quit()).ok();
+                })
+                .detach();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        TITLE, capture_path, captures_frame, crash_report, install_crash_log, is_icon_font_name, key_bindings,
+        log_icon_fonts, menus, scene_settle_ms, scenes_from_env, start, titlebar, write_crash_report,
+    };
+    use gpui::TestAppContext;
+
+    #[test]
+    fn ten_key_bindings_are_registered() {
+        assert_eq!(key_bindings().len(), 10);
+    }
+
+    #[test]
+    fn the_menu_bar_has_the_four_menus_in_order() {
+        let names: Vec<String> = menus().iter().map(|m| m.name.to_string()).collect();
+        assert_eq!(names, [TITLE, "File", "View", "Request"]);
+    }
+
+    #[test]
+    fn titlebar_carries_the_app_title() {
+        assert_eq!(titlebar().title.as_deref(), Some(TITLE));
+    }
+
+    #[test]
+    fn icon_font_names_are_recognised_case_insensitively() {
+        assert!(is_icon_font_name("Font Awesome 6 Free"));
+        assert!(is_icon_font_name("FA-solid"));
+        assert!(!is_icon_font_name("Inter"));
+    }
+
+    #[test]
+    fn scenes_settle_longer_when_they_send_requests() {
+        assert_eq!(scene_settle_ms("get"), 3500);
+        assert_eq!(scene_settle_ms("ws-send"), 3500);
+        assert_eq!(scene_settle_ms("sidebar"), 700);
+    }
+
+    #[test]
+    fn state_only_scenes_are_not_captured() {
+        assert!(!captures_frame("close"));
+        assert!(!captures_frame("dark"));
+        assert!(!captures_frame("theme:solarized"));
+        assert!(captures_frame("get"));
+    }
+
+    #[test]
+    fn capture_names_are_numbered_and_sanitised() {
+        assert_eq!(capture_path("/out", 3, "get"), "/out/03-get.png");
+        assert_eq!(capture_path("/out", 12, "a b/c.d"), "/out/12-a_b_c_d.png");
+        let long = "x".repeat(40);
+        assert_eq!(capture_path("/o", 0, &long), format!("/o/00-{}.png", "x".repeat(24)));
+    }
+
+    #[test]
+    fn scene_lists_skip_empty_entries() {
+        assert_eq!(scenes_from_env("a,,b,"), ["a", "b"]);
+        assert!(scenes_from_env("").is_empty());
+    }
+
+    #[test]
+    fn crash_reports_name_the_version_time_and_both_texts() {
+        let text = crash_report("9.9.9", 42, "boom", "frames");
+        assert!(text.starts_with("insomnia-rs 9.9.9 crashed at unix time 42\n"));
+        assert!(text.contains("boom"));
+        assert!(text.ends_with("frames\n"));
+    }
+
+    #[test]
+    fn crash_reports_are_written_into_the_directory() {
+        let dir = std::env::temp_dir().join(format!("insomnia-crash-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = write_crash_report(&dir, 7, "report").unwrap();
+        assert_eq!(path.file_name().unwrap(), "crash-7.log");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "report");
+        assert!(write_crash_report(&dir.join("missing"), 7, "x").is_none());
+    }
+
+    #[gpui::test]
+    fn startup_opens_the_main_window(cx: &mut TestAppContext) {
+        cx.update(start);
+        cx.run_until_parked();
+        assert_eq!(cx.update(|cx| cx.windows().len()), 1);
+        log_icon_fonts(&["Font Awesome 6 Free".to_string(), "Inter".to_string()], true);
+    }
+
+    #[test]
+    fn a_panic_leaves_a_crash_report_in_the_app_directory() {
+        let dir = crate::model::app_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        install_crash_log();
+        let marker = format!("probe-{}", std::process::id());
+        let _ = std::panic::catch_unwind(|| panic!("{marker}"));
+        let found = std::fs::read_dir(&dir).unwrap().flatten().any(|e| {
+            e.file_name().to_string_lossy().starts_with("crash-")
+                && std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains(&marker))
+        });
+        assert!(found, "no crash report mentions {marker}");
+    }
+}

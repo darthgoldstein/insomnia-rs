@@ -150,4 +150,4 @@ jobs:
           tool: cargo-llvm-cov
       - uses: Swatinem/rust-cache@v2
       # Floor = measured line coverage (76.3%), rounded down. Raise it as coverage grows. Target is 100% (PLAN.md Phase 3).
-      - run: cargo llvm-cov --locked --fail-under-lines 79 --summary-only
+      - run: cargo llvm-cov --locked --fail-under-lines 80 --summary-only
