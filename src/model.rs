@@ -542,6 +542,10 @@ pub fn now_secs() -> u64 {
 
 /// The app's own directory (data file, crash logs). Created on first use.
 pub fn app_dir() -> PathBuf {
+    // Tests must never touch the real configuration: each test process gets its own directory.
+    #[cfg(test)]
+    let mut p = std::env::temp_dir().join(format!("insomnia-rs-test-{}", std::process::id()));
+    #[cfg(not(test))]
     let mut p = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     p.push("insomnia-rs");
     let _ = std::fs::create_dir_all(&p);

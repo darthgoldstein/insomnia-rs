@@ -16,6 +16,8 @@ mod overlays;
 mod plugins;
 mod script;
 mod ui;
+#[cfg(test)]
+mod view_tests;
 mod views;
 mod ws;
 
