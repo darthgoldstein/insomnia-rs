@@ -1,0 +1,109 @@
+//! Everything the app asks of the operating system: running programs, opening files and URLs.
+//! `System` does the real work. Code that needs these calls takes a `Host`, so tests can record
+//! the calls with `testing::Recorder` instead of launching git or a browser.
+use std::io;
+use std::path::Path;
+
+/// What a program printed and whether it exited successfully.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Output {
+    pub success: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+pub trait Host: Send + Sync {
+    /// Run `program` with `args` in `dir` and collect its output. `Err` means it could not be started.
+    fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output>;
+    /// Open a file or folder with the system's default application, without waiting for it.
+    fn open(&self, path: &Path) -> io::Result<()>;
+    /// Launch the system browser at `url`, without waiting for it.
+    fn browse(&self, url: &str) -> io::Result<()>;
+}
+
+/// The real operating system.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct System;
+
+/// The command that opens files and URLs on this platform.
+#[cfg(target_os = "macos")]
+const OPENER: &str = "open";
+#[cfg(not(target_os = "macos"))]
+const OPENER: &str = "xdg-open";
+
+impl Host for System {
+    fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output> {
+        let out = std::process::Command::new(program)
+            .args(args)
+            .current_dir(dir)
+            .output()?;
+        Ok(Output {
+            success: out.status.success(),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        })
+    }
+
+    fn open(&self, path: &Path) -> io::Result<()> {
+        std::process::Command::new(OPENER).arg(path).spawn().map(|_| ())
+    }
+
+    fn browse(&self, url: &str) -> io::Result<()> {
+        std::process::Command::new(OPENER).arg(url).spawn().map(|_| ())
+    }
+}
+
+#[cfg(test)]
+pub mod testing {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Records the calls the app makes instead of making them. Every call succeeds.
+    #[derive(Debug, Default)]
+    pub struct Recorder {
+        pub calls: Mutex<Vec<String>>,
+    }
+
+    impl Recorder {
+        pub fn calls(&self) -> Vec<String> {
+            self.calls.lock().map(|c| c.clone()).unwrap_or_default()
+        }
+    }
+
+    impl Host for Recorder {
+        fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output> {
+            let line = format!("run {program} {} in {}", args.join(" "), dir.display());
+            self.calls.lock().map(|mut c| c.push(line)).ok();
+            Ok(Output {
+                success: true,
+                ..Default::default()
+            })
+        }
+
+        fn open(&self, path: &Path) -> io::Result<()> {
+            self.calls
+                .lock()
+                .map(|mut c| c.push(format!("open {}", path.display())))
+                .ok();
+            Ok(())
+        }
+
+        fn browse(&self, url: &str) -> io::Result<()> {
+            self.calls.lock().map(|mut c| c.push(format!("browse {url}"))).ok();
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn recorder_keeps_the_calls_in_order() {
+        let r = Recorder::default();
+        r.open(Path::new("/tmp/x")).unwrap();
+        r.browse("https://a.io").unwrap();
+        let out = r.run("git", &["status"], Path::new("/repo")).unwrap();
+        assert!(out.success);
+        assert_eq!(
+            r.calls(),
+            ["open /tmp/x", "browse https://a.io", "run git status in /repo"]
+        );
+    }
+}

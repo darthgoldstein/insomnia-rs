@@ -164,11 +164,7 @@ impl Insomnia {
             MenuAction::PluginsOpen => {
                 let d = plugins::dir();
                 let _ = std::fs::create_dir_all(&d);
-                #[cfg(target_os = "macos")]
-                let opener = "open";
-                #[cfg(not(target_os = "macos"))]
-                let opener = "xdg-open";
-                let _ = std::process::Command::new(opener).arg(&d).spawn();
+                let _ = self.host.open(&d);
             }
             MenuAction::PluginsExample => {
                 let d = plugins::dir();

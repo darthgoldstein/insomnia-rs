@@ -53,27 +53,7 @@ impl Insomnia {
             if let Some(e) = &out.error {
                 pre_log.push(('!', format!("[plugin] {e}")));
             } else {
-                let rq = &out.request;
-                prepared.url = rq["url"].as_str().unwrap_or(&prepared.url).to_string();
-                prepared.method = rq["method"].as_str().unwrap_or(&prepared.method).to_uppercase();
-                prepared.headers = rq["headers"]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .map(|h| {
-                                (
-                                    h[0].as_str().unwrap_or("").to_string(),
-                                    h[1].as_str().unwrap_or("").to_string(),
-                                )
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if let Some(b) = rq["body"].as_str()
-                    && b != http::body_text(&prepared.body)
-                {
-                    prepared.body = http::PreparedBody::Raw(b.to_string());
-                }
+                apply_request_json(&mut prepared, &out.request);
                 self.apply_env_diff(&env, &out.env);
             }
         }
@@ -93,69 +73,35 @@ impl Insomnia {
                 self.on_response(id, res, window, cx);
                 return;
             }
-            let rq = &out.request;
-            prepared.url = rq["url"].as_str().unwrap_or(&prepared.url).to_string();
-            prepared.method = rq["method"].as_str().unwrap_or(&prepared.method).to_uppercase();
-            prepared.headers = rq["headers"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|h| {
-                            (
-                                h[0].as_str().unwrap_or("").to_string(),
-                                h[1].as_str().unwrap_or("").to_string(),
-                            )
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            if let Some(b) = rq["body"].as_str()
-                && b != http::body_text(&prepared.body)
-            {
-                prepared.body = http::PreparedBody::Raw(b.to_string());
-            }
+            apply_request_json(&mut prepared, &out.request);
         }
         let env_after_pre = self.env_value();
         let post_code = r.post_script.clone();
-        let req_snapshot = script::request_json(
-            &prepared.url,
-            &prepared.method,
-            &prepared.headers,
-            &http::body_text(&prepared.body),
-        );
+        let req_snapshot = request_snapshot(&prepared);
         let settings = self.data.settings.clone();
         let jar = self.data.cookies.clone();
         let follow = r.follow_redirects;
-        let tls = {
-            let host = http::host_of(&prepared.url);
-            let w = self.ws();
-            http::Tls {
-                ca: w.map(|w| w.ca_cert.clone()).unwrap_or_default(),
-                client: w.and_then(|w| {
-                    w.client_certs
-                        .iter()
-                        .find(|c| {
-                            c.enabled && !c.cert.is_empty() && !c.key.is_empty() && http::host_matches(&c.host, &host)
-                        })
-                        .map(|c| (c.cert.clone(), c.key.clone()))
-                }),
-            }
-        };
+        let tls = tls_for(self.ws(), &prepared.url);
         self.sending.insert(id.clone());
         let generation = self.send_gen.entry(id.clone()).or_insert(0);
         *generation += 1;
         let generation = *generation;
         self.resp_tab = RespTab::Preview;
         cx.notify();
+        let host = self.host.clone();
         cx.spawn_in(window, async move |this, cx| {
             let (mut res, post) = cx
                 .background_executor()
                 .spawn(async move {
-                    let res = http::send(prepared, &settings, jar, follow, tls);
+                    let res = http::send(prepared, &settings, jar, follow, tls, host.as_ref());
                     let mut res = res;
                     if !plugin_list.is_empty() && res.error.is_none() {
-                        let resp = serde_json::json!({ "code": res.status, "status": res.status_text, "time": res.elapsed_ms as u64, "size": res.size, "headers": res.headers.iter().map(|(k, v)| serde_json::json!([k, v])).collect::<Vec<_>>(), "body": res.text() });
-                        let o = plugins::response_hooks(&plugin_list, req_snapshot.clone(), resp, env_after_pre.clone());
+                        let o = plugins::response_hooks(
+                            &plugin_list,
+                            req_snapshot.clone(),
+                            response_snapshot(&res),
+                            env_after_pre.clone(),
+                        );
                         for l in o.logs {
                             res.timeline.push(('*', format!("[plugin] {l}")));
                         }
@@ -169,7 +115,7 @@ impl Insomnia {
                         let input = serde_json::json!({
                             "request": req_snapshot,
                             "environment": env_after_pre,
-                            "response": { "code": res.status, "status": res.status_text, "time": res.elapsed_ms as u64, "size": res.size, "headers": res.headers.iter().map(|(k, v)| serde_json::json!([k, v])).collect::<Vec<_>>(), "body": res.text() },
+                            "response": response_snapshot(&res),
                         });
                         Some((script::run(&post_code, &input), env_after_pre))
                     };
@@ -187,7 +133,10 @@ impl Insomnia {
                         script_timeline("after-response", &out, &mut res.timeline);
                         let failed = out.tests.iter().filter(|t| !t.1).count();
                         if !out.tests.is_empty() {
-                            this.toast(format!("Tests: {} passed, {} failed", out.tests.len() - failed, failed), cx);
+                            this.toast(
+                                format!("Tests: {} passed, {} failed", out.tests.len() - failed, failed),
+                                cx,
+                            );
                         }
                         if let Some(e) = out.error {
                             this.toast(format!("After-response script error: {e}"), cx);
@@ -202,41 +151,23 @@ impl Insomnia {
 
     /// Persist `environment.set/unset` calls from a script into the active (or base) environment.
     pub(super) fn apply_env_diff(&mut self, before: &serde_json::Value, after: &serde_json::Value) {
-        let (Some(b), Some(a)) = (before.as_object(), after.as_object()) else {
+        let Some((changed, removed)) = env_changes(before, after) else {
             return;
         };
-        let changed: Vec<(String, serde_json::Value)> = a
-            .iter()
-            .filter(|(k, v)| b.get(*k) != Some(*v))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
-        let removed: Vec<String> = b.keys().filter(|k| !a.contains_key(*k)).cloned().collect();
-        if changed.is_empty() && removed.is_empty() {
-            return;
-        }
         let Some(w) = self.ws_mut() else { return };
         let sub = w
             .active_env
             .clone()
             .and_then(|id| w.environments.iter().position(|e| e.id == id));
-        let text = match sub {
-            Some(i) => w.environments[i].data.clone(),
-            None => w.base_env.clone(),
-        };
-        let mut obj = serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|v| v.as_object().cloned())
-            .unwrap_or_default();
-        for (k, v) in changed {
-            obj.insert(k, v);
-        }
-        for k in removed {
-            obj.remove(&k);
-        }
-        let out = serde_json::to_string_pretty(&serde_json::Value::Object(obj)).unwrap_or(text);
         match sub {
-            Some(i) => w.environments[i].data = out,
-            None => w.base_env = out,
+            Some(i) => {
+                let text = std::mem::take(&mut w.environments[i].data);
+                w.environments[i].data = merge_env_text(&text, changed, removed);
+            }
+            None => {
+                let text = std::mem::take(&mut w.base_env);
+                w.base_env = merge_env_text(&text, changed, removed);
+            }
         }
         self.data.save();
     }

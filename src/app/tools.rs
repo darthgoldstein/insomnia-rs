@@ -18,18 +18,14 @@ impl Insomnia {
         let exported = io::export_workspace(&w);
         self.git_log = format!("Running {op}…");
         cx.notify();
+        let host = self.host.clone();
         cx.spawn_in(window, async move |this, cx| {
             let out = cx
                 .background_executor()
                 .spawn(async move {
                     let git = |args: &[&str]| -> String {
-                        match std::process::Command::new("git").args(args).current_dir(&dir).output() {
-                            Ok(o) => format!(
-                                "$ git {}\n{}{}",
-                                args.join(" "),
-                                String::from_utf8_lossy(&o.stdout),
-                                String::from_utf8_lossy(&o.stderr)
-                            ),
+                        match host.run("git", args, std::path::Path::new(&dir)) {
+                            Ok(o) => format!("$ git {}\n{}{}", args.join(" "), o.stdout, o.stderr),
                             Err(e) => format!("$ git {}\n{e}\n", args.join(" ")),
                         }
                     };

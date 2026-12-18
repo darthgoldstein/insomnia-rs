@@ -368,7 +368,14 @@ pub struct Tls {
     pub client: Option<(String, String)>,
 }
 
-pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool, tls: Tls) -> Response {
+pub fn send(
+    mut p: Prepared,
+    settings: &Settings,
+    jar: Vec<Cookie>,
+    follow: bool,
+    tls: Tls,
+    host: &dyn crate::platform::Host,
+) -> Response {
     let mut res = Response {
         url: p.url.clone(),
         at: crate::model::now_secs(),
@@ -455,7 +462,7 @@ pub fn send(mut p: Prepared, settings: &Settings, jar: Vec<Cookie>, follow: bool
             form.push(("password", o[6].clone()));
         }
         if o[4] == "authorization_code" {
-            match authorize_in_browser(&o, &mut tl.clone()) {
+            match authorize_in_browser(&o, &mut tl.clone(), host) {
                 Ok(code) => {
                     tl.push(('*', "Received authorization code".into()));
                     form.push(("code", code));
@@ -1062,7 +1069,14 @@ mod e2e {
             ..Default::default()
         };
         let p = prepare(&r, &serde_json::json!({"n": 5}));
-        let res = send(p, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            p,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let req = h.join().unwrap();
         assert!(req.starts_with("POST /x?a=b%20c HTTP/1.1"), "{req}");
         assert!(req.to_lowercase().contains("authorization: bearer tok"));
@@ -1112,6 +1126,7 @@ mod e2e {
             vec![],
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         let seen = h.join().unwrap();
         assert_eq!(res.status, 200, "{:?}", res.error);
@@ -1464,7 +1479,11 @@ fn pct_decode(s: &str) -> String {
 
 /// Authorization-code flow: open the system browser, wait for the redirect on the loopback port, return the code.
 /// `o`: [token_url, client_id, client_secret, scope, grant, authorize_url, redirect_url]
-fn authorize_in_browser(o: &[String; 7], _tl: &mut Vec<(char, String)>) -> Result<String, String> {
+fn authorize_in_browser(
+    o: &[String; 7],
+    _tl: &mut Vec<(char, String)>,
+    host: &dyn crate::platform::Host,
+) -> Result<String, String> {
     use std::io::{Read, Write};
     let redirect = o[6].trim();
     if redirect.is_empty() || o[5].trim().is_empty() {
@@ -1483,15 +1502,7 @@ fn authorize_in_browser(o: &[String; 7], _tl: &mut Vec<(char, String)>) -> Resul
     );
     let listener = std::net::TcpListener::bind(&hostport).map_err(|e| format!("cannot listen on {hostport}: {e}"))?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-    #[cfg(test)]
-    let opener = "true";
-    #[cfg(all(not(test), target_os = "macos"))]
-    let opener = "open";
-    #[cfg(all(not(test), not(target_os = "macos")))]
-    let opener = "xdg-open";
-    std::process::Command::new(opener)
-        .arg(&url)
-        .spawn()
+    host.browse(&url)
         .map_err(|e| format!("could not open the browser: {e}"))?;
     let deadline = Instant::now() + Duration::from_secs(180);
     loop {
@@ -1573,7 +1584,7 @@ mod authcode_tests {
             "http://auth.example/authorize".into(),
             format!("http://127.0.0.1:{port}/cb"),
         ];
-        let code = authorize_in_browser(&o, &mut vec![]).unwrap();
+        let code = authorize_in_browser(&o, &mut vec![], &crate::platform::testing::Recorder::default()).unwrap();
         assert_eq!(code, "ab c");
         assert!(h.join().unwrap().contains("Authorization complete"));
     }
@@ -1717,6 +1728,7 @@ mod send_tests {
             vec![],
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         let seen = server.join().expect("server");
         assert_eq!(res.error, None);
@@ -1750,10 +1762,18 @@ mod send_tests {
             jar.clone(),
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         let mut own = prepared(format!("{base}/"));
         own.headers.push(("Cookie".into(), "mine=1".into()));
-        let _ = send(own, &Settings::default(), jar, true, Tls::default());
+        let _ = send(
+            own,
+            &Settings::default(),
+            jar,
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let seen = server.join().expect("server");
         assert!(seen[0].to_lowercase().contains("cookie: a=1"), "{}", seen[0]);
         assert!(!seen[1].to_lowercase().contains("a=1"));
@@ -1772,7 +1792,14 @@ mod send_tests {
             send_cookies: false,
             ..Settings::default()
         };
-        let _ = send(prepared(format!("{base}/")), &settings, jar, true, Tls::default());
+        let _ = send(
+            prepared(format!("{base}/")),
+            &settings,
+            jar,
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let seen = server.join().expect("server");
         assert!(!seen[0].to_lowercase().contains("cookie:"));
     }
@@ -1789,12 +1816,26 @@ mod send_tests {
         let mut raw = prepared(format!("{base}/raw"));
         raw.method = "POST".into();
         raw.body = PreparedBody::Raw("payload".into());
-        let _ = send(raw, &Settings::default(), vec![], true, Tls::default());
+        let _ = send(
+            raw,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
 
         let mut form = prepared(format!("{base}/form"));
         form.method = "POST".into();
         form.body = PreparedBody::Form(vec![("a b".into(), "c&d".into())]);
-        let _ = send(form, &Settings::default(), vec![], true, Tls::default());
+        let _ = send(
+            form,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
 
         let mut multi = prepared(format!("{base}/multi"));
         multi.method = "POST".into();
@@ -1802,17 +1843,38 @@ mod send_tests {
             ("title".into(), "hello".into()),
             ("file".into(), format!("@{}", file.display())),
         ]);
-        let _ = send(multi, &Settings::default(), vec![], true, Tls::default());
+        let _ = send(
+            multi,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
 
         let mut missing = prepared(format!("{base}/missing"));
         missing.method = "POST".into();
         missing.body = PreparedBody::Multipart(vec![("file".into(), "@/no/such/file".into())]);
-        let res = send(missing, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            missing,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         assert!(res.error.unwrap_or_default().contains("Could not read file"));
 
         let mut bad_method = prepared(format!("{base}/odd"));
         bad_method.method = "BAD METHOD".into();
-        let _ = send(bad_method, &Settings::default(), vec![], true, Tls::default());
+        let _ = send(
+            bad_method,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
 
         let seen = server.join().expect("server");
         assert!(seen[0].contains("payload"));
@@ -1837,6 +1899,7 @@ mod send_tests {
             vec![],
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         let _ = server.join();
         assert_eq!(res.status, 200);
@@ -1851,6 +1914,7 @@ mod send_tests {
             vec![],
             false,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         let _ = server.join();
         assert_eq!(res.status, 302);
@@ -1864,6 +1928,7 @@ mod send_tests {
             vec![],
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         assert!(res.error.is_some());
         assert!(timeline_has(&res, "Error:"));
@@ -1877,7 +1942,14 @@ mod send_tests {
             ..Settings::default()
         };
         let (base, server) = serve(vec![ok("")]);
-        let res = send(prepared(format!("{base}/")), &settings, vec![], true, Tls::default());
+        let res = send(
+            prepared(format!("{base}/")),
+            &settings,
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let _ = server.join();
         assert!(timeline_has(&res, "Using proxy http://127.0.0.1:9"));
 
@@ -1889,6 +1961,7 @@ mod send_tests {
             vec![],
             true,
             Tls::default(),
+            &crate::platform::testing::Recorder::default(),
         );
         assert!(timeline_has(&res, "Ignoring invalid proxy"));
     }
@@ -1905,6 +1978,7 @@ mod send_tests {
             vec![],
             true,
             tls,
+            &crate::platform::testing::Recorder::default(),
         );
         assert!(timeline_has(&res, "Could not load CA certificate"));
         assert!(timeline_has(&res, "Could not load client certificate"));
@@ -1918,7 +1992,14 @@ mod send_tests {
         ]);
         let mut p = prepared(format!("{base}/d"));
         p.digest = Some(("user".into(), "pw".into()));
-        let res = send(p, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            p,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let seen = server.join().expect("server");
         assert_eq!(res.status, 200);
         assert!(timeline_has(&res, "Answering Digest"));
@@ -1933,7 +2014,14 @@ mod send_tests {
         ]);
         let mut p = prepared(format!("{base}/d"));
         p.digest = Some(("user".into(), "pw".into()));
-        let res = send(p, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            p,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let _ = server.join();
         assert!(timeline_has(&res, "no usable Digest challenge"));
     }
@@ -1943,7 +2031,14 @@ mod send_tests {
         let (base, server) = serve(vec![ok(""), ok("")]);
         let mut p = prepared(format!("{base}/d"));
         p.digest = Some(("user".into(), "pw".into()));
-        let res = send(p, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            p,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let _ = server.join();
         assert!(timeline_has(&res, "did not ask for Digest"));
     }
@@ -1962,7 +2057,14 @@ mod send_tests {
             "user".into(),
             "pw".into(),
         ]);
-        let res = send(p, &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            p,
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let seen = server.join().expect("server");
         assert_eq!(res.error, None);
         assert!(seen[0].contains("grant_type=password"));
@@ -1991,12 +2093,26 @@ mod send_tests {
         let (base, server) = serve(vec![
             "HTTP/1.1 400 Bad Request\r\nContent-Length: 3\r\nConnection: close\r\n\r\nnop".into(),
         ]);
-        let res = send(oauth(&base), &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            oauth(&base),
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let _ = server.join();
         assert!(res.error.unwrap_or_default().contains("token endpoint returned 400"));
 
         let (base, server) = serve(vec![ok("{\"other\":1}")]);
-        let res = send(oauth(&base), &Settings::default(), vec![], true, Tls::default());
+        let res = send(
+            oauth(&base),
+            &Settings::default(),
+            vec![],
+            true,
+            Tls::default(),
+            &crate::platform::testing::Recorder::default(),
+        );
         let _ = server.join();
         assert!(res.error.unwrap_or_default().contains("no access_token"));
     }

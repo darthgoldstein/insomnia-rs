@@ -14,6 +14,7 @@ mod io;
 mod mock;
 mod model;
 mod overlays;
+mod platform;
 mod plugins;
 mod script;
 mod ui;

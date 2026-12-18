@@ -220,6 +220,8 @@ pub struct Autocomplete {
 
 pub struct Insomnia {
     pub data: Data,
+    /// The operating system, behind a trait so tests can record calls.
+    pub host: std::sync::Arc<dyn crate::platform::Host>,
     pub cur_ws: Option<String>,
     pub pal: Pal,
 
@@ -322,11 +324,13 @@ impl Render for DragItem {
 mod actions;
 mod debug;
 mod modals;
+mod pipeline;
 mod realtime;
 mod rows;
 mod send;
 mod state;
 mod theme;
+use pipeline::*;
 pub use theme::apply_theme;
 mod tools;
 mod tree;

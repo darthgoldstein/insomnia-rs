@@ -81,6 +81,7 @@ impl Insomnia {
         let bulk_editor = editor(cx, window, "plaintext", false);
 
         let mut app = Insomnia {
+            host: std::sync::Arc::new(crate::platform::System),
             pal: pal0,
             data,
             cur_ws: None,
