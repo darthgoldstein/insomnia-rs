@@ -77,6 +77,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Linux system libraries for gpui (clippy compiles the app)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev shfmt shellcheck
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: nightly-2026-12-16
