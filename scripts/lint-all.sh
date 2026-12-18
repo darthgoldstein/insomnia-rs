@@ -11,13 +11,13 @@ step() {
     "$@" || status=1
 }
 
-# shellcheck disable=SC2317 # run through step()
+# shellcheck disable=SC2317,SC2329 # run through step()
 # Text files git knows about. Binary files (fonts, icons) are skipped by `grep -I`.
 text_files() {
     git ls-files -z | xargs -0 grep -Il '' || true
 }
 
-# shellcheck disable=SC2317 # run through step()
+# shellcheck disable=SC2317,SC2329 # run through step()
 check_whitespace() {
     local bad=0
     while IFS= read -r f; do
