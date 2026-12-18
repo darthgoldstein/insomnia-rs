@@ -2,6 +2,96 @@
 
 use super::*;
 
+/// Text inputs and code editors created once at startup and shared across the views.
+struct Inputs {
+    dash_filter: Entity<InputState>,
+    resp_filter: Entity<InputState>,
+    filter: Entity<InputState>,
+    url: Entity<InputState>,
+    auth_a: Entity<InputState>,
+    auth_b: Entity<InputState>,
+    auth_c: Entity<InputState>,
+    auth_d: Entity<InputState>,
+    auth_e: Entity<InputState>,
+    auth_f: Entity<InputState>,
+    modal_input: Entity<InputState>,
+    proxy_input: Entity<InputState>,
+    grpc_input: Entity<InputState>,
+    git_inputs: Vec<Entity<InputState>>,
+    mock_inputs: Vec<Entity<InputState>>,
+    cert_inputs: Vec<Entity<InputState>>,
+    noproxy_input: Entity<InputState>,
+    body: Entity<EditorState>,
+    gql_vars: Entity<EditorState>,
+    docs: Entity<EditorState>,
+    pre_script: Entity<EditorState>,
+    post_script: Entity<EditorState>,
+    resp_view: Entity<EditorState>,
+    modal_editor: Entity<EditorState>,
+    bulk_editor: Entity<EditorState>,
+}
+
+impl Inputs {
+    fn new(window: &mut Window, cx: &mut Context<Insomnia>) -> Self {
+        let input = |cx: &mut Context<Insomnia>, window: &mut Window, ph: &str| {
+            let ph = ph.to_string();
+            cx.new(|cx| InputState::new(window, cx).placeholder(ph))
+        };
+        let editor = |cx: &mut Context<Insomnia>, window: &mut Window, lang: &str, ro: bool| {
+            let lang = lang.to_string();
+            cx.new(|cx| {
+                let mut e = EditorState::new(window, cx).language(lang).searchable(true);
+                let _ = ro;
+                e = e.line_number(true);
+                e
+            })
+        };
+        Self {
+            dash_filter: input(cx, window, "Filter collections…"),
+            resp_filter: input(cx, window, "$.store.books[*].author"),
+            filter: input(cx, window, "Filter"),
+            url: input(cx, window, "https://api.example.com/path"),
+            auth_a: input(cx, window, ""),
+            auth_b: input(cx, window, ""),
+            auth_c: input(cx, window, ""),
+            auth_d: input(cx, window, ""),
+            auth_e: input(cx, window, ""),
+            auth_f: input(cx, window, ""),
+            modal_input: input(cx, window, "Name"),
+            proxy_input: input(cx, window, "http://host:port"),
+            grpc_input: input(cx, window, "/path/to/service.proto"),
+            git_inputs: vec![
+                input(cx, window, "Path to a local git repository"),
+                input(cx, window, "Commit message"),
+            ],
+            mock_inputs: vec![
+                input(cx, window, "GET"),
+                input(cx, window, "/path/:id"),
+                input(cx, window, "200"),
+            ],
+            cert_inputs: vec![
+                input(
+                    cx,
+                    window,
+                    "Path to a CA bundle (PEM) trusted for every request in this collection",
+                ),
+                input(cx, window, "Host, e.g. api.example.com or *.corp.net:8443"),
+                input(cx, window, "Certificate file (PEM)"),
+                input(cx, window, "Private key file (PEM)"),
+            ],
+            noproxy_input: input(cx, window, "localhost,127.0.0.1"),
+            body: editor(cx, window, "json", false),
+            gql_vars: editor(cx, window, "json", false),
+            docs: editor(cx, window, "markdown", false),
+            pre_script: editor(cx, window, "javascript", false),
+            post_script: editor(cx, window, "javascript", false),
+            resp_view: editor(cx, window, "json", true),
+            modal_editor: editor(cx, window, "json", false),
+            bulk_editor: editor(cx, window, "plaintext", false),
+        }
+    }
+}
+
 impl Insomnia {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (mut data, startup_notice) = Data::load();
@@ -25,61 +115,33 @@ impl Insomnia {
         );
         apply_theme(&pal0, cx);
 
-        let input = |cx: &mut Context<Self>, window: &mut Window, ph: &str| {
-            let ph = ph.to_string();
-            cx.new(|cx| InputState::new(window, cx).placeholder(ph))
-        };
-        let editor = |cx: &mut Context<Self>, window: &mut Window, lang: &str, ro: bool| {
-            let lang = lang.to_string();
-            cx.new(|cx| {
-                let mut e = EditorState::new(window, cx).language(lang).searchable(true);
-                let _ = ro;
-                e = e.line_number(true);
-                e
-            })
-        };
-
-        let dash_filter = input(cx, window, "Filter collections…");
-        let resp_filter = input(cx, window, "$.store.books[*].author");
-        let filter = input(cx, window, "Filter");
-        let url = input(cx, window, "https://api.example.com/path");
-        let auth_a = input(cx, window, "");
-        let auth_b = input(cx, window, "");
-        let auth_c = input(cx, window, "");
-        let auth_d = input(cx, window, "");
-        let auth_e = input(cx, window, "");
-        let auth_f = input(cx, window, "");
-        let modal_input = input(cx, window, "Name");
-        let proxy_input = input(cx, window, "http://host:port");
-        let grpc_input = input(cx, window, "/path/to/service.proto");
-        let git_inputs = vec![
-            input(cx, window, "Path to a local git repository"),
-            input(cx, window, "Commit message"),
-        ];
-        let mock_inputs = vec![
-            input(cx, window, "GET"),
-            input(cx, window, "/path/:id"),
-            input(cx, window, "200"),
-        ];
-        let cert_inputs = vec![
-            input(
-                cx,
-                window,
-                "Path to a CA bundle (PEM) trusted for every request in this collection",
-            ),
-            input(cx, window, "Host, e.g. api.example.com or *.corp.net:8443"),
-            input(cx, window, "Certificate file (PEM)"),
-            input(cx, window, "Private key file (PEM)"),
-        ];
-        let noproxy_input = input(cx, window, "localhost,127.0.0.1");
-        let body = editor(cx, window, "json", false);
-        let gql_vars = editor(cx, window, "json", false);
-        let docs = editor(cx, window, "markdown", false);
-        let pre_script = editor(cx, window, "javascript", false);
-        let post_script = editor(cx, window, "javascript", false);
-        let resp_view = editor(cx, window, "json", true);
-        let modal_editor = editor(cx, window, "json", false);
-        let bulk_editor = editor(cx, window, "plaintext", false);
+        let Inputs {
+            dash_filter,
+            resp_filter,
+            filter,
+            url,
+            auth_a,
+            auth_b,
+            auth_c,
+            auth_d,
+            auth_e,
+            auth_f,
+            modal_input,
+            proxy_input,
+            grpc_input,
+            git_inputs,
+            mock_inputs,
+            cert_inputs,
+            noproxy_input,
+            body,
+            gql_vars,
+            docs,
+            pre_script,
+            post_script,
+            resp_view,
+            modal_editor,
+            bulk_editor,
+        } = Inputs::new(window, cx);
 
         let mut app = Insomnia {
             host: std::sync::Arc::new(crate::platform::System),
@@ -164,6 +226,13 @@ impl Insomnia {
 
     /// Subscribe to the long-lived editors.
     pub(crate) fn wire(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.wire_theme(window, cx);
+        self.wire_request_inputs(window, cx);
+        self.wire_settings_inputs(window, cx);
+    }
+
+    /// Re-theme when the system appearance changes while auto theme is on.
+    fn wire_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.entity();
         let sub = window.observe_window_appearance(move |window, cx| {
             me.update(cx, |this, cx| {
@@ -173,6 +242,10 @@ impl Insomnia {
             });
         });
         self.subs.push(sub);
+    }
+
+    /// Editors and inputs of the request pane: URL, auth, bodies, key/value blanks, bulk and response filter.
+    fn wire_request_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for e in [
             &self.url,
             &self.auth_a,
@@ -240,6 +313,10 @@ impl Insomnia {
             }
         });
         self.subs.push(s);
+    }
+
+    /// Sidebar and dashboard filters, the certificate, gRPC, proxy and modal inputs.
+    fn wire_settings_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for e in [&self.filter, &self.dash_filter] {
             let s = cx.subscribe_in(e, window, |_this, _, ev: &InputEvent, _w, cx| {
                 if matches!(ev, InputEvent::Change) {

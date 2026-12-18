@@ -40,44 +40,12 @@ impl Insomnia {
         let env = self.env_value();
         let mut prepared = http::prepare(&r, &env);
         let mut pre_log: Vec<(char, String)> = vec![];
-        if !plugin_list.is_empty() {
-            let out = plugins::request_hooks(
-                &plugin_list,
-                script::request_json(
-                    &prepared.url,
-                    &prepared.method,
-                    &prepared.headers,
-                    &http::body_text(&prepared.body),
-                ),
-                env.clone(),
-            );
-            for l in &out.logs {
-                pre_log.push(('*', format!("[plugin] {l}")));
-            }
-            if let Some(e) = &out.error {
-                pre_log.push(('!', format!("[plugin] {e}")));
-            } else {
-                apply_request_json(&mut prepared, &out.request);
-                self.apply_env_diff(&env, &out.env);
-            }
-        }
-        if !r.pre_script.trim().is_empty() {
-            let input = serde_json::json!({ "request": script::request_json(&prepared.url, &prepared.method, &prepared.headers, &http::body_text(&prepared.body)), "environment": env });
-            let out = script::run(&r.pre_script, &input);
-            self.apply_env_diff(&env, &out.env);
-            script_timeline("pre-request", &out, &mut pre_log);
-            if let Some(e) = out.error {
-                let res = Response {
-                    error: Some(format!("Pre-request script error: {e}")),
-                    url: prepared.url.clone(),
-                    at: now_secs(),
-                    timeline: pre_log,
-                    ..Default::default()
-                };
-                self.on_response(id, res, window, cx);
-                return;
-            }
-            apply_request_json(&mut prepared, &out.request);
+        self.run_request_plugins(&plugin_list, &mut prepared, &env, &mut pre_log);
+        if !r.pre_script.trim().is_empty()
+            && let Some(res) = self.run_pre_script(&r.pre_script, &mut prepared, &env, &mut pre_log)
+        {
+            self.on_response(id, res, window, cx);
+            return;
         }
         let env_after_pre = self.env_value();
         let post_code = r.post_script.clone();
@@ -197,5 +165,65 @@ impl Insomnia {
             }
         })
         .detach();
+    }
+
+    /// Plugin request hooks: they may rewrite the request and the environment before it is sent.
+    fn run_request_plugins(
+        &mut self,
+        plugin_list: &[(String, String)],
+        prepared: &mut http::Prepared,
+        env: &serde_json::Value,
+        pre_log: &mut Vec<(char, String)>,
+    ) {
+        if plugin_list.is_empty() {
+            return;
+        }
+        let out = plugins::request_hooks(
+            plugin_list,
+            script::request_json(
+                &prepared.url,
+                &prepared.method,
+                &prepared.headers,
+                &http::body_text(&prepared.body),
+            ),
+            env.clone(),
+        );
+        for l in &out.logs {
+            pre_log.push(('*', format!("[plugin] {l}")));
+        }
+        if let Some(e) = &out.error {
+            pre_log.push(('!', format!("[plugin] {e}")));
+        } else {
+            apply_request_json(prepared, &out.request);
+            self.apply_env_diff(env, &out.env);
+        }
+    }
+
+    /// The pre-request script. Returns the response to show when the script fails, so nothing is sent.
+    fn run_pre_script(
+        &mut self,
+        code: &str,
+        prepared: &mut http::Prepared,
+        env: &serde_json::Value,
+        pre_log: &mut Vec<(char, String)>,
+    ) -> Option<Response> {
+        let input = serde_json::json!({
+            "request": script::request_json(&prepared.url, &prepared.method, &prepared.headers, &http::body_text(&prepared.body)),
+            "environment": env,
+        });
+        let out = script::run(code, &input);
+        self.apply_env_diff(env, &out.env);
+        script_timeline("pre-request", &out, pre_log);
+        if let Some(e) = out.error {
+            return Some(Response {
+                error: Some(format!("Pre-request script error: {e}")),
+                url: prepared.url.clone(),
+                at: now_secs(),
+                timeline: std::mem::take(pre_log),
+                ..Default::default()
+            });
+        }
+        apply_request_json(prepared, &out.request);
+        None
     }
 }

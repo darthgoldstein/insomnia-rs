@@ -1,6 +1,30 @@
 //! Screenshot scenes used by the debug capture hook.
 use super::*;
 
+/// Scenes that open a workspace before acting on it.
+#[cfg(feature = "screenshots")]
+const FLOW_SCENES: &[&str] = &[
+    "dashboard",
+    "get",
+    "post",
+    "plugin-demo",
+    "plugin-reset",
+    "image",
+    "script-demo",
+    "script-clear",
+];
+
+/// Scenes that act on the gRPC or WebSocket panes.
+#[cfg(feature = "screenshots")]
+const PROTOCOL_SCENES: &[&str] = &[
+    "tab-proto",
+    "tab-message",
+    "grpc-send",
+    "ws-connect",
+    "ws-send",
+    "ws-close",
+];
+
 impl Insomnia {
     /// Debug helper for offscreen screenshots: apply a named scene.
     #[cfg(feature = "screenshots")]
@@ -23,6 +47,19 @@ impl Insomnia {
                     .collect()
             })
             .unwrap_or_default();
+        if FLOW_SCENES.contains(&name) {
+            self.scene_flow(name, &reqs, window, cx);
+        } else if PROTOCOL_SCENES.contains(&name) {
+            self.scene_protocol(name, window, cx);
+        } else {
+            self.scene_panels(name, &reqs, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Scenes that open a workspace, select a request and send it, or change a request in place.
+    #[cfg(feature = "screenshots")]
+    fn scene_flow(&mut self, name: &str, reqs: &[String], window: &mut Window, cx: &mut Context<Self>) {
         match name {
             "dashboard" => self.go_dashboard(cx),
             "get" | "post" => {
@@ -113,6 +150,43 @@ impl Insomnia {
                     }
                 }
             }
+            _ => {}
+        }
+    }
+
+    /// gRPC and WebSocket scenes.
+    #[cfg(feature = "screenshots")]
+    fn scene_protocol(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        match name {
+            "tab-proto" => self.req_tab = ReqTab::Proto,
+            "tab-message" => self.req_tab = ReqTab::Body,
+            "grpc-send" => self.grpc_send(window, cx),
+            "ws-connect" => self.ws_toggle(window, cx),
+            "ws-send" => self.ws_send(cx),
+            "ws-close" => {
+                if let Some(id) = self.active_id()
+                    && self.ws_live(&id)
+                {
+                    self.ws_toggle(window, cx);
+                }
+            }
+            n if n.starts_with("git-commit:") => {
+                self.open_git(window, cx);
+                let dir = n["git-commit:".len()..].to_string();
+                self.git_inputs[0].update(cx, |s, cx| s.set_value(dir, window, cx));
+                self.git_inputs[1].update(cx, |s, cx| {
+                    s.set_value("Snapshot from insomnia-rs".to_string(), window, cx)
+                });
+                self.git_run("commit", window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// Tab, dialog, menu and theme scenes.
+    #[cfg(feature = "screenshots")]
+    fn scene_panels(&mut self, name: &str, reqs: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        match name {
             "params" => self.req_tab = ReqTab::Query,
             "headers" => self.req_tab = ReqTab::Headers,
             "auth" => self.req_tab = ReqTab::Auth,
@@ -189,27 +263,6 @@ impl Insomnia {
                 });
                 self.update_autocomplete(cx);
             }
-            "tab-proto" => self.req_tab = ReqTab::Proto,
-            "tab-message" => self.req_tab = ReqTab::Body,
-            "grpc-send" => self.grpc_send(window, cx),
-            "ws-connect" => self.ws_toggle(window, cx),
-            "ws-send" => self.ws_send(cx),
-            "ws-close" => {
-                if let Some(id) = self.active_id()
-                    && self.ws_live(&id)
-                {
-                    self.ws_toggle(window, cx);
-                }
-            }
-            n if n.starts_with("git-commit:") => {
-                self.open_git(window, cx);
-                let dir = n["git-commit:".len()..].to_string();
-                self.git_inputs[0].update(cx, |s, cx| s.set_value(dir, window, cx));
-                self.git_inputs[1].update(cx, |s, cx| {
-                    s.set_value("Snapshot from insomnia-rs".to_string(), window, cx)
-                });
-                self.git_run("commit", window, cx);
-            }
             "import" => self.modal = Some(Modal::Import),
             "about" => self.modal = Some(Modal::About),
             "code" => {
@@ -240,6 +293,5 @@ impl Insomnia {
             }
             _ => {}
         }
-        cx.notify();
     }
 }

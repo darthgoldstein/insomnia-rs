@@ -196,60 +196,11 @@ impl Insomnia {
         let id_more = id.clone();
         let id_drag = id.clone();
         let id_drop = id.clone();
-        let id_toggle = id.clone();
 
-        // toggle chevron (w-4 h-4) for folders, spacer otherwise
         let expanded = it.expanded || !filter.is_empty();
-        let toggle: AnyElement = if is_folder {
-            div()
-                .id(("toggle", n))
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(sp(4.))
-                .text_size(fs_xs())
-                .text_color(p.text.opacity(0.8))
-                .hover(move |s| s.text_color(p.text))
-                .child(icon(
-                    if expanded { Ic::ChevronDown } else { Ic::ChevronRight },
-                    px(8.25),
-                ))
-                .on_click(cx.listener(move |this, _, w, cx| {
-                    cx.stop_propagation();
-                    this.run_action(MenuAction::ItemToggle(id_toggle.clone()), w, cx)
-                }))
-                .into_any_element()
-        } else {
-            div().flex_none().size(sp(4.)).into_any_element()
-        };
-
-        let lead: AnyElement = if is_folder {
-            div()
-                .flex_none()
-                .w(sp(5.))
-                .text_color(p.text.opacity(0.8))
-                .child(icon(if it.expanded { Ic::FolderOpen } else { Ic::Folder }, px(8.25)))
-                .into_any_element()
-        } else {
-            let m = it.req().map(|r| r.badge()).unwrap_or_default();
-            let (bg, fg) = p.method_pill(&m);
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .w(sp(10.))
-                .h(px(14.))
-                .rounded(px(1.4))
-                .border_1()
-                .border_color(p.hl_sm)
-                .bg(bg)
-                .text_color(fg)
-                .text_size(rem(0.65))
-                .child(method_label(&m))
-                .into_any_element()
-        };
+        let toggle = Self::tree_toggle(p, n, id.clone(), expanded, is_folder, cx);
+        let badge = it.req().map(|r| r.badge()).unwrap_or_default();
+        let lead = tree_lead(p, is_folder, it.expanded, &badge);
 
         let row = div()
             .id(("item", n))
@@ -341,5 +292,65 @@ impl Insomnia {
                     })),
             );
         row.into_any_element()
+    }
+
+    /// Chevron that expands or collapses a folder. Files get an empty spacer of the same width.
+    fn tree_toggle(
+        p: Pal,
+        n: usize,
+        id: String,
+        expanded: bool,
+        is_folder: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if !is_folder {
+            return div().flex_none().size(sp(4.)).into_any_element();
+        }
+        let chevron = if expanded { Ic::ChevronDown } else { Ic::ChevronRight };
+        div()
+            .id(("toggle", n))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(sp(4.))
+            .text_size(fs_xs())
+            .text_color(p.text.opacity(0.8))
+            .hover(move |s| s.text_color(p.text))
+            .child(icon(chevron, px(8.25)))
+            .on_click(cx.listener(move |this, _, w, cx| {
+                cx.stop_propagation();
+                this.run_action(MenuAction::ItemToggle(id.clone()), w, cx)
+            }))
+            .into_any_element()
+    }
+}
+
+/// The leading icon of a tree row: a folder icon, or the request's method badge.
+fn tree_lead(p: Pal, is_folder: bool, folder_open: bool, badge: &str) -> AnyElement {
+    if is_folder {
+        div()
+            .flex_none()
+            .w(sp(5.))
+            .text_color(p.text.opacity(0.8))
+            .child(icon(if folder_open { Ic::FolderOpen } else { Ic::Folder }, px(8.25)))
+            .into_any_element()
+    } else {
+        let (bg, fg) = p.method_pill(badge);
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .w(sp(10.))
+            .h(px(14.))
+            .rounded(px(1.4))
+            .border_1()
+            .border_color(p.hl_sm)
+            .bg(bg)
+            .text_color(fg)
+            .text_size(rem(0.65))
+            .child(method_label(badge))
+            .into_any_element()
     }
 }

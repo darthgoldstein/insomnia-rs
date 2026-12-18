@@ -3,6 +3,94 @@ use super::*;
 
 mod sidebar;
 
+/// A draggable divider. Vertical dividers separate columns; horizontal ones separate rows.
+fn divider(
+    p: Pal,
+    ids: (&'static str, &'static str),
+    vertical: bool,
+    drag: Drag,
+    cx: &mut Context<Insomnia>,
+) -> impl IntoElement {
+    let (id, hit) = ids;
+    let line = div().id(id).flex_none().bg(p.hl_md).relative();
+    let line = if vertical {
+        line.w(px(1.)).h_full()
+    } else {
+        line.h(px(1.)).w_full()
+    };
+    let grab = div().id(hit).absolute();
+    let grab = if vertical {
+        grab.left(px(-3.)).w(px(7.)).h_full().cursor_col_resize()
+    } else {
+        grab.top(px(-3.)).h(px(7.)).w_full().cursor_row_resize()
+    };
+    line.child(grab.on_mouse_down(
+        MouseButton::Left,
+        cx.listener(move |this, _: &MouseDownEvent, _w, cx| {
+            this.drag = Some(drag);
+            cx.notify();
+        }),
+    ))
+}
+
+/// The request and response panes, side by side or stacked, split at `ratio`.
+fn split_panes(
+    p: Pal,
+    horizontal: bool,
+    ratio: f32,
+    request: AnyElement,
+    response: AnyElement,
+    cx: &mut Context<Insomnia>,
+) -> AnyElement {
+    if horizontal {
+        h_flex()
+            .size_full()
+            .child(
+                div()
+                    .w(relative(ratio))
+                    .h_full()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .bg(p.panel)
+                    .child(request),
+            )
+            .child(divider(p, ("pane-split", "pane-split-hit"), true, Drag::Pane, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .bg(p.panel)
+                    .child(response),
+            )
+            .into_any_element()
+    } else {
+        v_flex()
+            .size_full()
+            .child(
+                div()
+                    .h(relative(ratio))
+                    .w_full()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .bg(p.panel)
+                    .child(request),
+            )
+            .child(divider(p, ("pane-split-v", "pane-split-v-hit"), false, Drag::Pane, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .w_full()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .bg(p.panel)
+                    .child(response),
+            )
+            .into_any_element()
+    }
+}
+
 impl Insomnia {
     #[allow(
         clippy::expect_used,
@@ -21,105 +109,12 @@ impl Insomnia {
         let tabstrip = self.render_tab_strip(&ws, cx);
         let pane_header = self.render_pane_header(&ws, cx);
         let sidebar = self.render_sidebar(&ws, window, cx);
-        let request = self.render_request_pane(window, cx);
-        let response = self.render_response_pane(window, cx);
-        let has_req = self.active_id().is_some();
-
-        let handle_h = div()
-            .id("pane-split")
-            .w(px(1.))
-            .h_full()
-            .flex_none()
-            .bg(p.hl_md)
-            .relative()
-            .child(
-                div()
-                    .id("pane-split-hit")
-                    .absolute()
-                    .left(px(-3.))
-                    .w(px(7.))
-                    .h_full()
-                    .cursor_col_resize()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _: &MouseDownEvent, _w, cx| {
-                            this.drag = Some(Drag::Pane);
-                            cx.notify();
-                        }),
-                    ),
-            );
-        let handle_v = div()
-            .id("pane-split-v")
-            .h(px(1.))
-            .w_full()
-            .flex_none()
-            .bg(p.hl_md)
-            .relative()
-            .child(
-                div()
-                    .id("pane-split-v-hit")
-                    .absolute()
-                    .top(px(-3.))
-                    .h(px(7.))
-                    .w_full()
-                    .cursor_row_resize()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, _: &MouseDownEvent, _w, cx| {
-                            this.drag = Some(Drag::Pane);
-                            cx.notify();
-                        }),
-                    ),
-            );
-
-        let panes = if !has_req {
+        let request = self.render_request_pane(window, cx).into_any_element();
+        let response = self.render_response_pane(window, cx).into_any_element();
+        let panes = if self.active_id().is_none() {
             div().size_full().bg(p.panel).child(request).into_any_element()
-        } else if horizontal {
-            h_flex()
-                .size_full()
-                .child(
-                    div()
-                        .w(relative(ratio))
-                        .h_full()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .bg(p.panel)
-                        .child(request),
-                )
-                .child(handle_h)
-                .child(
-                    div()
-                        .flex_1()
-                        .h_full()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .bg(p.panel)
-                        .child(response),
-                )
-                .into_any_element()
         } else {
-            v_flex()
-                .size_full()
-                .child(
-                    div()
-                        .h(relative(ratio))
-                        .w_full()
-                        .min_h_0()
-                        .overflow_hidden()
-                        .bg(p.panel)
-                        .child(request),
-                )
-                .child(handle_v)
-                .child(
-                    div()
-                        .flex_1()
-                        .w_full()
-                        .min_h_0()
-                        .overflow_hidden()
-                        .bg(p.panel)
-                        .child(response),
-                )
-                .into_any_element()
+            split_panes(p, horizontal, ratio, request, response, cx)
         };
 
         v_flex().size_full().child(tabstrip).child(pane_header).child(
@@ -127,31 +122,14 @@ impl Insomnia {
                 .flex_1()
                 .min_h_0()
                 .when(self.sidebar_visible, |d| {
-                    d.child(div().w(px(sw)).h_full().flex_none().child(sidebar)).child(
-                        div()
-                            .id("sidebar-split")
-                            .w(px(1.))
-                            .h_full()
-                            .flex_none()
-                            .bg(p.hl_md)
-                            .relative()
-                            .child(
-                                div()
-                                    .id("sidebar-split-hit")
-                                    .absolute()
-                                    .left(px(-3.))
-                                    .w(px(7.))
-                                    .h_full()
-                                    .cursor_col_resize()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|this, _: &MouseDownEvent, _w, cx| {
-                                            this.drag = Some(Drag::Sidebar);
-                                            cx.notify();
-                                        }),
-                                    ),
-                            ),
-                    )
+                    d.child(div().w(px(sw)).h_full().flex_none().child(sidebar))
+                        .child(divider(
+                            p,
+                            ("sidebar-split", "sidebar-split-hit"),
+                            true,
+                            Drag::Sidebar,
+                            cx,
+                        ))
                 })
                 .child(div().flex_1().min_w_0().h_full().child(panes)),
         )

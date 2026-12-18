@@ -14,28 +14,7 @@ impl Insomnia {
     ) -> impl IntoElement + use<> {
         let p = self.pal;
         let Some(req) = self.active_req().cloned() else {
-            // EmptyStatePane
-            return v_flex()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(pad_md())
-                .bg(p.panel)
-                .text_color(p.muted)
-                .child(logo(&p))
-                .child(
-                    v_flex()
-                        .gap(sp(2.))
-                        .text_size(fs_sm())
-                        .child(shortcut_row("Send Request", "⌘ ↵", &p))
-                        .child(shortcut_row("New Request", "⌘ N", &p))
-                        .child(shortcut_row("New Folder", "⇧ ⌘ N", &p))
-                        .child(shortcut_row("Focus URL Bar", "⌘ L", &p))
-                        .child(shortcut_row("Duplicate Request", "⌘ D", &p))
-                        .child(shortcut_row("Toggle Sidebar", "⌘ \\", &p))
-                        .child(shortcut_row("Preferences", "⌘ ,", &p)),
-                )
-                .into_any_element();
+            return empty_request_pane(p);
         };
         let id = self.active_id().unwrap_or_default();
         let sending = self.sending.contains(&id);
@@ -49,204 +28,11 @@ impl Insomnia {
         let (danger_bg, danger_fg, pill_bg, pill_fg) =
             (p.danger.opacity(0.18), p.danger, p.accent.opacity(0.18), p.accent);
         let proto = req.proto;
-        let method_el: AnyElement = match proto {
-            ReqProto::Http => div()
-                .id("method")
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(sp(1.))
-                .px(sp(1.))
-                .h(sp(7.))
-                .rounded(px(1.4))
-                .cursor_pointer()
-                .text_size(rem(1.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.method_color(&req.method))
-                .hover(move |s| s.bg(p.hl_xs))
-                .child(req.method.clone())
-                .child(icon(Ic::CaretDown, fs_xs()))
-                .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
-                    let cur = this.active_req().map(|r| r.method.clone()).unwrap_or_default();
-                    let items = METHODS
-                        .iter()
-                        .map(|m| MenuItemDef::new(*m, MenuAction::SetMethod(m.to_string())).checked(*m == cur))
-                        .collect();
-                    this.open_menu(
-                        point(ev.position().x - px(20.), ev.position().y + px(14.)),
-                        items,
-                        150.0,
-                        cx,
-                    );
-                }))
-                .into_any_element(),
-            ReqProto::Ws => div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .px(sp(2.))
-                .h(sp(7.))
-                .text_size(rem(1.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.method_color("WS"))
-                .child("WS")
-                .into_any_element(),
-            ReqProto::Grpc => {
-                let sel = self
-                    .grpc_methods()
-                    .into_iter()
-                    .find(|m| m.path == req.grpc_method)
-                    .map(|m| m.label);
-                div()
-                    .id("grpc-method")
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(sp(1.))
-                    .px(sp(1.))
-                    .h(sp(7.))
-                    .rounded(px(1.4))
-                    .cursor_pointer()
-                    .text_size(rem(1.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if sel.is_some() { p.method_color("GRPC") } else { p.muted })
-                    .hover(move |s| s.bg(p.hl_xs))
-                    .child(sel.unwrap_or_else(|| "Select method".to_string()))
-                    .child(icon(Ic::CaretDown, fs_xs()))
-                    .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
-                        let cur = this.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default();
-                        let items: Vec<MenuItemDef> = this
-                            .grpc_methods()
-                            .iter()
-                            .enumerate()
-                            .map(|(i, m)| {
-                                MenuItemDef::new(
-                                    format!("{}{}", m.label, if m.server_streaming { " ⇣" } else { "" }),
-                                    MenuAction::GrpcSelect(i),
-                                )
-                                .checked(m.path == cur)
-                            })
-                            .collect();
-                        if items.is_empty() {
-                            this.req_tab = ReqTab::Proto;
-                            cx.notify();
-                        } else {
-                            this.open_menu(
-                                point(ev.position().x - px(20.), ev.position().y + px(14.)),
-                                items,
-                                240.0,
-                                cx,
-                            );
-                        }
-                    }))
-                    .into_any_element()
-            }
-        };
+        let method_el = self.request_method(p, &req, proto, cx);
         let ws_live = self.ws_live(&id);
         let ws_connecting = ws_live && !self.ws_open(&id);
         let grpc_busy = self.grpc_busy.contains(&id);
-        let send_el: AnyElement = match proto {
-            ReqProto::Http => h_flex()
-                .self_stretch()
-                .flex_none()
-                .child(if sending {
-                    div()
-                        .id("send")
-                        .flex()
-                        .items_center()
-                        .px(pad_md())
-                        .bg(p.danger)
-                        .text_color(p.accent_text)
-                        .cursor_pointer()
-                        .child("Cancel")
-                        .on_click(cx.listener(|this, _, _w, cx| this.cancel_send(cx)))
-                        .into_any_element()
-                } else {
-                    div()
-                        .id("send")
-                        .flex()
-                        .items_center()
-                        .px(pad_md())
-                        .bg(p.accent)
-                        .text_color(p.accent_text)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
-                        .child("Send")
-                        .on_click(cx.listener(|this, _, w, cx| this.send(w, cx)))
-                        .into_any_element()
-                })
-                .child(
-                    div()
-                        .id("send-menu")
-                        .flex()
-                        .items_center()
-                        .px(sp(1.))
-                        .bg(p.accent)
-                        .text_color(p.accent_text)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
-                        .child(icon(Ic::CaretDown, fs_sm()))
-                        .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
-                            let mut items = vec![
-                                MenuItemDef::new("Send Now", MenuAction::SendNow),
-                                MenuItemDef::new("Send After Delay…", MenuAction::SendDelay),
-                            ];
-                            if this.repeat_secs.is_some() {
-                                items.push(MenuItemDef::new("Stop Repeating", MenuAction::StopRepeat).danger());
-                            } else {
-                                items.push(MenuItemDef::new("Repeat on Interval…", MenuAction::SendRepeat));
-                            }
-                            items.push(MenuItemDef::new("Generate Client Code", MenuAction::GenerateCode).sep());
-                            items.push(MenuItemDef::new("Copy as cURL", MenuAction::CopyCurl));
-                            this.open_menu(
-                                point(ev.position().x - px(160.), ev.position().y + px(14.)),
-                                items,
-                                220.0,
-                                cx,
-                            );
-                        })),
-                )
-                .into_any_element(),
-            ReqProto::Ws => h_flex()
-                .self_stretch()
-                .flex_none()
-                .child(
-                    div()
-                        .id("send")
-                        .flex()
-                        .items_center()
-                        .px(pad_md())
-                        .bg(if ws_live { p.danger } else { p.accent })
-                        .text_color(p.accent_text)
-                        .cursor_pointer()
-                        .child(if ws_connecting {
-                            "Cancel"
-                        } else if ws_live {
-                            "Disconnect"
-                        } else {
-                            "Connect"
-                        })
-                        .on_click(cx.listener(|this, _, w, cx| this.ws_toggle(w, cx))),
-                )
-                .into_any_element(),
-            ReqProto::Grpc => h_flex()
-                .self_stretch()
-                .flex_none()
-                .child(
-                    div()
-                        .id("send")
-                        .flex()
-                        .items_center()
-                        .px(pad_md())
-                        .bg(p.accent)
-                        .text_color(p.accent_text)
-                        .when(grpc_busy, |d| d.opacity(0.6))
-                        .cursor_pointer()
-                        .child(if grpc_busy { "Calling…" } else { "Send" })
-                        .on_click(cx.listener(|this, _, w, cx| this.grpc_send(w, cx))),
-                )
-                .into_any_element(),
-        };
+        let send_el = self.request_send(p, proto, sending, (ws_live, ws_connecting), grpc_busy, cx);
 
         let url_bar = self.request_url_bar(p, method_el, send_el, (danger_bg, danger_fg, pill_bg, pill_fg), cx);
         let (tabs, content) = self.request_tabs(
@@ -375,4 +161,237 @@ impl Insomnia {
             .with_priority(10)
         })
     }
+    fn request_method(&mut self, p: Pal, req: &RequestData, proto: ReqProto, cx: &mut Context<Self>) -> AnyElement {
+        match proto {
+            ReqProto::Http => div()
+                .id("method")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(sp(1.))
+                .px(sp(1.))
+                .h(sp(7.))
+                .rounded(px(1.4))
+                .cursor_pointer()
+                .text_size(rem(1.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.method_color(&req.method))
+                .hover(move |s| s.bg(p.hl_xs))
+                .child(req.method.clone())
+                .child(icon(Ic::CaretDown, fs_xs()))
+                .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                    let cur = this.active_req().map(|r| r.method.clone()).unwrap_or_default();
+                    let items = METHODS
+                        .iter()
+                        .map(|m| MenuItemDef::new(*m, MenuAction::SetMethod(m.to_string())).checked(*m == cur))
+                        .collect();
+                    this.open_menu(
+                        point(ev.position().x - px(20.), ev.position().y + px(14.)),
+                        items,
+                        150.0,
+                        cx,
+                    );
+                }))
+                .into_any_element(),
+            ReqProto::Ws => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .px(sp(2.))
+                .h(sp(7.))
+                .text_size(rem(1.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.method_color("WS"))
+                .child("WS")
+                .into_any_element(),
+            ReqProto::Grpc => {
+                let sel = self
+                    .grpc_methods()
+                    .into_iter()
+                    .find(|m| m.path == req.grpc_method)
+                    .map(|m| m.label);
+                div()
+                    .id("grpc-method")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(sp(1.))
+                    .px(sp(1.))
+                    .h(sp(7.))
+                    .rounded(px(1.4))
+                    .cursor_pointer()
+                    .text_size(rem(1.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(if sel.is_some() { p.method_color("GRPC") } else { p.muted })
+                    .hover(move |s| s.bg(p.hl_xs))
+                    .child(sel.unwrap_or_else(|| "Select method".to_string()))
+                    .child(icon(Ic::CaretDown, fs_xs()))
+                    .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                        let cur = this.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default();
+                        let items: Vec<MenuItemDef> = this
+                            .grpc_methods()
+                            .iter()
+                            .enumerate()
+                            .map(|(i, m)| {
+                                MenuItemDef::new(
+                                    format!("{}{}", m.label, if m.server_streaming { " ⇣" } else { "" }),
+                                    MenuAction::GrpcSelect(i),
+                                )
+                                .checked(m.path == cur)
+                            })
+                            .collect();
+                        if items.is_empty() {
+                            this.req_tab = ReqTab::Proto;
+                            cx.notify();
+                        } else {
+                            this.open_menu(
+                                point(ev.position().x - px(20.), ev.position().y + px(14.)),
+                                items,
+                                240.0,
+                                cx,
+                            );
+                        }
+                    }))
+                    .into_any_element()
+            }
+        }
+    }
+
+    fn request_send(
+        &mut self,
+        p: Pal,
+        proto: ReqProto,
+        sending: bool,
+        (ws_live, ws_connecting): (bool, bool),
+        grpc_busy: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match proto {
+            ReqProto::Http => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(if sending {
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.danger)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .child("Cancel")
+                        .on_click(cx.listener(|this, _, _w, cx| this.cancel_send(cx)))
+                        .into_any_element()
+                } else {
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
+                        .child("Send")
+                        .on_click(cx.listener(|this, _, w, cx| this.send(w, cx)))
+                        .into_any_element()
+                })
+                .child(
+                    div()
+                        .id("send-menu")
+                        .flex()
+                        .items_center()
+                        .px(sp(1.))
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
+                        .child(icon(Ic::CaretDown, fs_sm()))
+                        .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                            let mut items = vec![
+                                MenuItemDef::new("Send Now", MenuAction::SendNow),
+                                MenuItemDef::new("Send After Delay…", MenuAction::SendDelay),
+                            ];
+                            if this.repeat_secs.is_some() {
+                                items.push(MenuItemDef::new("Stop Repeating", MenuAction::StopRepeat).danger());
+                            } else {
+                                items.push(MenuItemDef::new("Repeat on Interval…", MenuAction::SendRepeat));
+                            }
+                            items.push(MenuItemDef::new("Generate Client Code", MenuAction::GenerateCode).sep());
+                            items.push(MenuItemDef::new("Copy as cURL", MenuAction::CopyCurl));
+                            this.open_menu(
+                                point(ev.position().x - px(160.), ev.position().y + px(14.)),
+                                items,
+                                220.0,
+                                cx,
+                            );
+                        })),
+                )
+                .into_any_element(),
+            ReqProto::Ws => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(if ws_live { p.danger } else { p.accent })
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .child(if ws_connecting {
+                            "Cancel"
+                        } else if ws_live {
+                            "Disconnect"
+                        } else {
+                            "Connect"
+                        })
+                        .on_click(cx.listener(|this, _, w, cx| this.ws_toggle(w, cx))),
+                )
+                .into_any_element(),
+            ReqProto::Grpc => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .when(grpc_busy, |d| d.opacity(0.6))
+                        .cursor_pointer()
+                        .child(if grpc_busy { "Calling…" } else { "Send" })
+                        .on_click(cx.listener(|this, _, w, cx| this.grpc_send(w, cx))),
+                )
+                .into_any_element(),
+        }
+    }
+}
+
+/// Shown when no request is selected: the keyboard shortcut list.
+fn empty_request_pane(p: Pal) -> AnyElement {
+    v_flex()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap(pad_md())
+        .bg(p.panel)
+        .text_color(p.muted)
+        .child(logo(&p))
+        .child(
+            v_flex()
+                .gap(sp(2.))
+                .text_size(fs_sm())
+                .child(shortcut_row("Send Request", "⌘ ↵", &p))
+                .child(shortcut_row("New Request", "⌘ N", &p))
+                .child(shortcut_row("New Folder", "⇧ ⌘ N", &p))
+                .child(shortcut_row("Focus URL Bar", "⌘ L", &p))
+                .child(shortcut_row("Duplicate Request", "⌘ D", &p))
+                .child(shortcut_row("Toggle Sidebar", "⌘ \\", &p))
+                .child(shortcut_row("Preferences", "⌘ ,", &p)),
+        )
+        .into_any_element()
 }
