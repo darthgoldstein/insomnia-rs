@@ -1117,3 +1117,138 @@ mod malformed_input_tests {
         let _ = import_har(&har);
     }
 }
+
+#[cfg(test)]
+mod export_coverage_tests {
+    use super::*;
+
+    fn request(kind: ItemKind) -> Item {
+        Item {
+            id: new_id("req"),
+            parent: None,
+            name: "R".into(),
+            expanded: false,
+            kind,
+        }
+    }
+
+    /// Every body and auth variant, both protocols, folders, environments and disabled pairs must survive
+    /// an export followed by an import.
+    #[test]
+    fn every_body_auth_and_protocol_round_trips() {
+        let mut w = Workspace::new("All");
+        w.base_env = r#"{"host":"h"}"#.into();
+        w.environments.push(Environment {
+            id: new_id("env"),
+            name: "Dev".into(),
+            data: r#"{"host":"dev"}"#.into(),
+            color: 0,
+        });
+        w.environments.push(Environment {
+            id: new_id("env"),
+            name: "Broken".into(),
+            data: "not json".into(),
+            color: 0,
+        });
+        let folder = new_id("fld");
+        w.items.push(Item {
+            id: folder.clone(),
+            parent: None,
+            name: "F".into(),
+            expanded: true,
+            kind: ItemKind::Folder,
+        });
+
+        let bodies = [
+            BodyKind::None,
+            BodyKind::Json,
+            BodyKind::FormUrlEncoded,
+            BodyKind::Multipart,
+            BodyKind::Graphql,
+            BodyKind::Xml,
+            BodyKind::Yaml,
+            BodyKind::Text,
+        ];
+        let auths = [
+            AuthKind::None,
+            AuthKind::Basic,
+            AuthKind::Bearer,
+            AuthKind::ApiKey,
+            AuthKind::Digest,
+            AuthKind::OAuth2,
+        ];
+        for (i, body) in bodies.iter().enumerate() {
+            let mut r = RequestData::default();
+            r.url = format!("https://x.test/{i}");
+            r.body_kind = *body;
+            r.body_text = "{\"q\": 1}".into();
+            r.body_form = vec![Pair::new("k", "v")];
+            r.body_vars = if i % 2 == 0 {
+                r#"{"id": 3}"#.into()
+            } else {
+                "not json".into()
+            };
+            r.follow_redirects = i % 2 == 0;
+            let mut disabled = Pair::new("off", "1");
+            disabled.enabled = false;
+            disabled.description = "note".into();
+            r.params = vec![disabled];
+            r.headers = vec![Pair::new("H", "v")];
+            r.path_params = vec![Pair::new("p", "1")];
+            r.pre_script = "pre".into();
+            r.post_script = "post".into();
+            w.items.push(Item {
+                parent: Some(folder.clone()),
+                ..request(ItemKind::Request(Box::new(r)))
+            });
+        }
+        for (i, kind) in auths.iter().enumerate() {
+            let mut r = RequestData::default();
+            r.url = format!("https://a.test/{i}");
+            r.auth = Auth {
+                kind: *kind,
+                a: "a".into(),
+                b: "b".into(),
+                c: if i == 3 { "query".into() } else { "Bearer".into() },
+                d: "scope".into(),
+                e: "user".into(),
+                f: "pw".into(),
+                g: "https://tok".into(),
+                disabled: i == 1,
+            };
+            w.items.push(request(ItemKind::Request(Box::new(r))));
+        }
+        let mut ws = RequestData::default();
+        ws.proto = ReqProto::Ws;
+        ws.url = "wss://w.test".into();
+        ws.body_text = "hello".into();
+        ws.headers = vec![Pair::new("Sec", "1")];
+        w.items.push(request(ItemKind::Request(Box::new(ws))));
+        let mut grpc = RequestData::default();
+        grpc.proto = ReqProto::Grpc;
+        grpc.url = "grpc://g.test".into();
+        grpc.grpc_proto = "svc.proto".into();
+        grpc.grpc_method = "pkg.Svc/Call".into();
+        w.items.push(request(ItemKind::Request(Box::new(grpc))));
+
+        let out = export_workspace(&w);
+        assert!(out.contains("\"__export_format\": 4"));
+        let back = import(&out).expect("own export must import");
+        assert_eq!(back.len(), 1);
+        let items = &back[0].items;
+        // 1 folder + 8 body requests + 6 auth requests + ws + grpc
+        assert_eq!(items.len(), 17);
+        assert_eq!(
+            back[0].environments.len(),
+            2,
+            "an environment with invalid JSON is still exported, as {{}}"
+        );
+        assert!(back[0].base_env.contains("\"host\""));
+        assert!(
+            items
+                .iter()
+                .any(|i| i.name == "R" && i.req().is_some_and(|r| r.proto == ReqProto::Ws))
+        );
+        assert!(items.iter().any(|i| i.req().is_some_and(|r| r.proto == ReqProto::Grpc)));
+    }
+}

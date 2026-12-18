@@ -142,7 +142,8 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [x] Baseline measured (nightly-2026-12-16, `cargo llvm-cov --summary-only`, 79 tests). Correction: earlier notes quoted the **Regions** column (24.17%, 36.30%). The gated **Lines** figure is **31.07%** at `e577ae3` and **31.84%** at `fb395a0`; the CI floor was wrongly set at 36 and failed.
       Latest per file (line coverage): app/helpers 97.4 · codegen 95.1 · mock 95.7 · model 88.6 · script 87.5 · ws 84.9 · grpc 85.5 ·
       plugins 78.6 · io 70.1 · http 68.0 · ui 29.9 · app 0 · views 0 · overlays 0 · icons 0 · main 0.
-      - [x] CI floor set at the baseline: the `coverage` job runs `cargo llvm-cov --fail-under-lines 31` (line coverage). Ratchet it up each PR until 100%.
+      - [x] CI floor set at the measured line coverage: the `coverage` job runs `cargo llvm-cov --fail-under-lines 36` (line coverage, 36.33% at this commit). Ratchet it up each PR until 100%.
+      - Session note: 7,100 lines are uncovered. About 6,000 of them are gpui view code (`app.rs` 2,374, `views.rs` 2,552, `overlays.rs` 1,009, `main.rs` 100, `ui.rs` 391 of 558, `icons.rs` now covered). Pure-logic misses are now ~1,000 lines, mostly `http.rs` (`prepare`, `from_curl`, `json_filter`, `authorize_in_browser`), `io.rs` (insomnia/postman importers), `model.rs`, `grpc.rs`, `plugins.rs`. 100% needs the gpui test harness of Phase 3.2/3.4 first.
 - [ ] Use `#[cfg_attr(coverage_nightly, coverage(off))]` (nightly) or `// LCOV_EXCL_*` only for: `main()` bootstrap,
       pure `render()` bodies that cannot execute headless, and OS-prompt glue — each with a one-line justification.
 - [ ] Fix test-macro shadowing: `use super::*` in modules that import `gpui::*` pulls gpui's `test` attribute into scope and breaks

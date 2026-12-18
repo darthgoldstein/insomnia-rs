@@ -77,3 +77,44 @@ pub fn icon(ic: Ic, size: Pixels) -> Div {
         .line_height(size)
         .child(ic.ch().to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Ic, icon};
+    use gpui::px;
+
+    /// Every glyph maps to a non-empty character, and the icon box builds at a given size.
+    #[test]
+    fn every_glyph_has_a_character_and_builds_a_box() {
+        let all = [
+            Ic::Plus,
+            Ic::ChevronRight,
+            Ic::ChevronDown,
+            Ic::ChevronLeft,
+            Ic::Folder,
+            Ic::FolderOpen,
+            Ic::Close,
+            Ic::CookieBite,
+            Ic::Ellipsis,
+            Ic::Gear,
+            Ic::ArrowIn,
+            Ic::Trash,
+            Ic::CaretDown,
+            Ic::Code,
+            Ic::ToggleOn,
+            Ic::ToggleOff,
+            Ic::Check,
+            Ic::Info,
+            Ic::Cloud,
+            Ic::GripVertical,
+            Ic::Square,
+            Ic::SquareCheck,
+            Ic::Lock,
+        ];
+        for ic in all {
+            assert!(ic.ch() as u32 > 0);
+            let _ = icon(ic, px(12.0));
+        }
+        assert_eq!(Ic::Plus.ch(), '+');
+    }
+}
