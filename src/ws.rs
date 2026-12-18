@@ -214,4 +214,84 @@ mod tests {
             c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
         );
     }
+
+    fn wait_for_log(c: &WsConn, found: impl Fn(&[(Dir, String)]) -> bool) -> Vec<(Dir, String)> {
+        for _ in 0..100 {
+            let log = c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+            if found(&log) {
+                return log;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("condition never reached");
+    }
+
+    fn serve_once(script: impl FnOnce(tungstenite::WebSocket<std::net::TcpStream>) + Send + 'static) -> u16 {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            script(tungstenite::accept(s).unwrap());
+        });
+        port
+    }
+
+    fn mentions(log: &[(Dir, String)], text: &str) -> bool {
+        log.iter().any(|(_, m)| m.contains(text))
+    }
+
+    #[test]
+    fn invalid_urls_are_logged_and_the_thread_ends() {
+        let (wake, _woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect("not a url".into(), vec![], wake);
+        wait_for_log(&c, |log| mentions(log, "Invalid URL"));
+        assert!(!c.open.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn refused_connections_are_logged() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (wake, _woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        wait_for_log(&c, |log| mentions(log, "Connection failed"));
+    }
+
+    #[test]
+    fn binary_frames_and_close_reasons_are_logged() {
+        let port = serve_once(|mut ws| {
+            ws.send(Message::binary(vec![1, 2, 3])).unwrap();
+            ws.send(Message::Ping(vec![9].into())).unwrap();
+            ws.close(Some(tungstenite::protocol::CloseFrame {
+                code: tungstenite::protocol::frame::coding::CloseCode::Normal,
+                reason: "bye".into(),
+            }))
+            .ok();
+            while ws.read().is_ok() {}
+        });
+        let (wake, _woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        wait_for_log(&c, |log| mentions(log, "Closed by server: bye"));
+        let log = wait_for_log(&c, |log| mentions(log, "3 bytes binary"));
+        assert!(log.iter().any(|(_, m)| m.starts_with("Connected")));
+        drop(c);
+    }
+
+    #[test]
+    fn a_close_without_a_reason_is_logged_plainly() {
+        let port = serve_once(|mut ws| {
+            ws.close(None).ok();
+            while ws.read().is_ok() {}
+        });
+        let (wake, _woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        wait_for_log(&c, |log| log.iter().any(|(_, m)| m == "Closed by server"));
+    }
+
+    #[test]
+    fn a_dropped_socket_is_logged_as_an_error() {
+        let port = serve_once(drop);
+        let (wake, _woken) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        wait_for_log(&c, |log| log.iter().any(|(d, _)| matches!(d, Dir::Err)));
+    }
 }

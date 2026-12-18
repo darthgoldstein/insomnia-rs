@@ -2,6 +2,7 @@
 //! `insomnia` object that mirrors the common parts of Insomnia's scripting API.
 use boa_engine::{Context, Source};
 use serde_json::{Value, json};
+use std::sync::mpsc::RecvTimeoutError;
 
 #[derive(Debug, Default)]
 pub struct ScriptOut {
@@ -122,26 +123,27 @@ pub fn run(code: &str, input: &Value) -> ScriptOut {
 fn run_with_timeout(code: &str, input: &Value, limit: std::time::Duration) -> ScriptOut {
     let (code, input) = (code.to_string(), input.clone());
     let (tx, rx) = std::sync::mpsc::channel();
+    // A failed spawn drops the sender, which reads as a crashed worker.
     let spawned = std::thread::Builder::new()
         .stack_size(256 * 1024 * 1024)
         .spawn(move || {
             // The receiver may have given up already; that's fine.
             let _ = tx.send(run_inner(&code, &input));
         });
-    if spawned.is_err() {
-        return ScriptOut {
-            error: Some("script engine crashed".into()),
-            ..Default::default()
-        };
-    }
-    match rx.recv_timeout(limit) {
+    let received = spawned.map_or(Err(RecvTimeoutError::Disconnected), |_| rx.recv_timeout(limit));
+    outcome(received, limit)
+}
+
+/// Turn what the worker thread delivered into a script result.
+fn outcome(received: Result<ScriptOut, RecvTimeoutError>, limit: std::time::Duration) -> ScriptOut {
+    match received {
         Ok(out) => out,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => ScriptOut {
+        Err(RecvTimeoutError::Timeout) => ScriptOut {
             error: Some(format!("script timed out after {} s", limit.as_secs_f32())),
             ..Default::default()
         },
-        // The worker panicked before sending a result.
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => ScriptOut {
+        // The worker panicked or never started, so it sent nothing.
+        Err(RecvTimeoutError::Disconnected) => ScriptOut {
             error: Some("script engine crashed".into()),
             ..Default::default()
         },
@@ -169,42 +171,44 @@ fn run_inner(code: &str, input: &Value) -> ScriptOut {
     ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
     ctx.runtime_limits_mut().set_recursion_limit(256);
     match ctx.eval(Source::from_bytes(src.as_bytes())) {
-        Ok(v) => {
-            let s = v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default();
-            match serde_json::from_str::<Value>(&s) {
-                Ok(o) => ScriptOut {
-                    request: o["request"].clone(),
-                    env: o["env"].clone(),
-                    logs: o["logs"]
-                        .as_array()
-                        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-                        .unwrap_or_default(),
-                    tests: o["tests"]
-                        .as_array()
-                        .map(|a| {
-                            a.iter()
-                                .map(|t| {
-                                    (
-                                        t[0].as_str().unwrap_or("").to_string(),
-                                        t[1].as_bool().unwrap_or(false),
-                                        t[2].as_str().unwrap_or("").to_string(),
-                                    )
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    error: o["error"].as_str().map(String::from),
-                },
-                Err(e) => ScriptOut {
-                    error: Some(format!("script result unreadable: {e}")),
-                    ..Default::default()
-                },
-            }
-        }
+        Ok(v) => from_output(&v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()),
         Err(e) => ScriptOut {
             error: Some(format!("{e}")),
             request: input["request"].clone(),
             env: input["environment"].clone(),
+            ..Default::default()
+        },
+    }
+}
+
+/// Read the JSON the prelude produced.
+fn from_output(text: &str) -> ScriptOut {
+    match serde_json::from_str::<Value>(text) {
+        Ok(o) => ScriptOut {
+            request: o["request"].clone(),
+            env: o["env"].clone(),
+            logs: o["logs"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default(),
+            tests: o["tests"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|t| {
+                            (
+                                t[0].as_str().unwrap_or("").to_string(),
+                                t[1].as_bool().unwrap_or(false),
+                                t[2].as_str().unwrap_or("").to_string(),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            error: o["error"].as_str().map(String::from),
+        },
+        Err(e) => ScriptOut {
+            error: Some(format!("script result unreadable: {e}")),
             ..Default::default()
         },
     }
@@ -289,5 +293,58 @@ mod tests {
         );
         assert!(out.error.unwrap_or_default().contains("timed out"));
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+}
+
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn empty_script_passes_the_request_and_environment_through() {
+        let input = json!({"request": {"url": "https://a.io"}, "environment": {"k": 1}});
+        let out = run("   ", &input);
+        assert_eq!(out.request["url"], "https://a.io");
+        assert_eq!(out.env["k"], 1);
+        assert!(out.error.is_none());
+    }
+
+    #[test]
+    fn a_worker_that_sent_nothing_reads_as_crashed() {
+        let out = outcome(Err(RecvTimeoutError::Disconnected), Duration::from_secs(1));
+        assert_eq!(out.error.as_deref(), Some("script engine crashed"));
+    }
+
+    #[test]
+    fn a_worker_that_runs_too_long_reads_as_timed_out() {
+        let out = outcome(Err(RecvTimeoutError::Timeout), Duration::from_millis(1500));
+        assert_eq!(out.error.as_deref(), Some("script timed out after 1.5 s"));
+    }
+
+    #[test]
+    fn unreadable_prelude_output_is_reported() {
+        let out = from_output("not json");
+        assert!(out.error.is_some_and(|e| e.starts_with("script result unreadable")));
+    }
+
+    #[test]
+    fn prelude_output_fills_every_field() {
+        let out = from_output(
+            r#"{"request":{"url":"u"},"env":{"k":2},"logs":["a",3],"tests":[["t",true,""],["u",false,"boom"]],"error":"bad"}"#,
+        );
+        assert_eq!(out.request["url"], "u");
+        assert_eq!(out.env["k"], 2);
+        assert_eq!(out.logs, vec!["a".to_string()]);
+        assert_eq!(out.tests.len(), 2);
+        assert_eq!(out.tests[1], ("u".to_string(), false, "boom".to_string()));
+        assert_eq!(out.error.as_deref(), Some("bad"));
+    }
+
+    #[test]
+    fn prelude_output_without_lists_defaults_them() {
+        let out = from_output(r#"{"logs":"nope","tests":{}}"#);
+        assert!(out.logs.is_empty());
+        assert!(out.tests.is_empty());
     }
 }

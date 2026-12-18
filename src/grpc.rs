@@ -154,6 +154,15 @@ async fn call_async(
     };
     let bytes = req_msg.encode_to_vec();
 
+    let mut request = tonic::Request::new(bytes);
+    for (k, v) in &metadata {
+        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes())
+            .map_err(|e| format!("bad metadata key {k}: {e}"))?;
+        let val = tonic::metadata::MetadataValue::try_from(v.as_str())
+            .map_err(|e| format!("bad metadata value for {k}: {e}"))?;
+        request.metadata_mut().insert(key, val);
+    }
+
     let addr = address.trim();
     let tls = addr.starts_with("https://") || addr.starts_with("grpcs://");
     let uri = if addr.contains("://") {
@@ -184,14 +193,6 @@ async fn call_async(
     let mut client = tonic::client::Grpc::new(channel);
     client.ready().await.map_err(|e| format!("connection not ready: {e}"))?;
 
-    let mut request = tonic::Request::new(bytes);
-    for (k, v) in &metadata {
-        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes())
-            .map_err(|e| format!("bad metadata key {k}: {e}"))?;
-        let val = tonic::metadata::MetadataValue::try_from(v.as_str())
-            .map_err(|e| format!("bad metadata value for {k}: {e}"))?;
-        request.metadata_mut().insert(key, val);
-    }
     let pq: http::uri::PathAndQuery = path.parse().map_err(|e| format!("bad method path: {e}"))?;
     res.log.push(format!("→ {path}"));
     let start = Instant::now();
@@ -379,5 +380,95 @@ mod tests {
             .contains("does not match")
         );
         assert!(call(pool, "/t.Echo/Say".into(), "127.0.0.1:1".into(), "{}".into(), vec![]).is_err());
+    }
+
+    fn proto_file(name: &str, text: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("insomnia-grpc-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("t.proto");
+        std::fs::write(&file, text).unwrap();
+        file
+    }
+
+    #[test]
+    fn a_proto_without_services_is_rejected() {
+        let file = proto_file(
+            "empty",
+            "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; }\n",
+        );
+        let err = load_proto(file.to_str().unwrap()).err().unwrap_or_default();
+        assert!(err.contains("no services"), "{err}");
+    }
+
+    #[test]
+    fn a_missing_proto_file_is_reported() {
+        assert!(load_proto("/definitely/not/here/t.proto").is_err());
+        assert!(load_proto("").is_err());
+    }
+
+    #[test]
+    fn unknown_methods_have_an_empty_template() {
+        let file = proto_file("template", PROTO);
+        let (pool, _) = load_proto(file.to_str().unwrap()).unwrap();
+        assert_eq!(request_template(&pool, "/t.Echo/Missing"), "{}");
+        assert_eq!(request_template(&pool, "no-slash"), "{}");
+    }
+
+    #[test]
+    fn calls_fail_before_connecting_when_the_request_is_wrong() {
+        let file = proto_file(
+            "wrong",
+            &format!("{PROTO}service Up {{ rpc Pack(stream M) returns (M); }}\n"),
+        );
+        let (pool, _) = load_proto(file.to_str().unwrap()).unwrap();
+        let go = |path: &str, json: &str| call(pool.clone(), path.into(), "127.0.0.1:1".into(), json.into(), vec![]);
+        let err = go("/t.Missing/Say", "{}").err().unwrap_or_default();
+        assert!(err.contains("not found"), "{err}");
+        let err = go("/t.Up/Pack", "{}").err().unwrap_or_default();
+        assert!(err.contains("client-streaming"), "{err}");
+        let err = go("/t.Echo/Say", "{\"n\":\"text\"}").err().unwrap_or_default();
+        assert!(err.contains("does not match"), "{err}");
+        let err = go("/t.Echo/Say", "{} trailing").err().unwrap_or_default();
+        assert!(err.contains("request JSON"), "{err}");
+    }
+
+    #[test]
+    fn bad_metadata_and_addresses_are_rejected_before_connecting() {
+        let file = proto_file("meta", PROTO);
+        let (pool, _) = load_proto(file.to_str().unwrap()).unwrap();
+        let run = |address: &str, metadata: Vec<(String, String)>| {
+            call(
+                pool.clone(),
+                "/t.Echo/Say".into(),
+                address.into(),
+                "{}".into(),
+                metadata,
+            )
+            .err()
+            .unwrap_or_default()
+        };
+        let err = run("127.0.0.1:1", vec![("bad key".into(), "v".into())]);
+        assert!(err.contains("bad metadata key"), "{err}");
+        let err = run("127.0.0.1:1", vec![("x-ok".into(), "line\nbreak".into())]);
+        assert!(err.contains("bad metadata value"), "{err}");
+        let err = run("ht tp://bad address", vec![]);
+        assert!(err.contains("bad address"), "{err}");
+    }
+
+    #[test]
+    fn unreachable_servers_are_reported_over_plain_and_tls() {
+        let file = proto_file("unreachable", PROTO);
+        let (pool, _) = load_proto(file.to_str().unwrap()).unwrap();
+        for address in [
+            "127.0.0.1:1",
+            "grpc://127.0.0.1:1",
+            "grpcs://127.0.0.1:1",
+            "https://127.0.0.1:1",
+        ] {
+            let err = call(pool.clone(), "/t.Echo/Say".into(), address.into(), "{}".into(), vec![])
+                .err()
+                .unwrap_or_default();
+            assert!(err.contains("connection"), "{address}: {err}");
+        }
     }
 }

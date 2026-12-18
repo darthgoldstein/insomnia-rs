@@ -5,10 +5,7 @@ use boa_engine::{Context, Source};
 use serde_json::{Value, json};
 
 pub fn dir() -> std::path::PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("insomnia-rs")
-        .join("plugins")
+    dirs::data_dir().unwrap_or_default().join("insomnia-rs").join("plugins")
 }
 
 /// (file name, source) for every plugin, sorted by name.
@@ -157,48 +154,94 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
             let mut ctx = Context::default();
             ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
             ctx.runtime_limits_mut().set_recursion_limit(256);
-            if let Err(e) = ctx.eval(Source::from_bytes(src.as_bytes())) {
-                return PluginOut {
-                    error: Some(format!("{e}")),
-                    ..Default::default()
-                };
-            }
+            let prelude = ctx.eval(Source::from_bytes(src.as_bytes())).map(|_| ());
             let _ = ctx.run_jobs();
-            match ctx.eval(Source::from_bytes("__finish()")) {
-                Ok(v) => {
-                    let s = v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default();
-                    match serde_json::from_str::<Value>(&s) {
-                        Ok(o) => PluginOut {
-                            request: o["request"].clone(),
-                            env: o["env"].clone(),
-                            logs: o["logs"]
-                                .as_array()
-                                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-                                .unwrap_or_default(),
-                            result: o["result"].as_str().map(String::from),
-                            found: o["found"].as_bool().unwrap_or(false),
-                            error: o["error"].as_str().map(String::from),
-                        },
-                        Err(e) => PluginOut {
-                            error: Some(format!("plugin result unreadable: {e}")),
-                            ..Default::default()
-                        },
-                    }
-                }
-                Err(e) => PluginOut {
-                    error: Some(format!("{e}")),
-                    ..Default::default()
-                },
-            }
+            let finished = prelude.and_then(|()| ctx.eval(Source::from_bytes("__finish()")));
+            finish(finished.map(|v| v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()))
         })
         .ok()
         .and_then(|h| h.join().ok())
-        .unwrap_or_else(|| PluginOut {
-            error: Some("plugin engine crashed".into()),
-            request: fallback["request"].clone(),
-            env: fallback["environment"].clone(),
+        .unwrap_or_else(|| crashed(&fallback))
+}
+
+/// Turn the engine's final output, or the error that stopped it, into a plugin result.
+fn finish<E: std::fmt::Display>(text: Result<String, E>) -> PluginOut {
+    match text {
+        Ok(s) => from_output(&s),
+        Err(e) => PluginOut {
+            error: Some(format!("{e}")),
             ..Default::default()
-        })
+        },
+    }
+}
+
+fn from_output(text: &str) -> PluginOut {
+    match serde_json::from_str::<Value>(text) {
+        Ok(o) => PluginOut {
+            request: o["request"].clone(),
+            env: o["env"].clone(),
+            logs: o["logs"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default(),
+            result: o["result"].as_str().map(String::from),
+            found: o["found"].as_bool().unwrap_or(false),
+            error: o["error"].as_str().map(String::from),
+        },
+        Err(e) => PluginOut {
+            error: Some(format!("plugin result unreadable: {e}")),
+            ..Default::default()
+        },
+    }
+}
+
+/// The worker thread panicked or never started, so the request passes through unchanged.
+fn crashed(fallback: &Value) -> PluginOut {
+    PluginOut {
+        error: Some("plugin engine crashed".into()),
+        request: fallback["request"].clone(),
+        env: fallback["environment"].clone(),
+        ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+
+    #[test]
+    fn engine_errors_are_reported_as_plugin_errors() {
+        let out = finish::<String>(Err("boom".into()));
+        assert_eq!(out.error.as_deref(), Some("boom"));
+    }
+
+    #[test]
+    fn unreadable_output_is_reported() {
+        let out = from_output("{ nope");
+        assert!(out.error.is_some_and(|e| e.starts_with("plugin result unreadable")));
+    }
+
+    #[test]
+    fn output_fills_every_field() {
+        let out = from_output(
+            r#"{"request":{"url":"u"},"env":{"k":1},"logs":["x",2],"result":"r","found":true,"error":null}"#,
+        );
+        assert_eq!(out.request["url"], "u");
+        assert_eq!(out.env["k"], 1);
+        assert_eq!(out.logs, vec!["x".to_string()]);
+        assert_eq!(out.result.as_deref(), Some("r"));
+        assert!(out.found);
+        assert!(out.error.is_none());
+    }
+
+    #[test]
+    fn a_crashed_engine_passes_the_request_through() {
+        let fallback = json!({"request": {"url": "keep"}, "environment": {"k": 3}});
+        let out = crashed(&fallback);
+        assert_eq!(out.request["url"], "keep");
+        assert_eq!(out.env["k"], 3);
+        assert_eq!(out.error.as_deref(), Some("plugin engine crashed"));
+    }
 }
 
 pub fn request_hooks(plugins: &[(String, String)], request: Value, env: Value) -> PluginOut {

@@ -321,4 +321,23 @@ mod matrix_tests {
         let py = generate(1, &p);
         assert!(py.contains("say \\\"hi\\\""), "{py}");
     }
+
+    #[test]
+    fn ruby_maps_every_method_to_its_net_http_class() {
+        for (method, class) in [
+            ("GET", "Get"),
+            ("POST", "Post"),
+            ("PUT", "Put"),
+            ("PATCH", "Patch"),
+            ("DELETE", "Delete"),
+            ("HEAD", "Head"),
+            ("OPTIONS", "Options"),
+            ("TRACE", "Get"),
+        ] {
+            let mut p = prepared("https://a.io", PreparedBody::None);
+            p.method = method.into();
+            let out = generate(6, &p);
+            assert!(out.contains(&format!("Net::HTTP::{class}.new")), "{method}: {out}");
+        }
+    }
 }
