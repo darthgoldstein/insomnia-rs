@@ -226,3 +226,212 @@ fn environment_manager_creates_renames_and_edits_an_environment(cx: &mut TestApp
         Some(Modal::Env)
     ));
 }
+
+/// Id of the item named `name` in the active workspace.
+fn item_id(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &'static str) -> String {
+    act(window, vcx, |app, _, _| {
+        app.ws()
+            .and_then(|w| w.items.iter().find(|i| i.name == name).map(|i| i.id.clone()))
+            .expect("item exists")
+    })
+}
+
+/// Parent id (None at the root) and position in the item list of the named item.
+fn placement(
+    window: WindowHandle<Insomnia>,
+    vcx: &mut VisualTestContext,
+    name: &'static str,
+) -> (Option<String>, usize) {
+    act(window, vcx, |app, _, _| {
+        let w = app.ws().expect("workspace");
+        let pos = w.items.iter().position(|i| i.name == name).expect("item exists");
+        (w.items[pos].parent.clone(), pos)
+    })
+}
+
+#[gpui::test]
+fn dropping_a_request_on_a_folder_moves_it_inside_and_expands_the_folder(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Dnd folder", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Folder", None, cx));
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("Dropped", None, ReqProto::Http, window, cx)
+    });
+    frame(window, &mut vcx);
+    let folder = item_id(window, &mut vcx, "Folder");
+    let dragged = item_id(window, &mut vcx, "Dropped");
+
+    // the sidebar row's drop handler
+    act(window, &mut vcx, |app, window, cx| {
+        app.move_item(&dragged, &folder, window, cx)
+    });
+    frame(window, &mut vcx);
+
+    assert_eq!(placement(window, &mut vcx, "Dropped").0, Some(folder.clone()));
+    let expanded = act(window, &mut vcx, |app, _, _| {
+        app.ws().and_then(|w| w.item(&folder).map(|f| f.expanded))
+    });
+    assert_eq!(expanded, Some(true));
+}
+
+#[gpui::test]
+fn dropping_a_request_on_another_request_places_it_before_that_request(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Dnd order", window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("First", None, ReqProto::Http, window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("Second", None, ReqProto::Http, window, cx)
+    });
+    frame(window, &mut vcx);
+    let target = item_id(window, &mut vcx, "First");
+    let dragged = item_id(window, &mut vcx, "Second");
+
+    act(window, &mut vcx, |app, window, cx| {
+        app.move_item(&dragged, &target, window, cx)
+    });
+    frame(window, &mut vcx);
+
+    let (parent_second, pos_second) = placement(window, &mut vcx, "Second");
+    let (parent_first, pos_first) = placement(window, &mut vcx, "First");
+    assert_eq!(parent_second, parent_first, "lands beside the target");
+    assert!(pos_second < pos_first, "lands before the target");
+}
+
+#[gpui::test]
+fn dropping_an_item_on_itself_changes_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Dnd self", window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("Solo", None, ReqProto::Http, window, cx)
+    });
+    frame(window, &mut vcx);
+    let id = item_id(window, &mut vcx, "Solo");
+    let before = placement(window, &mut vcx, "Solo");
+
+    act(window, &mut vcx, |app, window, cx| app.move_item(&id, &id, window, cx));
+    frame(window, &mut vcx);
+
+    assert_eq!(placement(window, &mut vcx, "Solo"), before);
+}
+
+#[gpui::test]
+fn a_folder_cannot_be_dropped_into_its_own_subfolder(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Dnd cycle", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Outer", None, cx));
+    let outer = item_id(window, &mut vcx, "Outer");
+    act(window, &mut vcx, |app, _, cx| {
+        app.create_folder("Inner", Some(outer.clone()), cx)
+    });
+    frame(window, &mut vcx);
+    let inner = item_id(window, &mut vcx, "Inner");
+
+    act(window, &mut vcx, |app, window, cx| {
+        app.move_item(&outer, &inner, window, cx)
+    });
+    frame(window, &mut vcx);
+
+    assert_eq!(placement(window, &mut vcx, "Outer").0, None, "outer stays at the root");
+    assert_eq!(placement(window, &mut vcx, "Inner").0, Some(outer));
+}
+
+#[gpui::test]
+fn dropping_on_the_tree_background_moves_an_item_to_the_root(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Dnd root", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Parent", None, cx));
+    let folder = item_id(window, &mut vcx, "Parent");
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("Nested", Some(folder.clone()), ReqProto::Http, window, cx)
+    });
+    frame(window, &mut vcx);
+    let nested = item_id(window, &mut vcx, "Nested");
+
+    act(window, &mut vcx, |app, _, cx| app.move_item_to_root(&nested, cx));
+    frame(window, &mut vcx);
+
+    assert_eq!(placement(window, &mut vcx, "Nested").0, None);
+}
+
+/// Debug selectors of the sidebar rows, by visible index (see `sidebar_row`).
+const ROW_SELECTORS: [&str; 12] = [
+    "sidebar-row-0",
+    "sidebar-row-1",
+    "sidebar-row-2",
+    "sidebar-row-3",
+    "sidebar-row-4",
+    "sidebar-row-5",
+    "sidebar-row-6",
+    "sidebar-row-7",
+    "sidebar-row-8",
+    "sidebar-row-9",
+    "sidebar-row-10",
+    "sidebar-row-11",
+];
+
+/// Centre of the sidebar row showing the named item, from the last rendered frame.
+fn row_centre(
+    window: WindowHandle<Insomnia>,
+    vcx: &mut VisualTestContext,
+    name: &'static str,
+) -> gpui::Point<gpui::Pixels> {
+    let index = act(window, vcx, |app, _, _| {
+        let w = app.ws().expect("workspace");
+        w.visible("")
+            .iter()
+            .position(|(idx, _)| w.items[*idx].name == name)
+            .expect("row is visible")
+    });
+    let bounds = vcx
+        .debug_bounds(ROW_SELECTORS[index])
+        .unwrap_or_else(|| panic!("row {index} is rendered"));
+    bounds.center()
+}
+
+#[gpui::test]
+fn dragging_a_request_with_the_pointer_onto_a_folder_row_moves_it(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, px};
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Pointer dnd", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| {
+        app.create_folder("Destination", None, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_request("Carried", None, ReqProto::Http, window, cx)
+    });
+    frame(window, &mut vcx);
+    let folder = item_id(window, &mut vcx, "Destination");
+
+    let start = row_centre(window, &mut vcx, "Carried");
+    let end = row_centre(window, &mut vcx, "Destination");
+
+    // press on the request row, drag past the threshold, release over the folder row
+    vcx.simulate_mouse_move(start, MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+    vcx.simulate_mouse_move(
+        start + gpui::point(px(0.), px(6.)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    vcx.run_until_parked();
+    vcx.simulate_mouse_move(end, MouseButton::Left, Modifiers::default());
+    vcx.run_until_parked();
+    vcx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
+    frame(window, &mut vcx);
+
+    assert_eq!(placement(window, &mut vcx, "Carried").0, Some(folder));
+}

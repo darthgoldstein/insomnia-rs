@@ -186,7 +186,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [ ] Mount `Insomnia` headless; drive actions (`NewRequest`, `SendRequest`, `GoDashboard`, …) and assert model state.
 - [ ] Snapshot tests: `render_to_image` for each scene in `debug_scene` compared against committed reference PNGs with a tolerance
       (store under `tests/snapshots/`, regenerate with an env flag).
-- [~] Interaction tests: done for autocomplete insert, tab switching, menu open/close, the rename and empty-name dialog flows, import (refusal and curl), and the environment manager (create, edit JSON, invalid JSON, rename, return from the name dialog) (`src/view_tests/interactions.rs`). Still open: drag-and-drop reordering in the sidebar, and the filter box.
+- [~] Interaction tests: done for autocomplete insert, tab switching, menu open/close, the rename and empty-name dialog flows, import (refusal and curl), and the environment manager (create, edit JSON, invalid JSON, rename, return from the name dialog) (`src/view_tests/interactions.rs`). Drag and drop in the sidebar is covered at the state level (move onto folder, before a request, onto self, into own subfolder, to root) and with a real pointer drag. Still open: the filter box.
 - [ ] End-to-end tests against local servers started in-process: HTTP (echo), WebSocket (echo), gRPC (tonic), mock server.
 
 ### 3.5 Robustness

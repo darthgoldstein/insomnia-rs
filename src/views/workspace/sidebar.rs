@@ -204,6 +204,7 @@ impl Insomnia {
 
         let row = div()
             .id(("item", n))
+            .debug_selector(move || format!("sidebar-row-{n}"))
             .group(group.clone())
             .relative()
             .flex()
