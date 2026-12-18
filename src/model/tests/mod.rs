@@ -53,3 +53,6 @@ mod versioning;
 
 #[cfg(test)]
 mod gap;
+
+#[cfg(test)]
+mod migration;

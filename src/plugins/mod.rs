@@ -5,6 +5,8 @@
 mod example;
 pub use example::*;
 mod prelude;
+#[cfg(test)]
+mod sandbox_tests;
 use prelude::*;
 
 use boa_engine::{Context, Source};
@@ -49,6 +51,7 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
         .replace("__INPUT__", &js_string(&input.to_string()))
         .replace("__SOURCES__", &js_string(&sources.to_string()));
     let fallback = input.clone();
+    let worker_fallback = fallback.clone();
     std::thread::Builder::new()
         .stack_size(256 * 1024 * 1024)
         .spawn(move || {
@@ -58,7 +61,10 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
             let prelude = ctx.eval(Source::from_bytes(src.as_bytes())).map(|_| ());
             let _ = ctx.run_jobs();
             let finished = prelude.and_then(|()| ctx.eval(Source::from_bytes("__finish()")));
-            finish(finished.map(|v| v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()))
+            finish(
+                finished.map(|v| v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()),
+                &worker_fallback,
+            )
         })
         .ok()
         .and_then(|h| h.join().ok())
@@ -66,11 +72,13 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
 }
 
 /// Turn the engine's final output, or the error that stopped it, into a plugin result.
-fn finish<E: std::fmt::Display>(text: Result<String, E>) -> PluginOut {
+fn finish<E: std::fmt::Display>(text: Result<String, E>, fallback: &Value) -> PluginOut {
     match text {
         Ok(s) => from_output(&s),
         Err(e) => PluginOut {
             error: Some(format!("{e}")),
+            request: fallback["request"].clone(),
+            env: fallback["environment"].clone(),
             ..Default::default()
         },
     }
@@ -112,7 +120,10 @@ mod outcome_tests {
 
     #[test]
     fn engine_errors_are_reported_as_plugin_errors() {
-        let out = finish::<String>(Err("boom".into()));
+        let out = finish::<String>(
+            Err("boom".into()),
+            &json!({"request": {"url": "u"}, "environment": {"k": 1}}),
+        );
         assert_eq!(out.error.as_deref(), Some("boom"));
     }
 
@@ -186,7 +197,11 @@ pub fn expand_tags(s: &str, plugins: &[(String, String)], env: &Value) -> String
     let mut rest = s;
     while let Some(i) = rest.find("{%") {
         out.push_str(&rest[..i]);
-        let Some(j) = rest[i..].find("%}") else { break };
+        let Some(j) = rest[i..].find("%}") else {
+            // no closing "%}": the rest of the text is left exactly as written
+            rest = &rest[i..];
+            break;
+        };
         let tag = &rest[i..i + j + 2];
         let inner = rest[i + 2..i + j].trim();
         rest = &rest[i + j + 2..];

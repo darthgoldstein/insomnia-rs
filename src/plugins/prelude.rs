@@ -58,7 +58,8 @@ pub(super) const PRELUDE: &str = r#"
     const ctx = { request, response, store, app };
     for (const p of plugins) for (const h of asArray(p.exp.responseHooks)) guard(p.name, () => { const r = h(ctx); if (r && r.catch) r.catch((e) => logs.push('plugin ' + p.name + ': ' + e)); });
   } else if (input.phase === 'tag') {
-    const ctx = { renderPurpose: 'send', context: Object.assign({}, env), meta: {}, store, app, util: { models: {} } };
+    const context = Object.assign({}, env, { getEnvironmentVariable: (k) => env[k], getEnvironment: () => Object.assign({}, env) });
+    const ctx = { renderPurpose: 'send', context, meta: {}, store, app, util: { models: {} } };
     outer: for (const p of plugins) for (const t of asArray(p.exp.templateTags)) {
       if (t && t.name === input.tag.name && typeof t.run === 'function') {
         state.found = true;

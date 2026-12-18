@@ -40,7 +40,7 @@ fn body_str(p: &Prepared) -> Option<String> {
         PreparedBody::Raw(s) => Some(s.clone()),
         PreparedBody::Form(f) => Some(
             f.iter()
-                .map(|(k, v)| format!("{}={}", k, v))
+                .map(|(k, v)| format!("{}={}", crate::http::pct_encode(k), crate::http::pct_encode(v)))
                 .collect::<Vec<_>>()
                 .join("&"),
         ),
@@ -341,3 +341,6 @@ mod matrix_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod golden;

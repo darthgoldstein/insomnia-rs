@@ -9,6 +9,9 @@ mod import;
 mod malformed;
 
 #[cfg(test)]
+mod every_format;
+
+#[cfg(test)]
 mod export;
 
 #[cfg(test)]

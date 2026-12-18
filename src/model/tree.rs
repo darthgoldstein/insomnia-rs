@@ -13,12 +13,18 @@ pub struct Workspace {
     pub mock_routes: Vec<MockRoute>,
     pub id: String,
     pub name: String,
+    // Files from older builds may lack any of these; they load with empty values rather than being moved aside.
+    #[serde(default)]
     pub description: String,
+    #[serde(default)]
     pub items: Vec<Item>,
+    #[serde(default)]
     pub base_env: String,
+    #[serde(default)]
     pub environments: Vec<Environment>,
     pub active_env: Option<String>,
     pub active_request: Option<String>,
+    #[serde(default)]
     pub updated: u64,
 }
 

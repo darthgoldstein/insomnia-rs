@@ -1,0 +1,30 @@
+//! The application as a library, so the binary and the fuzz targets share one implementation.
+//! `main.rs` is the platform entry point; everything else lives behind these modules.
+
+// Test fixtures tweak a few fields on a default value; that reads better than struct-update syntax.
+#![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+#![cfg_attr(
+    test,
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)
+)]
+
+pub mod app;
+pub mod bootstrap;
+pub mod codegen;
+pub mod grpc;
+pub mod http;
+pub mod icons;
+pub mod io;
+pub mod mock;
+pub mod model;
+pub mod overlays;
+pub mod platform;
+pub mod plugins;
+#[cfg(test)]
+mod property;
+pub mod script;
+pub mod ui;
+#[cfg(test)]
+mod view_tests;
+pub mod views;
+pub mod ws;

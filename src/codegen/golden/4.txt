@@ -1,0 +1,248 @@
+=== no body / no auth
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== no body / bearer
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Bearer tok-123")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== no body / basic
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Basic dXNlcjpwYXNz")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== json body / no auth
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("{\"name\": \"it's\"}")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== json body / bearer
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("{\"name\": \"it's\"}")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Bearer tok-123")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== json body / basic
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("{\"name\": \"it's\"}")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Basic dXNlcjpwYXNz")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== form body / no auth
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("a=1&b=two%20words")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== form body / bearer
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("a=1&b=two%20words")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Bearer tok-123")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== form body / basic
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	payload := strings.NewReader("a=1&b=two%20words")
+	req, _ := http.NewRequest("POST", url, payload)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Basic dXNlcjpwYXNz")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== multipart body / no auth
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== multipart body / bearer
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Bearer tok-123")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+
+=== multipart body / basic
+package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+)
+
+func main() {
+	url := "https://api.test/items?limit=5"
+	req, _ := http.NewRequest("POST", url, nil)
+	req.Header.Add("X-Note", "say \"hi\"")
+	req.Header.Add("Authorization", "Basic dXNlcjpwYXNz")
+	res, _ := http.DefaultClient.Do(req)
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	fmt.Println(string(body))
+}
+

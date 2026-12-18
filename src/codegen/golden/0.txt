@@ -1,0 +1,92 @@
+=== no body / no auth
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"'
+
+=== no body / bearer
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123'
+
+=== no body / basic
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz'
+
+=== json body / no auth
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --data '{"name": "it'\''s"}'
+
+=== json body / bearer
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --data '{"name": "it'\''s"}'
+
+=== json body / basic
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --data '{"name": "it'\''s"}'
+
+=== form body / no auth
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --data-urlencode 'a=1' \
+  --data-urlencode 'b=two words'
+
+=== form body / bearer
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --data-urlencode 'a=1' \
+  --data-urlencode 'b=two words'
+
+=== form body / basic
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --data-urlencode 'a=1' \
+  --data-urlencode 'b=two words'
+
+=== multipart body / no auth
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --form 'title=Report'
+
+=== multipart body / bearer
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --form 'title=Report'
+
+=== multipart body / basic
+curl \
+  --request POST \
+  --url 'https://api.test/items?limit=5' \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --form 'title=Report'
+

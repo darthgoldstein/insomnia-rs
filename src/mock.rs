@@ -156,3 +156,6 @@ mod tests {
         assert!(path_matches("/a/*", "/a/b/c") && !path_matches("/a/:id", "/a/b/c"));
     }
 }
+
+#[cfg(test)]
+mod more_tests;

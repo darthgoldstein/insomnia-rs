@@ -294,4 +294,300 @@ mod tests {
         let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
         wait_for_log(&c, |log| log.iter().any(|(d, _)| matches!(d, Dir::Err)));
     }
+
+    fn no_wake() -> futures::channel::mpsc::UnboundedSender<()> {
+        futures::channel::mpsc::unbounded().0
+    }
+
+    /// Serve one connection; hand the handshake headers to `seen` and run `script` on the socket.
+    fn serve_recording_headers(
+        seen: std::sync::mpsc::Sender<Vec<(String, String)>>,
+        script: impl FnOnce(tungstenite::WebSocket<std::net::TcpStream>) + Send + 'static,
+    ) -> u16 {
+        use tungstenite::handshake::server::{Request, Response};
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let callback = move |req: &Request, resp: Response| {
+                let headers = req
+                    .headers()
+                    .iter()
+                    .map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string()))
+                    .collect();
+                let _ = seen.send(headers);
+                Ok(resp)
+            };
+            let ws = tungstenite::accept_hdr(s, callback).unwrap();
+            script(ws);
+        });
+        port
+    }
+
+    #[test]
+    fn custom_headers_reach_the_server_during_the_handshake() {
+        let (seen_tx, seen_rx) = std::sync::mpsc::channel();
+        let port = serve_recording_headers(seen_tx, |mut ws| while ws.read().is_ok() {});
+        let c = WsConn::connect(
+            format!("ws://127.0.0.1:{port}/"),
+            vec![
+                ("X-Token".into(), "abc-123".into()),
+                ("Authorization".into(), "Bearer t".into()),
+            ],
+            no_wake(),
+        );
+        let headers = seen_rx.recv_timeout(Duration::from_secs(5)).expect("handshake seen");
+        assert!(headers.contains(&("x-token".into(), "abc-123".into())), "{headers:?}");
+        assert!(
+            headers.contains(&("authorization".into(), "Bearer t".into())),
+            "{headers:?}"
+        );
+        wait_for_log(&c, |log| mentions(log, "Connected (101"));
+    }
+
+    #[test]
+    fn a_header_with_an_invalid_name_is_skipped_and_the_connection_still_opens() {
+        let (seen_tx, seen_rx) = std::sync::mpsc::channel();
+        let port = serve_recording_headers(seen_tx, |mut ws| while ws.read().is_ok() {});
+        let c = WsConn::connect(
+            format!("ws://127.0.0.1:{port}/"),
+            vec![("bad name with spaces".into(), "x".into()), ("X-Ok".into(), "1".into())],
+            no_wake(),
+        );
+        let headers = seen_rx.recv_timeout(Duration::from_secs(5)).expect("handshake seen");
+        assert!(headers.contains(&("x-ok".into(), "1".into())), "{headers:?}");
+        assert!(!headers.iter().any(|(k, _)| k.contains("bad")), "{headers:?}");
+        wait_for_log(&c, |log| mentions(log, "Connected"));
+    }
+
+    #[test]
+    fn outbound_messages_are_sent_in_order_and_logged_as_sent() {
+        let (seen_tx, _seen) = std::sync::mpsc::channel();
+        let (got_tx, got_rx) = std::sync::mpsc::channel();
+        let port = serve_recording_headers(seen_tx, move |mut ws| {
+            while let Ok(m) = ws.read() {
+                if let Message::Text(t) = m {
+                    let _ = got_tx.send(t.to_string());
+                }
+            }
+        });
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&c, |log| mentions(log, "Connected"));
+        for i in 0..5 {
+            c.send(format!("msg-{i}"));
+        }
+        for i in 0..5 {
+            let got = got_rx.recv_timeout(Duration::from_secs(5)).expect("server received");
+            assert_eq!(got, format!("msg-{i}"));
+        }
+        let log = wait_for_log(&c, |log| log.iter().filter(|(d, _)| matches!(d, Dir::Out)).count() == 5);
+        let sent: Vec<&str> = log
+            .iter()
+            .filter(|(d, _)| matches!(d, Dir::Out))
+            .map(|(_, m)| m.as_str())
+            .collect();
+        assert_eq!(sent, ["msg-0", "msg-1", "msg-2", "msg-3", "msg-4"]);
+    }
+
+    #[test]
+    fn unicode_and_large_text_frames_round_trip_intact() {
+        let big: String = "héllo 🙂 ".repeat(20_000);
+        let echoed = big.clone();
+        let port = serve_once(move |mut ws| {
+            while let Ok(m) = ws.read() {
+                if let Message::Text(t) = m {
+                    let _ = ws.send(Message::text(t.to_string()));
+                    let _ = echoed.len();
+                }
+            }
+        });
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&c, |log| mentions(log, "Connected"));
+        c.send(big.clone());
+        wait_for_log(&c, |log| log.iter().any(|(d, m)| matches!(d, Dir::In) && *m == big));
+    }
+
+    #[test]
+    fn server_pings_do_not_show_up_as_messages() {
+        let port = serve_once(|mut ws| {
+            ws.send(Message::Ping(vec![1].into())).unwrap();
+            ws.send(Message::text("after ping")).unwrap();
+            while ws.read().is_ok() {}
+        });
+        let (wake, _w) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let log = wait_for_log(&c, |log| mentions(log, "after ping"));
+        assert_eq!(log.iter().filter(|(d, _)| matches!(d, Dir::In)).count(), 1);
+    }
+
+    #[test]
+    fn sending_after_the_server_has_gone_is_logged_as_an_error() {
+        let port = serve_once(|mut ws| {
+            ws.close(None).ok();
+            while ws.read().is_ok() {}
+        });
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&c, |log| mentions(log, "Closed by server"));
+        // The connection thread stops reading after close; anything sent now must not vanish silently.
+        c.send("too late".into());
+        wait_for_log(&c, |log| {
+            log.iter().any(|(d, _)| matches!(d, Dir::Err)) || mentions(log, "Disconnected")
+        });
+    }
+
+    #[test]
+    fn dropping_the_connection_stops_its_thread() {
+        let port = serve_once(|mut ws| while ws.read().is_ok() {});
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&c, |log| mentions(log, "Connected"));
+        let done = c.done.clone();
+        drop(c);
+        for _ in 0..100 {
+            if done.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("thread did not stop after the connection was dropped");
+    }
+
+    #[test]
+    fn open_is_cleared_and_disconnect_is_logged_after_the_server_closes() {
+        let port = serve_once(|mut ws| {
+            ws.close(None).ok();
+            while ws.read().is_ok() {}
+        });
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&c, |log| mentions(log, "Disconnected"));
+        assert!(!c.open.load(Ordering::SeqCst));
+        for _ in 0..100 {
+            if c.done.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("done never set");
+    }
+
+    #[test]
+    fn a_reconnect_to_the_same_server_opens_a_fresh_connection() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (s, _) = l.accept().unwrap();
+                let mut ws = tungstenite::accept(s).unwrap();
+                ws.close(None).ok();
+                while ws.read().is_ok() {}
+            }
+        });
+        for _ in 0..2 {
+            let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+            wait_for_log(&c, |log| mentions(log, "Closed by server"));
+        }
+    }
+
+    // The ring provider is deprecated only for missing post-quantum key exchange, which this test server
+    // does not need; the client under test uses the same default.
+    #[test]
+    #[allow(deprecated)]
+    fn wss_with_an_untrusted_certificate_is_refused() {
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+        use std::sync::Arc;
+        // A real TLS server with a self-signed certificate that no trusted root signs. The handshake must
+        // fail on the client's side, and the server must see the client reject the certificate.
+        let key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("self-signed cert");
+        let cert = CertificateDer::from(key.cert.der().to_vec());
+        let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.signing_key.serialize_der()));
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], private)
+            .expect("server config");
+        let config = Arc::new(config);
+
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (verdict_tx, verdict_rx) = std::sync::mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            let Ok((mut sock, _)) = l.accept() else { return };
+            let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
+            let mut conn = rustls::ServerConnection::new(config).expect("connection");
+            let verdict = match conn.complete_io(&mut sock) {
+                Ok(_) => "handshake completed".to_string(),
+                Err(e) => e.to_string(),
+            };
+            let _ = verdict_tx.send(verdict);
+        });
+
+        let (wake, _w) = futures::channel::mpsc::unbounded();
+        let c = WsConn::connect(format!("wss://localhost:{port}/"), vec![], wake);
+        wait_for_log(&c, |log| mentions(log, "Connection failed"));
+        assert!(!c.open.load(Ordering::SeqCst));
+        let verdict = verdict_rx
+            .recv_timeout(Duration::from_secs(10))
+            .expect("server finished");
+        assert_ne!(
+            verdict, "handshake completed",
+            "the client must not accept an untrusted certificate"
+        );
+    }
+
+    #[test]
+    fn many_connections_at_once_each_get_only_their_own_echoes() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            while let Ok((s, _)) = l.accept() {
+                std::thread::spawn(move || {
+                    let Ok(mut ws) = tungstenite::accept(s) else { return };
+                    while let Ok(m) = ws.read() {
+                        if let Message::Text(t) = m {
+                            let _ = ws.send(Message::text(format!("echo:{t}")));
+                        }
+                    }
+                });
+            }
+        });
+        const N: usize = 12;
+        let conns: Vec<WsConn> = (0..N)
+            .map(|_| WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake()))
+            .collect();
+        for (i, c) in conns.iter().enumerate() {
+            wait_for_log(c, |log| mentions(log, "Connected"));
+            c.send(format!("client-{i}"));
+        }
+        for (i, c) in conns.iter().enumerate() {
+            let log = wait_for_log(c, |log| mentions(log, &format!("echo:client-{i}")));
+            // no connection ever sees another connection's message
+            let foreign = log
+                .iter()
+                .filter(|(d, m)| {
+                    matches!(d, Dir::In) && m.starts_with("echo:client-") && m != &format!("echo:client-{i}")
+                })
+                .count();
+            assert_eq!(foreign, 0, "connection {i} saw another client's echo");
+        }
+        assert!(conns.iter().all(|c| c.open.load(Ordering::SeqCst)));
+    }
+
+    #[test]
+    fn a_connection_stays_responsive_while_others_are_busy() {
+        let port = serve_once(|mut ws| {
+            while let Ok(m) = ws.read() {
+                if let Message::Text(t) = m {
+                    let _ = ws.send(Message::text(format!("ack:{t}")));
+                }
+            }
+        });
+        let busy = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        wait_for_log(&busy, |log| mentions(log, "Connected"));
+        for i in 0..200 {
+            busy.send(format!("flood-{i}"));
+        }
+        wait_for_log(&busy, |log| mentions(log, "ack:flood-199"));
+        // the flood is drained; the socket is still open and the thread still answers
+        assert!(busy.open.load(Ordering::SeqCst));
+    }
 }

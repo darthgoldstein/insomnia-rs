@@ -1,0 +1,158 @@
+=== no body / no auth
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\""
+  }
+});
+
+const data = await response.text();
+console.log(data);
+
+=== no body / bearer
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  }
+});
+
+const data = await response.text();
+console.log(data);
+
+=== no body / basic
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  }
+});
+
+const data = await response.text();
+console.log(data);
+
+=== json body / no auth
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\""
+  },
+  body: "{\"name\": \"it's\"}"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== json body / bearer
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  },
+  body: "{\"name\": \"it's\"}"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== json body / basic
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  },
+  body: "{\"name\": \"it's\"}"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== form body / no auth
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\""
+  },
+  body: "a=1&b=two%20words"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== form body / bearer
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  },
+  body: "a=1&b=two%20words"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== form body / basic
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  },
+  body: "a=1&b=two%20words"
+});
+
+const data = await response.text();
+console.log(data);
+
+=== multipart body / no auth
+const form = new FormData();
+form.append("title", "Report");
+
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\""
+  },
+  body: form
+});
+
+const data = await response.text();
+console.log(data);
+
+=== multipart body / bearer
+const form = new FormData();
+form.append("title", "Report");
+
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  },
+  body: form
+});
+
+const data = await response.text();
+console.log(data);
+
+=== multipart body / basic
+const form = new FormData();
+form.append("title", "Report");
+
+const response = await fetch("https://api.test/items?limit=5", {
+  method: "POST",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  },
+  body: form
+});
+
+const data = await response.text();
+console.log(data);
+

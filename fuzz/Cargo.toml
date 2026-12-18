@@ -1,0 +1,40 @@
+[package]
+name = "insomnia-rs-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+
+[dependencies.insomnia-rs]
+path = ".."
+
+# Standalone: the fuzz crate is not a member of the main package.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "import_any"
+path = "fuzz_targets/import_any.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "from_curl"
+path = "fuzz_targets/from_curl.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "interpolate"
+path = "fuzz_targets/interpolate.rs"
+test = false
+doc = false
+bench = false

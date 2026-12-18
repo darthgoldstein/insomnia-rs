@@ -348,3 +348,6 @@ mod outcome_tests {
         assert!(out.tests.is_empty());
     }
 }
+
+#[cfg(test)]
+mod sandbox_tests;

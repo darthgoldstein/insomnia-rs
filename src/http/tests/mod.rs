@@ -9,6 +9,9 @@ mod e2e;
 mod helper_edge;
 
 #[cfg(test)]
+mod matrix;
+
+#[cfg(test)]
 mod send;
 
 #[cfg(test)]

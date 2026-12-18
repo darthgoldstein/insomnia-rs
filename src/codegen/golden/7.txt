@@ -1,0 +1,98 @@
+=== no body / no auth
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== no body / bearer
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== no body / basic
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== json body / no auth
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --body-data '{"name": "it'\''s"}' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== json body / bearer
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --body-data '{"name": "it'\''s"}' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== json body / basic
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --body-data '{"name": "it'\''s"}' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== form body / no auth
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --body-data 'a=1&b=two%20words' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== form body / bearer
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --body-data 'a=1&b=two%20words' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== form body / basic
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --body-data 'a=1&b=two%20words' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== multipart body / no auth
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== multipart body / bearer
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Bearer tok-123' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+
+=== multipart body / basic
+wget --quiet \
+  --method POST \
+  --header 'X-Note: say "hi"' \
+  --header 'Authorization: Basic dXNlcjpwYXNz' \
+  --output-document - \
+  'https://api.test/items?limit=5'
+

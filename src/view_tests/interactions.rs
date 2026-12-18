@@ -491,3 +491,41 @@ fn sidebar_filter_narrows_the_rows_and_clearing_it_restores_them(cx: &mut TestAp
     assert_eq!(visible_names(window, &mut vcx), ["Alpha", "Beta", "Alphabet"]);
     assert!(vcx.debug_bounds(ROW_SELECTORS[2]).is_some());
 }
+
+#[gpui::test]
+fn autocomplete_inserts_correctly_after_multibyte_text(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Multibyte", window, cx)
+    });
+    act(window, &mut vcx, |app, _, _| {
+        if let Some(w) = app.ws_mut() {
+            w.base_env = r#"{"host": "api.test"}"#.to_string();
+        }
+    });
+    // "é" and "🙂" are multi-byte: the caret and the replaced span must be counted in bytes, not characters
+    act(window, &mut vcx, |app, window, cx| {
+        app.url.update(cx, |s, cx| s.set_value("https://é🙂/{{ ho", window, cx));
+    });
+    act(window, &mut vcx, |app, _, cx| app.update_autocomplete(cx));
+    frame(window, &mut vcx);
+    assert!(
+        act(window, &mut vcx, |app, _, _| app.ac.is_some()),
+        "autocomplete is offered"
+    );
+
+    act(window, &mut vcx, |app, window, cx| {
+        app.accept_autocomplete(0, window, cx)
+    });
+    frame(window, &mut vcx);
+    let text = act(window, &mut vcx, |app, _, cx| app.url.read(cx).value().to_string());
+    assert!(
+        text.starts_with("https://é🙂/"),
+        "the text before the variable is untouched: {text}"
+    );
+    assert!(
+        text.ends_with("{{ _.host }}"),
+        "the variable is inserted in place, with the _. prefix: {text}"
+    );
+    assert_eq!(text.matches("{{").count(), 1, "nothing is duplicated: {text}");
+}

@@ -1,0 +1,194 @@
+=== no body / no auth
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+
+response = http.request(request)
+puts response.read_body
+
+=== no body / bearer
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Bearer tok-123'
+
+response = http.request(request)
+puts response.read_body
+
+=== no body / basic
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Basic dXNlcjpwYXNz'
+
+response = http.request(request)
+puts response.read_body
+
+=== json body / no auth
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request.body = "{\"name\": \"it's\"}"
+
+response = http.request(request)
+puts response.read_body
+
+=== json body / bearer
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Bearer tok-123'
+request.body = "{\"name\": \"it's\"}"
+
+response = http.request(request)
+puts response.read_body
+
+=== json body / basic
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Basic dXNlcjpwYXNz'
+request.body = "{\"name\": \"it's\"}"
+
+response = http.request(request)
+puts response.read_body
+
+=== form body / no auth
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request.body = "a=1&b=two%20words"
+
+response = http.request(request)
+puts response.read_body
+
+=== form body / bearer
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Bearer tok-123'
+request.body = "a=1&b=two%20words"
+
+response = http.request(request)
+puts response.read_body
+
+=== form body / basic
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Basic dXNlcjpwYXNz'
+request.body = "a=1&b=two%20words"
+
+response = http.request(request)
+puts response.read_body
+
+=== multipart body / no auth
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+
+response = http.request(request)
+puts response.read_body
+
+=== multipart body / bearer
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Bearer tok-123'
+
+response = http.request(request)
+puts response.read_body
+
+=== multipart body / basic
+require 'uri'
+require 'net/http'
+
+url = URI("https://api.test/items?limit=5")
+
+http = Net::HTTP.new(url.host, url.port)
+http.use_ssl = url.scheme == 'https'
+
+request = Net::HTTP::Post.new(url)
+request['X-Note'] = 'say "hi"'
+request['Authorization'] = 'Basic dXNlcjpwYXNz'
+
+response = http.request(request)
+puts response.read_body
+

@@ -1,0 +1,176 @@
+=== no body / no auth
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+}
+
+response = requests.request("POST", url, headers=headers)
+
+print(response.text)
+
+=== no body / bearer
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123",
+}
+
+response = requests.request("POST", url, headers=headers)
+
+print(response.text)
+
+=== no body / basic
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz",
+}
+
+response = requests.request("POST", url, headers=headers)
+
+print(response.text)
+
+=== json body / no auth
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+}
+payload = "{\"name\": \"it's\"}"
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== json body / bearer
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123",
+}
+payload = "{\"name\": \"it's\"}"
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== json body / basic
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz",
+}
+payload = "{\"name\": \"it's\"}"
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== form body / no auth
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+}
+payload = {
+    "a": "1",
+    "b": "two words",
+}
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== form body / bearer
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123",
+}
+payload = {
+    "a": "1",
+    "b": "two words",
+}
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== form body / basic
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz",
+}
+payload = {
+    "a": "1",
+    "b": "two words",
+}
+
+response = requests.request("POST", url, headers=headers, data=payload)
+
+print(response.text)
+
+=== multipart body / no auth
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+}
+files = {
+    "title": (None, "Report"),
+}
+
+response = requests.request("POST", url, headers=headers, files=files)
+
+print(response.text)
+
+=== multipart body / bearer
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123",
+}
+files = {
+    "title": (None, "Report"),
+}
+
+response = requests.request("POST", url, headers=headers, files=files)
+
+print(response.text)
+
+=== multipart body / basic
+import requests
+
+url = "https://api.test/items?limit=5"
+headers = {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz",
+}
+files = {
+    "title": (None, "Report"),
+}
+
+response = requests.request("POST", url, headers=headers, files=files)
+
+print(response.text)
+

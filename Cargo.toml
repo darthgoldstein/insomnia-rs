@@ -50,6 +50,13 @@ ignored = ["md-5"]
 # gpui test harness (TestAppContext) for view tests. Dev-only: normal builds do not enable it.
 gpui = { version = "0.3.0", features = ["test-support"] }
 gpui_platform = { version = "0.3.0", features = ["test-support"] }
+# Property-based tests (src/property.rs): generated inputs with shrinking.
+proptest = "1.12.0"
+# TLS test server for the wss tests: a self-signed certificate generated at test time.
+rcgen = "0.14"
+# Builds gzip bodies for the decoding test; the same version reqwest already uses.
+flate2 = "1.1.11"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,194 @@
+=== no body / no auth
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\""
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== no body / bearer
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== no body / basic
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== json body / no auth
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\""
+  },
+  data: "{\"name\": \"it's\"}"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== json body / bearer
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  },
+  data: "{\"name\": \"it's\"}"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== json body / basic
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  },
+  data: "{\"name\": \"it's\"}"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== form body / no auth
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\""
+  },
+  data: "a=1&b=two%20words"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== form body / bearer
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  },
+  data: "a=1&b=two%20words"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== form body / basic
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  },
+  data: "a=1&b=two%20words"
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== multipart body / no auth
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\""
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== multipart body / bearer
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Bearer tok-123"
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+
+=== multipart body / basic
+const axios = require('axios');
+
+axios.request({
+  method: "post",
+  url: "https://api.test/items?limit=5",
+  headers: {
+    "X-Note": "say \"hi\"",
+    "Authorization": "Basic dXNlcjpwYXNz"
+  }
+}).then((response) => {
+  console.log(response.data);
+}).catch((error) => {
+  console.error(error);
+});
+

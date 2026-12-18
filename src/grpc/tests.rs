@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); }\n";
+const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); }\n";
 
 #[derive(Clone)]
 struct EchoSvc;
@@ -20,6 +20,7 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
     }
     fn call(&mut self, req: http::Request<tonic::body::Body>) -> Self::Future {
         let many = req.uri().path().ends_with("Many");
+        let fail = req.uri().path().ends_with("Fail");
         Box::pin(async move {
             let mut grpc = tonic::server::Grpc::new(RawCodec);
             if many {
@@ -37,15 +38,23 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                 }
                 Ok(grpc.server_streaming(S, req).await)
             } else {
-                struct S;
+                struct S {
+                    fail: bool,
+                }
                 impl tonic::server::UnaryService<Vec<u8>> for S {
                     type Response = Vec<u8>;
                     type Future = std::future::Ready<Result<tonic::Response<Vec<u8>>, Status>>;
                     fn call(&mut self, r: tonic::Request<Vec<u8>>) -> Self::Future {
+                        if self.fail {
+                            return std::future::ready(Err(Status::permission_denied("no entry")));
+                        }
+                        if r.metadata().get("x-token").is_none() {
+                            return std::future::ready(Err(Status::unauthenticated("token required")));
+                        }
                         std::future::ready(Ok(tonic::Response::new(r.into_inner())))
                     }
                 }
-                Ok(grpc.unary(S, req).await)
+                Ok(grpc.unary(S { fail }, req).await)
             }
         })
     }
@@ -71,7 +80,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
     let (pool, methods) = load_proto(file.to_str().unwrap()).unwrap();
-    assert_eq!(methods.len(), 2);
+    assert_eq!(methods.len(), 3);
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Say" && !m.server_streaming));
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Many" && m.server_streaming));
     assert!(request_template(&pool, "/t.Echo/Say").contains("\"tags\""));
@@ -223,4 +232,177 @@ fn unreachable_servers_are_reported_over_plain_and_tls() {
             .unwrap_or_default();
         assert!(err.contains("connection"), "{address}: {err}");
     }
+}
+
+/// Start the echo server on an ephemeral port and return the port.
+fn start_echo_server() -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    l.set_nonblocking(true).unwrap();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let l = tokio::net::TcpListener::from_std(l).unwrap();
+            let inc = tonic::transport::server::TcpIncoming::from(l);
+            let _ = tonic::transport::Server::builder()
+                .add_service(EchoSvc)
+                .serve_with_incoming(inc)
+                .await;
+        });
+    });
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    port
+}
+
+fn pool_for(name: &str, text: &str) -> DescriptorPool {
+    let file = proto_file(name, text);
+    load_proto(file.to_str().unwrap()).unwrap().0
+}
+
+#[test]
+fn a_server_error_status_is_reported_with_its_message() {
+    let port = start_echo_server();
+    let pool = pool_for("status", PROTO);
+    let r = call(
+        pool,
+        "/t.Echo/Fail".into(),
+        format!("127.0.0.1:{port}"),
+        "{}".into(),
+        vec![("x-token".into(), "t".into())],
+    )
+    .unwrap();
+    assert_ne!(r.status, "Ok", "{r:?}");
+    assert!(
+        r.status.to_lowercase().contains("permission"),
+        "status was {}",
+        r.status
+    );
+    assert!(r.detail.contains("no entry"), "detail was {}", r.detail);
+    assert!(r.messages.is_empty());
+}
+
+#[test]
+fn metadata_has_to_reach_the_server() {
+    let port = start_echo_server();
+    let pool = pool_for("metadata", PROTO);
+    let without = call(
+        pool.clone(),
+        "/t.Echo/Say".into(),
+        format!("127.0.0.1:{port}"),
+        "{}".into(),
+        vec![],
+    )
+    .unwrap();
+    assert!(
+        without.status.to_lowercase().contains("unauth"),
+        "status was {}",
+        without.status
+    );
+    assert!(without.detail.contains("token required"), "{}", without.detail);
+
+    let with = call(
+        pool,
+        "/t.Echo/Say".into(),
+        format!("127.0.0.1:{port}"),
+        "{\"a\":\"m\"}".into(),
+        vec![("X-Token".into(), "secret".into())],
+    )
+    .unwrap();
+    assert_eq!(with.status, "Ok", "{with:?}");
+    assert!(with.messages[0].contains("\"a\": \"m\""));
+}
+
+const RICH: &str = r#"syntax = "proto3";
+package t;
+enum Color { COLOR_UNSPECIFIED = 0; RED = 1; GREEN = 2; }
+message Inner { string label = 1; }
+message Rich {
+  int64 big = 1;
+  bytes raw = 2;
+  Color color = 3;
+  map<string, string> labels = 4;
+  repeated Inner inners = 5;
+  oneof pick {
+    string text = 6;
+    int32 number = 7;
+  }
+  bool flag = 8;
+  double ratio = 9;
+}
+service Echo { rpc Say(Rich) returns (Rich); }
+"#;
+
+#[test]
+fn rich_messages_round_trip_through_json_and_the_wire() {
+    let port = start_echo_server();
+    let pool = pool_for("rich", RICH);
+    let json = r#"{
+        "big": "9007199254740993",
+        "raw": "AAEC",
+        "color": "GREEN",
+        "labels": {"env": "dev"},
+        "inners": [{"label": "one"}, {"label": "two"}],
+        "number": 42,
+        "flag": true,
+        "ratio": 0.5
+    }"#;
+    let r = call(
+        pool,
+        "/t.Echo/Say".into(),
+        format!("127.0.0.1:{port}"),
+        json.into(),
+        vec![("x-token".into(), "t".into())],
+    )
+    .unwrap();
+    assert_eq!(r.status, "Ok", "{r:?}");
+    let back: serde_json::Value = serde_json::from_str(&r.messages[0]).unwrap();
+    assert_eq!(back["big"], "9007199254740993", "64-bit integers stay exact as strings");
+    assert_eq!(back["raw"], "AAEC", "bytes travel as base64");
+    assert_eq!(back["color"], "GREEN", "enums travel by name");
+    assert_eq!(back["labels"]["env"], "dev");
+    assert_eq!(back["inners"][1]["label"], "two");
+    assert_eq!(back["number"], 42, "the oneof member that was set comes back");
+    assert!(back.get("text").is_none(), "the other oneof member stays unset");
+    assert_eq!(back["flag"], true);
+    assert_eq!(back["ratio"], 0.5);
+}
+
+#[test]
+fn an_unknown_enum_name_is_rejected_before_connecting() {
+    let pool = pool_for("enum", RICH);
+    let err = call(
+        pool,
+        "/t.Echo/Say".into(),
+        "127.0.0.1:1".into(),
+        "{\"color\": \"PURPLE\"}".into(),
+        vec![],
+    )
+    .err()
+    .unwrap_or_default();
+    assert!(err.contains("does not match"), "{err}");
+}
+
+#[test]
+fn an_invalid_proto_file_is_reported() {
+    let file = proto_file("invalid", "syntax = \"proto3\";\nmessage { nope\n");
+    assert!(load_proto(file.to_str().unwrap()).is_err());
+}
+
+#[test]
+fn an_https_address_pointed_at_a_plain_server_fails_the_tls_handshake() {
+    let port = start_echo_server();
+    let pool = pool_for("tls-mismatch", PROTO);
+    let err = call(
+        pool,
+        "/t.Echo/Say".into(),
+        format!("https://127.0.0.1:{port}"),
+        "{}".into(),
+        vec![("x-token".into(), "t".into())],
+    )
+    .err()
+    .unwrap_or_default();
+    assert!(err.contains("connection"), "{err}");
 }

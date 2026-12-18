@@ -339,8 +339,11 @@ impl Default for Settings {
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Data {
+    #[serde(default)]
     pub workspaces: Vec<Workspace>,
+    #[serde(default)]
     pub settings: Settings,
+    #[serde(default)]
     pub cookies: Vec<Cookie>,
 }
 

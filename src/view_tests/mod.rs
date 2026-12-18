@@ -4,6 +4,7 @@ use crate::app::{Insomnia, Modal, NameKind};
 use crate::model::ReqProto;
 use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 
+mod e2e;
 /// Open the app in a test window and render its first frame.
 mod host;
 mod interactions;

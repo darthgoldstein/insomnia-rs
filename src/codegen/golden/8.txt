@@ -1,0 +1,62 @@
+=== no body / no auth
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"'
+
+=== no body / bearer
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Bearer tok-123'
+
+=== no body / basic
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Basic dXNlcjpwYXNz'
+
+=== json body / no auth
+echo '{"name": "it'\''s"}' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"'
+
+=== json body / bearer
+echo '{"name": "it'\''s"}' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Bearer tok-123'
+
+=== json body / basic
+echo '{"name": "it'\''s"}' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Basic dXNlcjpwYXNz'
+
+=== form body / no auth
+echo 'a=1&b=two%20words' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"'
+
+=== form body / bearer
+echo 'a=1&b=two%20words' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Bearer tok-123'
+
+=== form body / basic
+echo 'a=1&b=two%20words' | \
+  http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Basic dXNlcjpwYXNz'
+
+=== multipart body / no auth
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"'
+
+=== multipart body / bearer
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Bearer tok-123'
+
+=== multipart body / basic
+http POST 'https://api.test/items?limit=5' \
+  'X-Note:say "hi"' \
+  'Authorization:Basic dXNlcjpwYXNz'
+
