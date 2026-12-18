@@ -140,7 +140,6 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
         .ok_or("No `resources` array found; is this an Insomnia export?")?;
 
     let mut workspaces: Vec<Workspace> = vec![];
-    // old id -> new id handled by keeping the ids
     for r in resources.iter().filter(|r| s(r, "_type") == "workspace") {
         let mut w = Workspace::new(&s(r, "name"));
         w.id = s(r, "_id");
@@ -153,7 +152,6 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
 
     let ws_ids: Vec<String> = workspaces.iter().map(|w| w.id.clone()).collect();
     let root_of = |mut pid: String| -> Option<usize> {
-        // walk parentIds until we hit a workspace
         for _ in 0..64 {
             if let Some(i) = ws_ids.iter().position(|w| *w == pid) {
                 return Some(i);
@@ -402,10 +400,6 @@ mod tests {
         assert_eq!(back[0].items[1].req().unwrap().body_kind, BodyKind::Json);
     }
 }
-
-// ---------------------------------------------------------------------------
-// Other import formats: Postman v2.1, HAR, OpenAPI 3 / Swagger 2
-// ---------------------------------------------------------------------------
 
 /// Parse JSON, falling back to YAML.
 fn parse_any(text: &str) -> Result<Value, String> {
@@ -771,7 +765,6 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
         w.name = "OpenAPI Import".into();
     }
     w.description = s(&v["info"], "description");
-    // base url
     let base = if let Some(u) = v["servers"].as_array().and_then(|a| a.first()).map(|x| s(x, "url")) {
         u
     } else if v.get("swagger").is_some() {
@@ -797,7 +790,6 @@ pub fn import_openapi(v: &Value) -> Result<Vec<Workspace>, String> {
             }
             let mut r = RequestData::default();
             r.method = method.to_uppercase();
-            // {id} -> :id
             let mut url_path = String::new();
             let mut in_brace = false;
             for ch in path.chars() {

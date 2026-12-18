@@ -771,10 +771,6 @@ mod digest_tests {
     }
 }
 
-// ---------------------------------------------------------------------------
-// cURL import / export
-// ---------------------------------------------------------------------------
-
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -1001,7 +997,6 @@ pub fn from_curl(cmd: &str) -> Option<RequestData> {
             }
         }
     }
-    // move query string into params
     if let Some((base, q)) = r.url.clone().split_once('?') {
         r.url = base.to_string();
         for kv in q.split('&').filter(|s| !s.is_empty()) {
@@ -1129,10 +1124,6 @@ mod e2e {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// Response filtering (JSONPath subset: $ .key ['key'] [n] [*] .* ..key)
-// ---------------------------------------------------------------------------
 
 pub fn json_filter(text: &str, path: &str) -> Result<String, String> {
     use serde_json::Value;
@@ -2008,5 +1999,201 @@ mod send_tests {
         let res = send(oauth(&base), &Settings::default(), vec![], true, Tls::default());
         let _ = server.join();
         assert!(res.error.unwrap_or_default().contains("no access_token"));
+    }
+}
+
+#[cfg(test)]
+mod response_tests {
+    use super::*;
+
+    fn resp(ct: &str, body: &[u8]) -> Response {
+        Response {
+            headers: vec![("Content-Type".into(), ct.into())],
+            body: body.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn every_listed_status_has_a_reason_and_unknown_codes_fall_back() {
+        for code in [
+            100, 101, 200, 201, 202, 204, 206, 301, 302, 303, 304, 307, 308, 400, 401, 403, 404, 405, 408, 409, 410,
+            415, 418, 422, 429, 500, 501, 502, 503, 504,
+        ] {
+            assert_ne!(status_text(code), "", "code {code}");
+        }
+        assert_eq!(status_text(200), "OK");
+        assert_eq!(status_text(799), "");
+    }
+
+    #[test]
+    fn image_formats_are_recognised_and_others_are_not() {
+        use gpui::ImageFormat;
+        assert_eq!(resp("image/png", b"").image_format(), Some(ImageFormat::Png));
+        assert_eq!(resp("image/jpeg", b"").image_format(), Some(ImageFormat::Jpeg));
+        assert_eq!(resp("image/jpg", b"").image_format(), Some(ImageFormat::Jpeg));
+        assert_eq!(resp("image/gif", b"").image_format(), Some(ImageFormat::Gif));
+        assert_eq!(resp("image/webp", b"").image_format(), Some(ImageFormat::Webp));
+        assert_eq!(resp("image/svg+xml", b"").image_format(), Some(ImageFormat::Svg));
+        assert_eq!(resp("image/bmp", b"").image_format(), Some(ImageFormat::Bmp));
+        assert_eq!(resp("text/plain", b"").image_format(), None);
+    }
+
+    #[test]
+    fn language_and_pretty_follow_the_content_type() {
+        assert_eq!(resp("application/json", b"").language(), "json");
+        assert_eq!(resp("text/html", b"").language(), "html");
+        assert_eq!(resp("application/xml", b"").language(), "html");
+        assert_eq!(resp("application/yaml", b"").language(), "yaml");
+        assert_eq!(resp("text/plain", b"").language(), "plaintext");
+
+        let pretty = resp("application/json", br#"{"a":[1,2]}"#).pretty();
+        assert!(pretty.contains('\n'), "{pretty}");
+        // Looks like JSON by its first character but does not parse: returned unchanged.
+        assert_eq!(resp("text/plain", b"{not json").pretty(), "{not json");
+        assert_eq!(resp("text/plain", b"plain").pretty(), "plain");
+        assert!(resp("application/json", b"").is_json());
+        assert!(!resp("text/plain", b"").is_json());
+        assert_eq!(resp("Application/JSON", b"x").content_type(), "application/json");
+        assert_eq!(Response::default().content_type(), "");
+    }
+}
+
+#[cfg(test)]
+mod curl_import_tests {
+    use super::*;
+
+    fn header(r: &RequestData, name: &str) -> Option<String> {
+        r.headers
+            .iter()
+            .find(|h| h.name.eq_ignore_ascii_case(name))
+            .map(|h| h.value.clone())
+    }
+
+    #[test]
+    fn only_curl_commands_are_imported() {
+        assert!(from_curl("wget https://a.test").is_none());
+        assert!(from_curl("").is_none());
+    }
+
+    #[test]
+    fn method_url_query_and_basic_auth_are_read() {
+        let r = from_curl("curl -X put --url 'https://a.test/x?q=1&flag' -H 'Accept: json' -u user:pw -H noColon")
+            .expect("curl");
+        assert_eq!(r.method, "PUT");
+        assert_eq!(r.url, "https://a.test/x");
+        assert_eq!(r.params.len(), 2);
+        assert_eq!((r.params[0].name.as_str(), r.params[0].value.as_str()), ("q", "1"));
+        assert_eq!(r.params[1].name, "flag");
+        assert_eq!(header(&r, "accept").as_deref(), Some("json"));
+        assert_eq!(r.headers.len(), 1, "a header without a colon is dropped");
+        assert_eq!(r.auth.kind, AuthKind::Basic);
+        assert_eq!((r.auth.a.as_str(), r.auth.b.as_str()), ("user", "pw"));
+    }
+
+    #[test]
+    fn basic_auth_without_a_password_and_head_requests() {
+        let r = from_curl("curl -u onlyuser https://a.test").expect("curl");
+        assert_eq!(r.auth.a, "onlyuser");
+        assert_eq!(r.auth.b, "");
+        let r = from_curl("curl -I https://a.test").expect("curl");
+        assert_eq!(r.method, "HEAD");
+    }
+
+    #[test]
+    fn convenience_headers_and_ignored_flags() {
+        let r = from_curl(
+            "curl -A agent -b 'sid=1' -e https://ref.test -o out.bin -m 3 -w '%{http_code}' -L -s -k -v -i --compressed -S -f -g https://h.test",
+        )
+        .expect("curl");
+        assert_eq!(header(&r, "user-agent").as_deref(), Some("agent"));
+        assert_eq!(header(&r, "cookie").as_deref(), Some("sid=1"));
+        assert_eq!(header(&r, "referer").as_deref(), Some("https://ref.test"));
+        assert_eq!(
+            r.url, "https://h.test",
+            "flag values are consumed, not taken as the URL"
+        );
+        assert_eq!(r.method, "GET");
+    }
+
+    #[test]
+    fn multipart_form_fields_switch_to_post() {
+        let r = from_curl("curl -F name=bob -F bad --form 'empty=' https://h.test").expect("curl");
+        assert_eq!(r.body_kind, BodyKind::Multipart);
+        assert_eq!(r.method, "POST");
+        assert_eq!(r.body_form.len(), 2, "a form field without '=' is dropped");
+        assert_eq!(r.body_form[0].name, "name");
+        assert_eq!(r.body_form[1].value, "");
+    }
+
+    #[test]
+    fn json_body_keeps_content_type_out_of_the_headers() {
+        let r = from_curl("curl -H 'Content-Type: application/json' -H 'X-A: 1' --data-raw '{\"a\":1}' https://h.test")
+            .expect("curl");
+        assert_eq!(r.method, "POST");
+        assert_eq!(r.body_kind, BodyKind::Json);
+        assert_eq!(r.body_text, "{\"a\":1}");
+        assert!(header(&r, "content-type").is_none());
+        assert_eq!(header(&r, "x-a").as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn urlencoded_body_is_split_into_fields() {
+        let r = from_curl(
+            "curl -X PATCH -H 'content-type: application/x-www-form-urlencoded' -d 'a=1&b=2&c' https://h.test",
+        )
+        .expect("curl");
+        assert_eq!(r.method, "PATCH", "an explicit method is kept");
+        assert_eq!(r.body_kind, BodyKind::FormUrlEncoded);
+        assert_eq!(r.body_form.len(), 3);
+        assert_eq!(r.body_form[2].value, "");
+        assert!(header(&r, "content-type").is_none());
+    }
+
+    #[test]
+    fn xml_and_other_content_types() {
+        let r = from_curl("curl -H 'Content-Type: text/xml' -d '<x/>' https://h.test").expect("curl");
+        assert_eq!(r.body_kind, BodyKind::Xml);
+        assert_eq!(r.body_text, "<x/>");
+        let r = from_curl("curl -H 'Content-Type: text/plain' -d hi https://h.test").expect("curl");
+        assert_eq!(r.body_kind, BodyKind::Text);
+        assert_eq!(r.body_text, "hi");
+    }
+
+    #[test]
+    fn untyped_data_is_guessed_from_its_shape() {
+        let r = from_curl("curl -d '[1,2]' -d '' https://h.test").expect("curl");
+        assert_eq!(r.body_kind, BodyKind::Json);
+        assert!(r.body_text.starts_with('['));
+        let r = from_curl("curl -d a=1 -d b=2 https://h.test").expect("curl");
+        assert_eq!(r.body_kind, BodyKind::FormUrlEncoded);
+        assert_eq!(r.body_form.len(), 2);
+    }
+
+    #[test]
+    fn shell_quoting_is_understood() {
+        assert_eq!(shell_split(r#"a 'b c' "d e" f\ g"#), vec!["a", "b c", "d e", "f g"]);
+        assert_eq!(shell_split(r#""say \"hi\" \$x \\ \q""#), vec![r#"say "hi" $x \ \q"#]);
+        assert_eq!(shell_split("one \\\ntwo\tthree\n"), vec!["one", "two", "three"]);
+        assert_eq!(shell_split("  "), Vec::<String>::new());
+        assert_eq!(shell_split("''"), vec![""]);
+        assert_eq!(shell_split("trailing\\"), vec!["trailing"]);
+    }
+
+    #[test]
+    fn to_curl_round_trips_through_from_curl() {
+        let p = Prepared {
+            method: "POST".into(),
+            url: "https://h.test/x".into(),
+            headers: vec![("X-A".into(), "1".into())],
+            body: PreparedBody::Raw("{\"a\":1}".into()),
+            digest: None,
+            oauth: None,
+        };
+        let cmd = to_curl(&p);
+        let back = from_curl(&cmd).expect("own output must parse");
+        assert_eq!(back.url, "https://h.test/x");
+        assert_eq!(header(&back, "x-a").as_deref(), Some("1"));
+        assert_eq!(back.body_text, "{\"a\":1}");
     }
 }

@@ -18,14 +18,14 @@ run_app() {
 
 run_app | while IFS= read -r line; do
     case "$line" in
-        SHOT_EXTERNAL\ *)
-            path=${line#SHOT_EXTERNAL }
-            # Capture the whole virtual screen: the window ID can change while a scene opens an overlay.
-            import -window root "$path"
-            echo "captured $path"
-            ;;
-        SHOTS_DONE)
-            break
-            ;;
+    SHOT_EXTERNAL\ *)
+        path=${line#SHOT_EXTERNAL }
+        # Capture the whole virtual screen: the window ID can change while a scene opens an overlay.
+        import -window root "$path"
+        echo "captured $path"
+        ;;
+    SHOTS_DONE)
+        break
+        ;;
     esac
 done

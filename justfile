@@ -1,4 +1,5 @@
 # Local equivalents of the CI jobs. Install `just` (https://just.systems) and run `just ci`.
+
 toolchain := "nightly-2026-12-16"
 
 default: ci
@@ -21,4 +22,8 @@ cov:
 screenshots:
     cargo build --features screenshots
 
-ci: fmt lint test deny
+# Every formatter and linter, over every tracked file (see scripts/lint-all.sh).
+lint-all:
+    scripts/lint-all.sh
+
+ci: fmt lint test deny lint-all

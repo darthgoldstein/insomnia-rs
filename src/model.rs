@@ -410,7 +410,6 @@ impl Workspace {
             }
         }
         let new_id_s = copy.id.clone();
-        // insert right after the source for top-level duplication
         let pos = self
             .items
             .iter()
@@ -702,10 +701,6 @@ impl Data {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// Environment variable interpolation
-// ---------------------------------------------------------------------------
 
 fn lookup(v: &serde_json::Value, path: &str) -> Option<String> {
     let mut cur = v;
@@ -1115,7 +1110,6 @@ mod persistence_tests {
     #[test]
     fn unreadable_path_is_reported_without_a_backup() {
         let dir = scratch("unreadable");
-        // a directory cannot be read as a file
         match load_from(&dir) {
             LoadResult::Corrupt { backup: None, .. } => {}
             other => panic!("expected corrupt with no backup, got {other:?}"),

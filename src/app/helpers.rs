@@ -214,7 +214,6 @@ mod helper_tests {
         env_paths(&serde_json::json!({"a": {"b": {"c": {"d": 1}}}}), "", 0, &mut out);
         out.sort();
         assert_eq!(out, vec!["_.a", "_.a.b", "_.a.b.c", "_.a.b.c.d"]);
-        // non-objects produce nothing
         let mut none = vec![];
         env_paths(&serde_json::json!([1, 2]), "", 0, &mut none);
         assert!(none.is_empty());

@@ -76,7 +76,6 @@ pub struct Pal {
     pub hl_sm: Hsla,
     pub hl_md: Hsla,
     pub hl_lg: Hsla,
-    // aliases used throughout the views
     pub border: Hsla,
     pub hover: Hsla,
     pub active: Hsla,

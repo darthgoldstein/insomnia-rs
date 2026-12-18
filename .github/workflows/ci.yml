@@ -72,23 +72,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
 
-  docs:
-    name: typos, markdown and workflow lint
+  lint:
+    name: lint (all files)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: crate-ci/typos@v1
-      - name: actionlint (GitHub workflow files)
-        run: |
-          # Pinned release, checked against its published SHA-256 before it runs.
-          curl -sSfL -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
-          tar xzf actionlint.tar.gz actionlint
-          ./actionlint -no-color
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-16
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npx -y markdownlint-cli2 "**/*.md" "!target/**"
+      - name: Node tooling (pinned in package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Linters and formatters
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just,typos,actionlint
+      - name: Lint every tracked file
+        run: just lint-all
 
   deny:
     name: cargo deny

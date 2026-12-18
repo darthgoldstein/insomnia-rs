@@ -19,7 +19,14 @@ gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit", 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "gzip", "cookies", "rustls-tls", "multipart"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "blocking",
+    "json",
+    "gzip",
+    "cookies",
+    "rustls-tls",
+    "multipart",
+] }
 serde_yaml_ng = "0.10.0"
 md-5 = "0.11.0"
 sha2 = "0.11.3"

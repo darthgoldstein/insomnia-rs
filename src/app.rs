@@ -223,10 +223,8 @@ pub struct Insomnia {
     pub cur_ws: Option<String>,
     pub pal: Pal,
 
-    // dashboard
     pub dash_filter: Entity<InputState>,
 
-    // workspace chrome
     pub filter: Entity<InputState>,
     pub sidebar_visible: bool,
     pub tabs: Vec<String>,
@@ -238,7 +236,6 @@ pub struct Insomnia {
     pub path_subs: Vec<Subscription>,
     pub resp_filter: Entity<InputState>,
 
-    // active request editors
     pub url: Entity<InputState>,
     pub body: Entity<EditorState>,
     pub gql_vars: Entity<EditorState>,
@@ -261,7 +258,6 @@ pub struct Insomnia {
     pub resp_raw: bool,
     pub resp_view: Entity<EditorState>,
 
-    // responses
     pub responses: HashMap<String, Response>,
     pub sending: HashSet<String>,
     pub send_gen: HashMap<String, u64>,
@@ -269,7 +265,6 @@ pub struct Insomnia {
     pub repeat_gen: u64,
     pub repeat_secs: Option<u64>,
 
-    // overlays
     pub menu: Option<MenuState>,
     pub modal: Option<Modal>,
     pub modal_input: Entity<InputState>,
@@ -622,8 +617,6 @@ impl Insomnia {
         self.subs.push(s);
     }
 
-    // ---- accessors -------------------------------------------------------
-
     pub fn ws(&self) -> Option<&Workspace> {
         let id = self.cur_ws.as_ref()?;
         self.data.workspaces.iter().find(|w| &w.id == id)
@@ -675,8 +668,6 @@ impl Insomnia {
         .detach();
         cx.notify();
     }
-
-    // ---- navigation ------------------------------------------------------
 
     pub fn open_workspace(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.cur_ws = Some(id.to_string());
@@ -1262,8 +1253,6 @@ impl Insomnia {
         cx.notify();
     }
 
-    // ---- sending ---------------------------------------------------------
-
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         let Some(id) = self.active_id() else { return };
@@ -1666,8 +1655,6 @@ impl Insomnia {
             s.set_value(text, window, cx);
         });
     }
-
-    // ---- request tree ops ------------------------------------------------
 
     pub fn create_request(
         &mut self,
@@ -2237,8 +2224,6 @@ impl Insomnia {
         .detach();
     }
 
-    // ---- WebSocket requests ------------------------------------------------
-
     pub fn ws_live(&self, id: &str) -> bool {
         self.ws_conns
             .get(id)
@@ -2319,8 +2304,6 @@ impl Insomnia {
             self.toast("Not connected", cx);
         }
     }
-
-    // ---- gRPC requests -----------------------------------------------------
 
     /// Compile (and cache) a `.proto` file.
     pub fn grpc_ensure(&mut self, path: &str) {
@@ -2584,8 +2567,6 @@ impl Insomnia {
         self.toast("Copied as cURL", cx);
     }
 
-    // ---- workspaces ------------------------------------------------------
-
     pub fn create_workspace(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         let w = Workspace::new(name);
         let id = w.id.clone();
@@ -2615,8 +2596,6 @@ impl Insomnia {
         }
         cx.notify();
     }
-
-    // ---- menus -----------------------------------------------------------
 
     pub fn open_menu(&mut self, pos: Point<Pixels>, items: Vec<MenuItemDef>, min_width: f32, cx: &mut Context<Self>) {
         self.menu = Some(MenuState { pos, items, min_width });
@@ -3030,8 +3009,6 @@ impl Insomnia {
         }
         cx.notify();
     }
-
-    // ---- modals ----------------------------------------------------------
 
     pub fn open_name_modal(&mut self, kind: NameKind, initial: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.modal_input.update(cx, |s, cx| {

@@ -37,8 +37,8 @@ Line coverage baseline is 24.17%. The GUI renders under Xvfb on Linux (dashboard
   - [ ] `Some(x).filter(..)`, `sort_by_key`, no-op struct update
 - [x] Add `[lints]` to `Cargo.toml`: `clippy::all = warn`, then deny in CI (`-D warnings`); consider `clippy::pedantic` selectively — done: `unsafe_code` forbidden; unwrap/expect/panic/todo/dbg!/print_stdout warn outside tests; CI denies warnings.
       (`unwrap_used`/`expect_used` outside tests, `dbg_macro`, `todo`).
-- [x] Gate the screenshot hook behind a cargo feature (`screenshots`) so release builds do not enable gpui's `test-support` — done: non-default `screenshots` feature enables gpui test-support and the INSOMNIA_* hook.
-      or read `INSOMNIA_*`-style env vars; update README.
+- [x] Gate the screenshot hook behind a cargo feature (`screenshots`) so release builds do not enable gpui's `test-support` — done: non-default `screenshots` feature enables gpui test-support and the INSOMNIA*\* hook.
+      or read `INSOMNIA*\*`-style env vars; update README.
 - [x] Remove `unwrap()`/`lock().unwrap()` on user-visible paths; return errors or toast instead (grep `unwrap()` in `src/app.rs`, — done for non-test code: poisoned mutexes recover; the remaining `expect`s carry a reason attribute.
       `src/ws.rs`, `src/mock.rs`).
 - [x] Add `cargo deny` (licences, advisories, duplicate crates, banned sources) and `cargo audit`. — `cargo deny check` passes. `cargo audit`: 0 vulnerabilities, 6 unmaintained-crate warnings (paste, ttf-parser, unsafe-libyaml, zbus_names, zvariant, zvariant_derive), accepted in `ci.yml` by ID until upstream replaces them.
@@ -67,7 +67,7 @@ Rust compiler and lint configuration:
 
 Dependency and supply-chain checks:
 
-- [ ] `cargo deny check` with `deny.toml`: licences (allowlist: MIT, Apache-2.0, BSD-*, ISC, Unicode-3.0, Zlib, MPL-2.0 with review),
+- [ ] `cargo deny check` with `deny.toml`: licences (allowlist: MIT, Apache-2.0, BSD-\*, ISC, Unicode-3.0, Zlib, MPL-2.0 with review),
       advisories, bans (duplicate major versions reported, banned crates listed), sources (crates.io only, no git deps without review).
 - [x] `cargo audit` on the lockfile on every PR (`audit` job in `ci.yml`, via rustsec/audit-check). Nightly run still open.
 - [x] `cargo machete` or `cargo udeps` (nightly): unused dependencies removed. — `cargo machete` clean; removed unused `image`. Installed with `cargo +nightly-2026-12-16 install cargo-machete` (0.10.1 needs the nightly). `md-5` is a false positive (package name differs from crate name), listed under `[package.metadata.cargo-machete]`.
@@ -132,7 +132,7 @@ actionlint && typos && gitleaks detect` all pass in CI on Linux, macOS and Windo
 ## Phase 3 — Tests and 100% coverage
 
 Be explicit about what "100%" means for a GUI app: render code that only builds element trees is the hard part. Strategy is to
-make everything *except* gpui element-building directly testable, then test the views through gpui's `TestAppContext`,
+make everything _except_ gpui element-building directly testable, then test the views through gpui's `TestAppContext`,
 and enforce the number in CI. Any line excluded from coverage must be annotated with a reason.
 
 ### 3.1 Tooling
@@ -141,9 +141,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
       and a `just`/`make` target.
 - [x] Baseline measured (nightly-2026-12-16, `cargo llvm-cov --summary-only`, 79 tests). Correction: earlier notes quoted the **Regions** column (24.17%, 36.30%). The gated **Lines** figure is **31.07%** at `e577ae3` and **31.84%** at `fb395a0`; the CI floor was wrongly set at 36 and failed.
       Latest per file (line coverage): app/helpers 97.4 · codegen 95.1 · mock 95.7 · model 88.6 · script 87.5 · ws 84.9 · grpc 85.5 ·
-      plugins 78.6 · io 70.1 · http 68.0 · ui 29.9 · app 0 · views 0 · overlays 0 · icons 0 · main 0.
-      - [x] CI floor set at the measured line coverage: the `coverage` job runs `cargo llvm-cov --fail-under-lines 36` (line coverage, 36.33% at this commit). Ratchet it up each PR until 100%.
-      - Session note: 7,100 lines are uncovered. About 6,000 of them are gpui view code (`app.rs` 2,374, `views.rs` 2,552, `overlays.rs` 1,009, `main.rs` 100, `ui.rs` 391 of 558, `icons.rs` now covered). Pure-logic misses are now ~1,000 lines, mostly `http.rs` (`prepare`, `from_curl`, `json_filter`, `authorize_in_browser`), `io.rs` (insomnia/postman importers), `model.rs`, `grpc.rs`, `plugins.rs`. 100% needs the gpui test harness of Phase 3.2/3.4 first.
+      plugins 78.6 · io 70.1 · http 68.0 · ui 29.9 · app 0 · views 0 · overlays 0 · icons 0 · main 0. - [x] CI floor set at the measured line coverage: the `coverage` job runs `cargo llvm-cov --fail-under-lines 36` (line coverage, 36.33% at this commit). Ratchet it up each PR until 100%. - Session note: 7,100 lines are uncovered. About 6,000 of them are gpui view code (`app.rs` 2,374, `views.rs` 2,552, `overlays.rs` 1,009, `main.rs` 100, `ui.rs` 391 of 558, `icons.rs` now covered). Pure-logic misses are now ~1,000 lines, mostly `http.rs` (`prepare`, `from_curl`, `json_filter`, `authorize_in_browser`), `io.rs` (insomnia/postman importers), `model.rs`, `grpc.rs`, `plugins.rs`. 100% needs the gpui test harness of Phase 3.2/3.4 first.
 - [ ] Use `#[cfg_attr(coverage_nightly, coverage(off))]` (nightly) or `// LCOV_EXCL_*` only for: `main()` bootstrap,
       pure `render()` bodies that cannot execute headless, and OS-prompt glue — each with a one-line justification.
 - [ ] Fix test-macro shadowing: `use super::*` in modules that import `gpui::*` pulls gpui's `test` attribute into scope and breaks
@@ -152,7 +150,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 ### 3.2 Refactor for testability (prerequisite to 100%)
 
 - [~] Split `src/app.rs` (2.8k lines) into modules: `state`, `requests`, `send`, `workspace`, `settings`, `tools/{git,mock,runner,certs}`, — started: the pure helpers moved to `src/app/helpers.rs` (app.rs is now 3.2k lines). Still to split: state, requests, send, workspace, settings, tools.
-      `autocomplete`; keep UI-free logic in functions that take plain data, not `Context<Self>`.
+  `autocomplete`; keep UI-free logic in functions that take plain data, not `Context<Self>`.
 - [ ] Split `src/views.rs` (1.7k lines) by pane (sidebar, tabs, request, response, dashboard) so each can be mounted in a test.
 - [ ] Move `git_run` command construction, `run_all` result aggregation, history/response bookkeeping, and `apply_env_diff` into
       pure functions with unit tests.
@@ -161,8 +159,8 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 
 ### 3.3 Unit tests per module (current → target 100%)
 
-- [~] `model.rs` (13 tests added: tree ops, env merge, interpolate edge cases, tags, iso8601; serde migrations still open):  (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
-      (unterminated, nested, unicode, tags), `merged_env`, `Workspace` tree ops (`move_item` cycles, `duplicate_item`, `remove_item`).
+- [~] `model.rs` (13 tests added: tree ops, env merge, interpolate edge cases, tags, iso8601; serde migrations still open): (old `data.json` without `proto`, `grpc_*`, `settings.theme`), `interpolate` edge cases
+  (unterminated, nested, unicode, tags), `merged_env`, `Workspace` tree ops (`move_item` cycles, `duplicate_item`, `remove_item`).
 - [ ] `http.rs`: every auth type, body kind, redirect policy, proxy/no-proxy matching, cookie jar, gzip, timeouts, digest `qop`/`algorithm`
       variants, OAuth2 grants incl. refresh/expiry and error bodies, multipart, `from_curl`/`to_curl` round-trips, `json_filter` grammar.
 - [ ] `io.rs`: every importer on valid + malformed + empty input; export→import round-trip property test for all request types.
@@ -172,7 +170,7 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 - [ ] `grpc.rs`: unary, server-streaming, error statuses, metadata, TLS, invalid proto, missing method, JSON↔proto edge cases (oneof, maps, enums,
       well-known types).
 - [ ] `mock.rs`: route matching precedence, `:param`/`*`, methods, bad requests, concurrent connections, start/stop on a busy port.
-- [~] `ui.rs` (7 tests added: formatters, `time_ago`, colours, every theme builds; `Pal::from_theme` for every theme done):  `hex`, formatters (`format_time/size/time_ago`), `method_color/pill` for every method.
+- [~] `ui.rs` (7 tests added: formatters, `time_ago`, colours, every theme builds; `Pal::from_theme` for every theme done): `hex`, formatters (`format_time/size/time_ago`), `method_color/pill` for every method.
 - [ ] `app` logic: pill/autocomplete (`pillify`, `env_paths`, accept/replace caret maths with multibyte text), tab-validity rules per request
       type, send dispatch per `ReqProto`, runner skipping non-HTTP, git sync (against a temp repo with a local bare remote for push/pull),
       env diff, history cap, cancel/generation logic.
@@ -416,7 +414,7 @@ now read `insomnia-rs`. The new name, icon and copy are chosen at the end of the
 ### Original Phase 1 — Remove Insomnia / Kong business and brand content
 
 Goal: a clean-room, generically-named API client that can be published without trademark or licensing problems.
-Compatibility with *Insomnia file formats and script API* is a feature and is kept (see "Keep" below).
+Compatibility with _Insomnia file formats and script API_ is a feature and is kept (see "Keep" below).
 
 #### 1.1 Pick a product name
 
@@ -476,7 +474,7 @@ The current README is a developer scratchpad. Replace it with a proper project R
 - [ ] **Title, one-line description, status badge** (CI, coverage, licence) and a screenshot/GIF of the app (generated with the screenshot hook).
 - [ ] **Motive / why this exists** — written honestly: an experiment to see how far an AI agent can take a from-scratch, native,
       GPU-rendered (gpui) API client in Rust that is compatible with the common Insomnia/Postman workflow, without Electron. State what it is
-      for (fast native HTTP/WebSocket/gRPC client, local-first, git-based sync) and what it is *not* (a drop-in replacement for the commercial product,
+      for (fast native HTTP/WebSocket/gRPC client, local-first, git-based sync) and what it is _not_ (a drop-in replacement for the commercial product,
       no cloud/team features).
 - [ ] **AI-built disclosure**, prominent and near the top (not buried):
   - [ ] State plainly that the code was written by an AI coding agent (Claude, via Claude Code) under human direction, and name the human maintainer's role
@@ -498,7 +496,7 @@ The current README is a developer scratchpad. Replace it with a proper project R
     - [ ] Keep the numbers honest: state when a figure is an estimate, and never omit the token totals because they look large.
   - [ ] Note that it is an independent project, **not affiliated with, endorsed by, or sponsored by Kong Inc. or the Insomnia project**, and that
         "Insomnia" is a trademark of its owner (only referenced for file-format compatibility).
-- [ ] **Features** list, split into *Done*, *Partial* and *Not planned* (mirrors PLAN.md Phase 5), with no overclaiming.
+- [ ] **Features** list, split into _Done_, _Partial_ and _Not planned_ (mirrors PLAN.md Phase 5), with no overclaiming.
 - [ ] **Requirements** — macOS version, Rust toolchain (edition 2024, pinned via `rust-toolchain.toml`), Xcode Command Line Tools vs full Xcode
       (the `runtime_shaders` Metal fallback), network access for first build, disk space (a debug `target/` is ~18 GB — say so).
 - [ ] **How to run** — `cargo run` (debug) and `cargo run --release`, where data is stored (`~/Library/Application Support/<name>/`), how to reset it,
@@ -526,7 +524,7 @@ and cannot miss that it was built by AI.
 
 1. Phase 0 (push) → 2. Phase 2 (fmt + clippy to zero; quick win, unblocks CI) → 3. Phase 4 CI skeleton (fmt/clippy/test only) →
 2. Phase 2b static analysis → 5. Phase 3 refactor + tests, ratcheting coverage in CI → 6. Phase 5 features, hardening, benchmarks and packaging,
-each with tests at 100% from day one → 7. Phase 4 release/signing → 8. Phase 6 rebrand and README (last) → first tagged release.
+   each with tests at 100% from day one → 7. Phase 4 release/signing → 8. Phase 6 rebrand and README (last) → first tagged release.
 
 ## Definition of done for the project
 

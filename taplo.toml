@@ -1,0 +1,5 @@
+# TOML formatting for Cargo.toml, rust-toolchain.toml, deny.toml, clippy.toml, rustfmt.toml.
+[formatting]
+indent_string = "    "
+column_width = 120
+array_auto_collapse = true

@@ -43,7 +43,7 @@ Data lives in `~/Library/Application Support/insomnia-rs/data.json`.
 
 This app only mirrors Insomnia as of the version it was last synced against. The goal is to make "what changed upstream?" a
 machine-answered question, and to automate everything that can be automated. **Not everything can:** Insomnia is a TypeScript/React app and this
-is Rust, so new *features* cannot be ported by a script. What can be automated is detection, regeneration of derived assets, compatibility
+is Rust, so new _features_ cannot be ported by a script. What can be automated is detection, regeneration of derived assets, compatibility
 checks and the release plumbing. Anything beyond that arrives as a PR or issue for a human (or an AI agent plus human review) to act on.
 
 ### 1. Track the upstream version
@@ -60,14 +60,14 @@ checks and the release plumbing. Anything beyond that arrives as a PR or issue f
 
 ### 2. What `scripts/sync-upstream` regenerates or checks
 
-| Area | Automated action |
-| --- | --- |
-| Themes | Re-run the theme extraction (the script that produced `assets/themes.json`) against the new tag; commit the regenerated file. |
-| Design tokens (colours, spacing, font sizes) | Re-extract the CSS variables and diff against `src/ui.rs`; fail with a readable diff if values drifted. |
-| Export/import format | Diff upstream's model definitions (`__export_format`, `_type` values, request/auth/body fields) against `src/io.rs`; add golden-file import tests from upstream's own fixtures. |
-| Scripting API | Diff the exported `insomnia.*` surface against `src/script.rs`; list added/removed members. |
-| Auth, body and request settings | List new fields or enum values so they show up as a checklist instead of being missed. |
-| Release notes | Pull the upstream changelog between the old and new tag into the PR description. |
+| Area                                         | Automated action                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Themes                                       | Re-run the theme extraction (the script that produced `assets/themes.json`) against the new tag; commit the regenerated file.                                                   |
+| Design tokens (colours, spacing, font sizes) | Re-extract the CSS variables and diff against `src/ui.rs`; fail with a readable diff if values drifted.                                                                         |
+| Export/import format                         | Diff upstream's model definitions (`__export_format`, `_type` values, request/auth/body fields) against `src/io.rs`; add golden-file import tests from upstream's own fixtures. |
+| Scripting API                                | Diff the exported `insomnia.*` surface against `src/script.rs`; list added/removed members.                                                                                     |
+| Auth, body and request settings              | List new fields or enum values so they show up as a checklist instead of being missed.                                                                                          |
+| Release notes                                | Pull the upstream changelog between the old and new tag into the PR description.                                                                                                |
 
 ### 3. Open a pull request, never push to `main`
 

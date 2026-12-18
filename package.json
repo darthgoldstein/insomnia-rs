@@ -1,0 +1,17 @@
+{
+  "name": "insomnia-rs-tooling",
+  "private": true,
+  "description": "Formatters and linters for the non-Rust files. Rust uses rustfmt and clippy; see scripts/lint-all.sh.",
+  "scripts": {
+    "format": "prettier --write . && taplo fmt",
+    "lint": "prettier --check . && taplo fmt --check && markdownlint-cli2 \"**/*.md\" \"!target/**\""
+  },
+  "devDependencies": {
+    "@taplo/cli": "0.7.0",
+    "markdownlint-cli2": "0.18.1",
+    "prettier": "3.6.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

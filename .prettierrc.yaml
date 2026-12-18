@@ -1,0 +1,3 @@
+# Prettier covers JSON, YAML and Markdown. Rust, TOML and shell have their own formatters.
+printWidth: 120
+proseWrap: preserve

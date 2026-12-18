@@ -8,5 +8,14 @@ pre-commit:
       run: cargo clippy --all-targets -- -D warnings
     typos:
       run: typos --config .typos.toml
+    prettier:
+      glob: "*.{json,yaml,yml,md}"
+      run: npx --no-install prettier --check {staged_files}
+    taplo:
+      glob: "*.toml"
+      run: npx --no-install taplo fmt --check {staged_files}
+    shfmt:
+      glob: "*.sh"
+      run: shfmt -i 4 -d {staged_files}
     secrets:
       run: gitleaks protect --staged --redact --no-banner

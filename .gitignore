@@ -4,3 +4,4 @@ target/
 .vscode/
 *.tmp
 crash-*.log
+node_modules/
