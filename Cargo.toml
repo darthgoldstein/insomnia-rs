@@ -46,6 +46,11 @@ futures = "0.3"
 [package.metadata.cargo-machete]
 ignored = ["md-5"]
 
+[dev-dependencies]
+# gpui test harness (TestAppContext) for view tests. Dev-only: normal builds do not enable it.
+gpui = { version = "0.3.0", features = ["test-support"] }
+gpui_platform = { version = "0.3.0", features = ["test-support"] }
+
 [lints.rust]
 unsafe_code = "forbid"
 

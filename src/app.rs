@@ -3217,3 +3217,17 @@ pub fn apply_theme(pal: &Pal, cx: &mut gpui::App) {
     theme.popover = pal.bg;
     theme.ring = pal.hl_md;
 }
+
+#[cfg(test)]
+mod view_spike {
+    use super::Insomnia;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn dashboard_builds_and_renders(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
+        let window = cx.add_window(Insomnia::new);
+        cx.run_until_parked();
+        let _ = window;
+    }
+}
