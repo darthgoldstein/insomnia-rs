@@ -3,5 +3,54 @@
 Please report vulnerabilities privately through GitHub's private vulnerability reporting on this repository
 (Security tab, "Report a vulnerability"), not in a public issue.
 
-This project has not had a security audit. Do not store production secrets in it yet. The threat model
-(untrusted imports, plugin scripts, the loopback mock server) is planned in `PLAN.md` Phase 5.2.
+This project has not had a security audit. Do not store production secrets in it yet.
+
+## Threat model
+
+What the app does with data, and what it trusts. Items marked **open** are known gaps, tracked in `PLAN.md` Phase 5.2.
+
+### Assets
+
+- **Credentials in requests and collections:** basic/bearer/API-key values, OAuth passwords, client-certificate paths and
+  passphrases. Stored in plain text in `data.json` in the app's config directory. **Open:** move to the OS credential store.
+- **Cookies** from responses, stored in `data.json`.
+- **Response bodies** kept in memory while a tab is open. No response history is written to disk.
+
+### Untrusted inputs
+
+- **Imported files** (Insomnia, Postman, HAR, OpenAPI, cURL, gRPC proto definitions). Treated as data: parsers return errors
+  on malformed input and do not execute anything. A non-Postman JSON document is rejected rather than imported as an empty
+  workspace.
+- **Responses from remote servers** (HTTP, WebSocket, gRPC). Displayed as text; not executed.
+- **Plugin and pre/post-request scripts** that users install or write. See below.
+
+### Plugin and script sandbox
+
+Scripts run in `boa_engine`, an in-process JavaScript interpreter, on a dedicated thread.
+
+- No `require`, no `fetch`, no filesystem or process access. Plugins that call `require` get an error.
+- Scripts see a snapshot of the request and the environment; changes come back only through the returned values.
+- Limits: a loop-iteration limit and a recursion limit (both tested), and a 10 s wall-clock limit after which the run is
+  reported as timed out. **Open:** a formal review of the boa configuration, and stopping the abandoned thread earlier than
+  the loop limit.
+
+### TLS
+
+- Certificate and hostname verification is **on by default** (`Settings.validate_ssl`, tested).
+- Turning it off is a global setting, not per request. **Open:** per-request disabling with a visible warning.
+
+### Local services
+
+- The mock server binds to `127.0.0.1` only (tested). It is not reachable from the network.
+- The mock server is the only listening socket the app opens.
+
+### Out of scope
+
+- Cloud sync, accounts and teams (not implemented).
+- Protection against a compromised machine or a user with access to the config directory.
+
+### Supply chain
+
+- `cargo deny` checks licences, advisories and sources (crates.io only). `cargo audit` runs in CI; known
+  "unmaintained" notices are accepted by ID in `.github/workflows/ci.yml` until upstream replaces the crates.
+- Release binaries are not yet signed or notarised.

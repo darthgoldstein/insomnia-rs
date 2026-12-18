@@ -269,7 +269,7 @@ gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` 
 - [x] Atomic, versioned `data.json` with backup rotation and a migration framework; corruption recovery instead of silent reset. — done: corrupt files are kept as `data.json.corrupt-<time>`, writes are fsynced, the file carries `format_version` (legacy files are version 0 and migrated on load), files from a newer build are moved aside rather than loaded, and the last 3 backups are kept (`data.json.bak1..3`, refreshed at most hourly).
 - [~] Plugin/script sandbox review (`boa_engine` limits, no filesystem/network), resource caps, timeouts. — done: loop and recursion limits are tested; a 10 s wall-clock limit (`script::SCRIPT_TIMEOUT`) returns an error and stops waiting. Not done: a formal review of the boa configuration. The abandoned thread still stops at the loop limit.
 - [~] TLS: verify defaults, expose "disable verification" per request only with a visible warning. — done: verification is on by default and pinned by a test. Not done: per-request "disable verification" with a visible warning.
-- [ ] Threat-model note in `SECURITY.md` (imports of untrusted collections, plugin execution, mock server bound to loopback only).
+- [x] Threat-model note in `SECURITY.md` (imports of untrusted collections, plugin execution, mock server bound to loopback only). — written: assets, untrusted inputs, script sandbox, TLS, local services, out of scope, supply chain. Open gaps are marked in the document.
 
 ### 5.3 Performance and reliability
 
