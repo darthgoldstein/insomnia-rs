@@ -139,10 +139,10 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 
 - [ ] Install `cargo-llvm-cov` (`rustup component add llvm-tools-preview` is already available); add `cargo cov` alias
       and a `just`/`make` target.
-- [x] Baseline measured (nightly-2026-12-16, `cargo llvm-cov --summary-only`, 79 tests). First run: **24.17% lines**. Latest run: **36.30% lines**.
+- [x] Baseline measured (nightly-2026-12-16, `cargo llvm-cov --summary-only`, 79 tests). Correction: earlier notes quoted the **Regions** column (24.17%, 36.30%). The gated **Lines** figure is **31.07%** at `e577ae3` and **31.84%** at `fb395a0`; the CI floor was wrongly set at 36 and failed.
       Latest per file (line coverage): app/helpers 97.4 · codegen 95.1 · mock 95.7 · model 88.6 · script 87.5 · ws 84.9 · grpc 85.5 ·
       plugins 78.6 · io 70.1 · http 68.0 · ui 29.9 · app 0 · views 0 · overlays 0 · icons 0 · main 0.
-      - [x] CI floor set at the baseline: the `coverage` job runs `cargo llvm-cov --fail-under-lines 36`. Ratchet it up each PR until 100%.
+      - [x] CI floor set at the baseline: the `coverage` job runs `cargo llvm-cov --fail-under-lines 31` (line coverage). Ratchet it up each PR until 100%.
 - [ ] Use `#[cfg_attr(coverage_nightly, coverage(off))]` (nightly) or `// LCOV_EXCL_*` only for: `main()` bootstrap,
       pure `render()` bodies that cannot execute headless, and OS-prompt glue — each with a one-line justification.
 - [ ] Fix test-macro shadowing: `use super::*` in modules that import `gpui::*` pulls gpui's `test` attribute into scope and breaks
