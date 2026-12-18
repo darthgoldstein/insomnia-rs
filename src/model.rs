@@ -567,8 +567,48 @@ pub enum LoadResult {
     },
 }
 
-/// Read a data file. A file that cannot be parsed is renamed aside (`data.json.corrupt-<unix time>`) rather than
-/// being overwritten by the next save.
+/// Version of the on-disk layout. Bump it with a migration step in [`migrate`] whenever the shape changes.
+/// Files without a `format_version` field are version 0 (everything written before versioning).
+pub const FORMAT_VERSION: u32 = 1;
+
+/// How many rotated backups of `data.json` are kept (`data.json.bak1` is the newest).
+pub const BACKUPS_KEPT: u32 = 3;
+
+/// A backup is refreshed at most this often, so frequent saves do not copy the file on every keystroke.
+pub const BACKUP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// On-disk wrapper: the data's fields with a `format_version` next to them.
+#[derive(Serialize)]
+struct Envelope<'a> {
+    format_version: u32,
+    #[serde(flatten)]
+    data: &'a Data,
+}
+
+/// Bring a parsed file up to [`FORMAT_VERSION`]. Each future layout change adds a step here, keyed on `from`.
+/// Version 0 -> 1 only introduced the field; the layout did not change.
+fn migrate(mut v: serde_json::Value, _from: u32) -> serde_json::Value {
+    if let Some(obj) = v.as_object_mut() {
+        obj.insert("format_version".into(), FORMAT_VERSION.into());
+    }
+    v
+}
+
+/// Parse and migrate the text of a data file.
+fn decode(text: &str) -> Result<Data, String> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let version = v.get("format_version").and_then(serde_json::Value::as_u64).unwrap_or(0);
+    if version > u64::from(FORMAT_VERSION) {
+        return Err(format!(
+            "written by a newer version (format {version}; this build reads up to {FORMAT_VERSION})"
+        ));
+    }
+    let v = migrate(v, u32::try_from(version).unwrap_or(FORMAT_VERSION));
+    serde_json::from_value(v).map_err(|e| e.to_string())
+}
+
+/// Read a data file. A file that cannot be parsed, or that a newer build wrote, is renamed aside
+/// (`data.json.corrupt-<unix time>`) rather than being overwritten by the next save.
 pub fn load_from(path: &std::path::Path) -> LoadResult {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
@@ -580,18 +620,35 @@ pub fn load_from(path: &std::path::Path) -> LoadResult {
             };
         }
     };
-    match serde_json::from_str::<Data>(&text) {
+    match decode(&text) {
         Ok(d) => LoadResult::Loaded(Box::new(d)),
-        Err(e) => {
+        Err(error) => {
             let name = format!("data.json.corrupt-{}", now_secs());
             let backup = path.with_file_name(name);
             let backup = std::fs::rename(path, &backup).ok().map(|()| backup);
-            LoadResult::Corrupt {
-                backup,
-                error: e.to_string(),
-            }
+            LoadResult::Corrupt { backup, error }
         }
     }
+}
+
+/// Shift the rotated backups along (`bak1` -> `bak2` -> `bak3`) and copy the current file to `bak1`.
+/// Does nothing when `bak1` is newer than `interval`, or when there is no current file.
+pub fn rotate_backups(path: &std::path::Path, interval: std::time::Duration) {
+    if !path.exists() {
+        return;
+    }
+    let bak = |n: u32| path.with_file_name(format!("data.json.bak{n}"));
+    let newest_age = std::fs::metadata(bak(1))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok());
+    if newest_age.is_some_and(|age| age < interval) {
+        return;
+    }
+    for n in (1..BACKUPS_KEPT).rev() {
+        let _ = std::fs::rename(bak(n), bak(n + 1));
+    }
+    let _ = std::fs::copy(path, bak(1));
 }
 
 /// Write `bytes` to `path` atomically: write a temporary file, flush it to disk, then rename it over the target.
@@ -631,8 +688,17 @@ impl Data {
         if std::env::var_os("INSOMNIA_SHOT").is_some() {
             return;
         }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = write_atomic(&data_path(), s.as_bytes());
+        self.save_to(&data_path());
+    }
+
+    /// Write the data to `path`, keeping rotated backups of the previous file.
+    pub fn save_to(&self, path: &std::path::Path) {
+        rotate_backups(path, BACKUP_INTERVAL);
+        if let Ok(s) = serde_json::to_string_pretty(&Envelope {
+            format_version: FORMAT_VERSION,
+            data: self,
+        }) {
+            let _ = write_atomic(path, s.as_bytes());
         }
     }
 }
@@ -1074,5 +1140,96 @@ mod security_default_tests {
     #[test]
     fn tls_verification_is_on_by_default() {
         assert!(Settings::default().validate_ssl);
+    }
+}
+
+#[cfg(test)]
+mod versioning_tests {
+    use super::{LoadResult, load_from};
+    use std::path::PathBuf;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("insomnia-rs-test-{name}-{}", super::new_id("t")));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        dir
+    }
+
+    #[test]
+    fn legacy_file_without_a_version_loads_and_is_upgraded_on_save() {
+        let dir = scratch("legacy");
+        let path = dir.join("data.json");
+        std::fs::write(&path, r#"{"workspaces":[],"settings":{},"cookies":[]}"#).ok();
+        let LoadResult::Loaded(d) = load_from(&path) else {
+            panic!("legacy file should load");
+        };
+        d.save_to(&path);
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            text.contains("\"format_version\": 1"),
+            "saved file records its version: {text}"
+        );
+    }
+
+    #[test]
+    fn file_from_a_newer_build_is_moved_aside_not_loaded() {
+        let dir = scratch("newer");
+        let path = dir.join("data.json");
+        std::fs::write(
+            &path,
+            r#"{"format_version": 99, "workspaces":[],"settings":{},"cookies":[]}"#,
+        )
+        .ok();
+        match load_from(&path) {
+            LoadResult::Corrupt { backup, error } => {
+                assert!(error.contains("newer version"), "{error}");
+                assert!(backup.is_some_and(|b| b.exists()));
+            }
+            other => panic!("expected Corrupt, got {other:?}"),
+        }
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn save_then_load_round_trips() {
+        let dir = scratch("roundtrip");
+        let path = dir.join("data.json");
+        let mut d = super::Data::default();
+        d.settings.user_agent = "roundtrip-test".into();
+        d.save_to(&path);
+        let LoadResult::Loaded(back) = load_from(&path) else {
+            panic!("saved file should load");
+        };
+        assert_eq!(back.settings.user_agent, "roundtrip-test");
+    }
+
+    #[test]
+    fn backups_rotate_and_keep_only_the_newest_three() {
+        let dir = scratch("rotate");
+        let path = dir.join("data.json");
+        let zero = std::time::Duration::ZERO;
+        for n in 1..=4 {
+            std::fs::write(&path, format!("v{n}")).ok();
+            super::rotate_backups(&path, zero);
+        }
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+        assert_eq!(read("data.json.bak1"), "v4");
+        assert_eq!(read("data.json.bak2"), "v3");
+        assert_eq!(read("data.json.bak3"), "v2");
+        assert!(!dir.join("data.json.bak4").exists());
+    }
+
+    #[test]
+    fn backup_is_skipped_when_recent() {
+        let dir = scratch("recent");
+        let path = dir.join("data.json");
+        std::fs::write(&path, "a").ok();
+        super::rotate_backups(&path, std::time::Duration::ZERO);
+        std::fs::write(&path, "b").ok();
+        super::rotate_backups(&path, std::time::Duration::from_secs(3600));
+        assert!(!dir.join("data.json.bak2").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("data.json.bak1")).unwrap_or_default(),
+            "a"
+        );
     }
 }

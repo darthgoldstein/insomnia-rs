@@ -109,19 +109,43 @@ const PRELUDE: &str = r#"
 })()
 "#;
 
+/// Wall-clock budget for one script run. The iteration limit in `run_inner` still bounds the CPU a
+/// timed-out script can burn after we stop waiting for it.
+pub const SCRIPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Runs a script on its own large-stack thread: boa's parser/interpreter recurse deeply (especially in
 /// debug builds) and would overflow the UI or executor thread stacks.
 pub fn run(code: &str, input: &Value) -> ScriptOut {
+    run_with_timeout(code, input, SCRIPT_TIMEOUT)
+}
+
+fn run_with_timeout(code: &str, input: &Value, limit: std::time::Duration) -> ScriptOut {
     let (code, input) = (code.to_string(), input.clone());
-    std::thread::Builder::new()
+    let (tx, rx) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
         .stack_size(256 * 1024 * 1024)
-        .spawn(move || run_inner(&code, &input))
-        .ok()
-        .and_then(|h| h.join().ok())
-        .unwrap_or_else(|| ScriptOut {
+        .spawn(move || {
+            // The receiver may have given up already; that's fine.
+            let _ = tx.send(run_inner(&code, &input));
+        });
+    if spawned.is_err() {
+        return ScriptOut {
             error: Some("script engine crashed".into()),
             ..Default::default()
-        })
+        };
+    }
+    match rx.recv_timeout(limit) {
+        Ok(out) => out,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => ScriptOut {
+            error: Some(format!("script timed out after {} s", limit.as_secs_f32())),
+            ..Default::default()
+        },
+        // The worker panicked before sending a result.
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => ScriptOut {
+            error: Some("script engine crashed".into()),
+            ..Default::default()
+        },
+    }
 }
 
 fn run_inner(code: &str, input: &Value) -> ScriptOut {
@@ -252,5 +276,18 @@ mod tests {
             "took {:?}",
             started.elapsed()
         );
+    }
+
+    #[test]
+    fn wall_clock_limit_returns_an_error_without_waiting_for_the_script() {
+        let input = json!({"request": request_json("u", "GET", &[], ""), "environment": {}});
+        let started = std::time::Instant::now();
+        let out = run_with_timeout(
+            "let n = 0; while (true) { n++; }",
+            &input,
+            std::time::Duration::from_millis(200),
+        );
+        assert!(out.error.unwrap_or_default().contains("timed out"));
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 }
