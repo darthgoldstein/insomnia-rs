@@ -197,9 +197,9 @@ and enforce the number in CI. Any line excluded from coverage must be annotated 
 
 ## Phase 4 — CI/CD pipelines (GitHub Actions)
 
-gpui needs macOS runners (Metal). Use `macos-14` (Apple Silicon) and `macos-13` (Intel) where a matrix is needed.
+gpui needs macOS runners (Metal). Use `macos-15` (Apple Silicon) and `macos-15-intel` (Intel) where a matrix is needed. `macos-14` and `macos-13` were retired from the runner list and jobs on them are cancelled before a runner starts.
 
-- [x] First cut of `.github/workflows/ci.yml` written (fmt, clippy, test on `macos-14`) — **untested on GitHub until the repo is pushed**; the
+- [x] First cut of `.github/workflows/ci.yml` written (fmt, clippy, test on `macos-15`) — **untested on GitHub until the repo is pushed**; the
       remaining jobs below are still open.
 - [x] `.github/workflows/ci.yml` on push/PR:
   - [x] `fmt` — `cargo fmt --all -- --check` (pinned nightly, Linux runner)
@@ -354,7 +354,7 @@ Prerequisites (must land first):
       `%APPDATA%` on Windows). Migrate the old macOS-only path with a one-time move (Phase 1.1).
 - [ ] Replace macOS-only UI assumptions: the native menu bar (use an in-window menu on Linux/Windows), `Menlo` font
       (per-platform monospace fallback), ⌘ shortcuts → Ctrl on Linux/Windows, keychain (Phase 5.2 per-OS secret store).
-- [ ] CI matrix for every platform: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm`, `windows-latest`, `macos-14`, `macos-13`.
+- [ ] CI matrix for every platform: `ubuntu-latest` (x86_64) and `ubuntu-24.04-arm`, `windows-latest`, `macos-15`, `macos-15-intel`.
       Add the system packages gpui needs on Linux (Wayland/X11, xkbcommon, fontconfig, ALSA, vulkan) and run the test suite
       under Xvfb (`xvfb-run`) so the Linux job exercises the GUI tests.
 - [ ] Release-profile build per target, with checksums (`SHA256SUMS`) and an SBOM for each artifact.
