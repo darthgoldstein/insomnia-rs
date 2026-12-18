@@ -125,3 +125,104 @@ fn autocomplete_offers_matching_variables_and_accepts_one(cx: &mut TestAppContex
     let text = act(window, &mut vcx, |app, _, cx| app.url.read(cx).value().to_string());
     assert!(text.contains("host"), "inserted variable, got {text}");
 }
+
+#[gpui::test]
+fn import_refuses_unknown_text_and_keeps_the_dialog(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let before = act(window, &mut vcx, |app, _, _| app.data.workspaces.len());
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal = Some(Modal::Import);
+        app.modal_editor
+            .update(cx, |s, cx| s.set_value("this is not a collection", window, cx));
+        app.confirm_modal(window, cx);
+    });
+    frame(window, &mut vcx);
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.data.workspaces.len()), before);
+    assert!(matches!(
+        act(window, &mut vcx, |app, _, _| app.modal.clone()),
+        Some(Modal::Import)
+    ));
+}
+
+#[gpui::test]
+fn import_a_curl_command_adds_and_opens_a_collection(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let before = act(window, &mut vcx, |app, _, _| app.data.workspaces.len());
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal = Some(Modal::Import);
+        app.modal_editor
+            .update(cx, |s, cx| s.set_value("curl https://imported.test/items", window, cx));
+        app.confirm_modal(window, cx);
+    });
+    frame(window, &mut vcx);
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.data.workspaces.len()), before + 1);
+    assert!(act(window, &mut vcx, |app, _, _| app.modal.is_none()));
+    assert!(act(window, &mut vcx, |app, _, _| app.ws().is_some()));
+}
+
+#[gpui::test]
+fn environment_manager_creates_renames_and_edits_an_environment(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Envs", window, cx)
+    });
+    frame(window, &mut vcx);
+
+    // open the manager: the base environment is selected and shown
+    act(window, &mut vcx, |app, window, cx| app.open_env_modal(window, cx));
+    frame(window, &mut vcx);
+    assert!(matches!(
+        act(window, &mut vcx, |app, _, _| app.modal.clone()),
+        Some(Modal::Env)
+    ));
+    assert!(act(window, &mut vcx, |app, _, _| app.env_sel.is_none()));
+
+    // create a named environment from the manager's name dialog
+    act(window, &mut vcx, |app, window, cx| {
+        app.open_name_modal(NameKind::NewEnv, "Staging", window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| app.confirm_modal(window, cx));
+    frame(window, &mut vcx);
+    let (count, sel) = act(window, &mut vcx, |app, _, _| {
+        (app.ws().map(|w| w.environments.len()).unwrap_or(0), app.env_sel.clone())
+    });
+    assert_eq!(count, 1);
+    let staging = sel.expect("new environment is selected");
+    assert!(matches!(
+        act(window, &mut vcx, |app, _, _| app.modal.clone()),
+        Some(Modal::Env)
+    ));
+
+    // edit its JSON: valid text is saved, invalid text is flagged
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal_editor.update(cx, |s, cx| {
+            s.set_value("", window, cx);
+            s.focus(window, cx);
+        })
+    });
+    vcx.simulate_input("{\"host\": \"staging.test\"}");
+    frame(window, &mut vcx);
+    let saved = act(window, &mut vcx, |app, _, _| {
+        app.ws()
+            .and_then(|w| w.environments.iter().find(|e| e.id == staging).map(|e| e.data.clone()))
+    });
+    assert!(saved.is_some_and(|d| d.contains("staging.test")));
+
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal_editor.update(cx, |s, cx| s.set_value("", window, cx))
+    });
+    vcx.simulate_input("{\"host\": ");
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.env_error.is_some()));
+
+    // rename from the manager and return to it when the dialog closes
+    act(window, &mut vcx, |app, window, cx| {
+        app.open_name_modal(NameKind::RenameEnv(staging.clone()), "Staging", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| app.close_modal(cx));
+    frame(window, &mut vcx);
+    assert!(matches!(
+        act(window, &mut vcx, |app, _, _| app.modal.clone()),
+        Some(Modal::Env)
+    ));
+}
