@@ -435,3 +435,59 @@ fn dragging_a_request_with_the_pointer_onto_a_folder_row_moves_it(cx: &mut TestA
 
     assert_eq!(placement(window, &mut vcx, "Carried").0, Some(folder));
 }
+
+/// Names of the sidebar rows the current filter leaves visible, in order.
+fn visible_names(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Vec<String> {
+    act(window, vcx, |app, _, cx| {
+        let filter = app.filter.read(cx).value().to_string();
+        let w = app.ws().expect("workspace");
+        w.visible(&filter)
+            .iter()
+            .map(|(idx, _)| w.items[*idx].name.clone())
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn sidebar_filter_narrows_the_rows_and_clearing_it_restores_them(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Filtering", window, cx)
+    });
+    for name in ["Alpha", "Beta", "Alphabet"] {
+        act(window, &mut vcx, |app, window, cx| {
+            app.create_request(name, None, ReqProto::Http, window, cx)
+        });
+    }
+    frame(window, &mut vcx);
+    assert_eq!(visible_names(window, &mut vcx), ["Alpha", "Beta", "Alphabet"]);
+
+    // type into the filter box as a user would
+    act(window, &mut vcx, |app, window, cx| {
+        app.filter.update(cx, |s, cx| {
+            s.set_value("", window, cx);
+            s.focus(window, cx);
+        })
+    });
+    vcx.simulate_input("alpha");
+    frame(window, &mut vcx);
+    assert_eq!(visible_names(window, &mut vcx), ["Alpha", "Alphabet"]);
+    assert!(vcx.debug_bounds(ROW_SELECTORS[1]).is_some(), "second row is drawn");
+    assert!(vcx.debug_bounds(ROW_SELECTORS[2]).is_none(), "third row is not drawn");
+
+    // a filter that matches nothing leaves no rows
+    act(window, &mut vcx, |app, window, cx| {
+        app.filter.update(cx, |s, cx| s.set_value("zzz", window, cx))
+    });
+    frame(window, &mut vcx);
+    assert!(visible_names(window, &mut vcx).is_empty());
+    assert!(vcx.debug_bounds(ROW_SELECTORS[0]).is_none(), "no rows are drawn");
+
+    // clearing the filter brings everything back
+    act(window, &mut vcx, |app, window, cx| {
+        app.filter.update(cx, |s, cx| s.set_value("", window, cx))
+    });
+    frame(window, &mut vcx);
+    assert_eq!(visible_names(window, &mut vcx), ["Alpha", "Beta", "Alphabet"]);
+    assert!(vcx.debug_bounds(ROW_SELECTORS[2]).is_some());
+}
