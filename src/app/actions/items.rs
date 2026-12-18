@@ -1,0 +1,122 @@
+//! Items, environments, workspaces and tree navigation.
+use super::*;
+
+impl Insomnia {
+    pub(super) fn item_action(
+        &mut self,
+        a: MenuAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<MenuAction> {
+        match a {
+            MenuAction::SelectEnv(id) => {
+                if let Some(w) = self.ws_mut() {
+                    w.active_env = id;
+                }
+                self.data.save();
+            }
+            MenuAction::EditEnvs => self.open_env_modal(window, cx),
+            MenuAction::ItemRename(id) => {
+                let name = self
+                    .ws()
+                    .and_then(|w| w.item(&id))
+                    .map(|i| i.name.clone())
+                    .unwrap_or_default();
+                self.open_name_modal(NameKind::RenameItem(id), &name, window, cx);
+            }
+            MenuAction::ItemDuplicate(id) => self.duplicate_item(&id, window, cx),
+            MenuAction::ItemDelete(id) => {
+                let name = self
+                    .ws()
+                    .and_then(|w| w.item(&id))
+                    .map(|i| i.name.clone())
+                    .unwrap_or_default();
+                self.modal = Some(Modal::Confirm(
+                    format!("Delete \"{name}\"? This cannot be undone."),
+                    MenuAction::ItemDelete(id),
+                ));
+            }
+            MenuAction::ItemToggle(id) => {
+                if let Some(i) = self.ws_mut().and_then(|w| w.item_mut(&id)) {
+                    i.expanded = !i.expanded;
+                }
+                self.data.save();
+            }
+            MenuAction::NewRequestIn(p, proto) => {
+                let default = match proto {
+                    ReqProto::Http => "New Request",
+                    ReqProto::Ws => "New WebSocket Request",
+                    ReqProto::Grpc => "New gRPC Request",
+                };
+                self.open_name_modal(NameKind::NewRequest(p, proto), default, window, cx)
+            }
+            MenuAction::NewFolderIn(p) => self.open_name_modal(NameKind::NewFolder(p), "New Folder", window, cx),
+            MenuAction::WsRename(id) => {
+                let name = self
+                    .data
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
+                self.open_name_modal(NameKind::RenameWorkspace(id), &name, window, cx);
+            }
+            MenuAction::WsDuplicate(id) => {
+                if let Some(src) = self.data.workspaces.iter().find(|w| w.id == id).cloned() {
+                    let text = io::export_workspace(&src);
+                    if let Ok(mut ws) = io::import(&text)
+                        && let Some(mut w) = ws.pop()
+                    {
+                        w.name = format!("{} (Copy)", src.name);
+                        w.environments = src.environments.clone();
+                        w.base_env = src.base_env.clone();
+                        self.data.workspaces.insert(0, w);
+                        self.data.save();
+                    }
+                }
+            }
+            MenuAction::WsExport(id) => {
+                if let Some(w) = self.data.workspaces.iter().find(|w| w.id == id) {
+                    let text = io::export_workspace(w);
+                    self.show_text("Export (Insomnia v4 JSON)", &text, window, cx);
+                }
+            }
+            MenuAction::WsDelete(id) => {
+                let name = self
+                    .data
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
+                self.modal = Some(Modal::Confirm(
+                    format!("Delete collection \"{name}\" and all of its requests?"),
+                    MenuAction::WsDelete(id),
+                ));
+            }
+            MenuAction::NewWorkspace => self.open_name_modal(NameKind::NewWorkspace, "My Collection", window, cx),
+            MenuAction::DeleteEnv(id) => {
+                if let Some(w) = self.ws_mut() {
+                    w.environments.retain(|e| e.id != id);
+                    if w.active_env.as_deref() == Some(id.as_str()) {
+                        w.active_env = None;
+                    }
+                }
+                self.env_sel = None;
+                self.sync_env_editor(window, cx);
+                self.data.save();
+            }
+            MenuAction::CollapseAll | MenuAction::ExpandAll => {
+                let open = matches!(a, MenuAction::ExpandAll);
+                if let Some(w) = self.ws_mut() {
+                    for i in w.items.iter_mut().filter(|i| i.is_folder()) {
+                        i.expanded = open;
+                    }
+                }
+                self.data.save();
+            }
+            other => return Some(other),
+        }
+        None
+    }
+}

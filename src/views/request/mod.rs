@@ -1,0 +1,378 @@
+//! Request editor: URL, parameters, headers, body and auth.
+mod auth;
+mod body;
+mod kv;
+mod tabs;
+
+use super::*;
+
+impl Insomnia {
+    pub(super) fn render_request_pane(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let p = self.pal;
+        let Some(req) = self.active_req().cloned() else {
+            // EmptyStatePane
+            return v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .gap(pad_md())
+                .bg(p.panel)
+                .text_color(p.muted)
+                .child(logo(&p))
+                .child(
+                    v_flex()
+                        .gap(sp(2.))
+                        .text_size(fs_sm())
+                        .child(shortcut_row("Send Request", "⌘ ↵", &p))
+                        .child(shortcut_row("New Request", "⌘ N", &p))
+                        .child(shortcut_row("New Folder", "⇧ ⌘ N", &p))
+                        .child(shortcut_row("Focus URL Bar", "⌘ L", &p))
+                        .child(shortcut_row("Duplicate Request", "⌘ D", &p))
+                        .child(shortcut_row("Toggle Sidebar", "⌘ \\", &p))
+                        .child(shortcut_row("Preferences", "⌘ ,", &p)),
+                )
+                .into_any_element();
+        };
+        let id = self.active_id().unwrap_or_default();
+        let sending = self.sending.contains(&id);
+
+        let nparams = req.params.iter().filter(|x| x.enabled && !x.name.is_empty()).count();
+        let nheaders = req.headers.iter().filter(|x| x.enabled && !x.name.is_empty()).count();
+        let body_set = req.body_kind != BodyKind::None && (!req.body_text.is_empty() || !req.body_form.is_empty());
+        let auth_set = req.auth.kind != AuthKind::None;
+        let docs_set = !req.description.is_empty();
+
+        let (danger_bg, danger_fg, pill_bg, pill_fg) =
+            (p.danger.opacity(0.18), p.danger, p.accent.opacity(0.18), p.accent);
+        let proto = req.proto;
+        let method_el: AnyElement = match proto {
+            ReqProto::Http => div()
+                .id("method")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(sp(1.))
+                .px(sp(1.))
+                .h(sp(7.))
+                .rounded(px(1.4))
+                .cursor_pointer()
+                .text_size(rem(1.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.method_color(&req.method))
+                .hover(move |s| s.bg(p.hl_xs))
+                .child(req.method.clone())
+                .child(icon(Ic::CaretDown, fs_xs()))
+                .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                    let cur = this.active_req().map(|r| r.method.clone()).unwrap_or_default();
+                    let items = METHODS
+                        .iter()
+                        .map(|m| MenuItemDef::new(*m, MenuAction::SetMethod(m.to_string())).checked(*m == cur))
+                        .collect();
+                    this.open_menu(
+                        point(ev.position().x - px(20.), ev.position().y + px(14.)),
+                        items,
+                        150.0,
+                        cx,
+                    );
+                }))
+                .into_any_element(),
+            ReqProto::Ws => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .px(sp(2.))
+                .h(sp(7.))
+                .text_size(rem(1.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(p.method_color("WS"))
+                .child("WS")
+                .into_any_element(),
+            ReqProto::Grpc => {
+                let sel = self
+                    .grpc_methods()
+                    .into_iter()
+                    .find(|m| m.path == req.grpc_method)
+                    .map(|m| m.label);
+                div()
+                    .id("grpc-method")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(sp(1.))
+                    .px(sp(1.))
+                    .h(sp(7.))
+                    .rounded(px(1.4))
+                    .cursor_pointer()
+                    .text_size(rem(1.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(if sel.is_some() { p.method_color("GRPC") } else { p.muted })
+                    .hover(move |s| s.bg(p.hl_xs))
+                    .child(sel.unwrap_or_else(|| "Select method".to_string()))
+                    .child(icon(Ic::CaretDown, fs_xs()))
+                    .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                        let cur = this.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default();
+                        let items: Vec<MenuItemDef> = this
+                            .grpc_methods()
+                            .iter()
+                            .enumerate()
+                            .map(|(i, m)| {
+                                MenuItemDef::new(
+                                    format!("{}{}", m.label, if m.server_streaming { " ⇣" } else { "" }),
+                                    MenuAction::GrpcSelect(i),
+                                )
+                                .checked(m.path == cur)
+                            })
+                            .collect();
+                        if items.is_empty() {
+                            this.req_tab = ReqTab::Proto;
+                            cx.notify();
+                        } else {
+                            this.open_menu(
+                                point(ev.position().x - px(20.), ev.position().y + px(14.)),
+                                items,
+                                240.0,
+                                cx,
+                            );
+                        }
+                    }))
+                    .into_any_element()
+            }
+        };
+        let ws_live = self.ws_live(&id);
+        let ws_connecting = ws_live && !self.ws_open(&id);
+        let grpc_busy = self.grpc_busy.contains(&id);
+        let send_el: AnyElement = match proto {
+            ReqProto::Http => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(if sending {
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.danger)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .child("Cancel")
+                        .on_click(cx.listener(|this, _, _w, cx| this.cancel_send(cx)))
+                        .into_any_element()
+                } else {
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
+                        .child("Send")
+                        .on_click(cx.listener(|this, _, w, cx| this.send(w, cx)))
+                        .into_any_element()
+                })
+                .child(
+                    div()
+                        .id("send-menu")
+                        .flex()
+                        .items_center()
+                        .px(sp(1.))
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.accent.opacity(0.9)))
+                        .child(icon(Ic::CaretDown, fs_sm()))
+                        .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                            let mut items = vec![
+                                MenuItemDef::new("Send Now", MenuAction::SendNow),
+                                MenuItemDef::new("Send After Delay…", MenuAction::SendDelay),
+                            ];
+                            if this.repeat_secs.is_some() {
+                                items.push(MenuItemDef::new("Stop Repeating", MenuAction::StopRepeat).danger());
+                            } else {
+                                items.push(MenuItemDef::new("Repeat on Interval…", MenuAction::SendRepeat));
+                            }
+                            items.push(MenuItemDef::new("Generate Client Code", MenuAction::GenerateCode).sep());
+                            items.push(MenuItemDef::new("Copy as cURL", MenuAction::CopyCurl));
+                            this.open_menu(
+                                point(ev.position().x - px(160.), ev.position().y + px(14.)),
+                                items,
+                                220.0,
+                                cx,
+                            );
+                        })),
+                )
+                .into_any_element(),
+            ReqProto::Ws => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(if ws_live { p.danger } else { p.accent })
+                        .text_color(p.accent_text)
+                        .cursor_pointer()
+                        .child(if ws_connecting {
+                            "Cancel"
+                        } else if ws_live {
+                            "Disconnect"
+                        } else {
+                            "Connect"
+                        })
+                        .on_click(cx.listener(|this, _, w, cx| this.ws_toggle(w, cx))),
+                )
+                .into_any_element(),
+            ReqProto::Grpc => h_flex()
+                .self_stretch()
+                .flex_none()
+                .child(
+                    div()
+                        .id("send")
+                        .flex()
+                        .items_center()
+                        .px(pad_md())
+                        .bg(p.accent)
+                        .text_color(p.accent_text)
+                        .when(grpc_busy, |d| d.opacity(0.6))
+                        .cursor_pointer()
+                        .child(if grpc_busy { "Calling…" } else { "Send" })
+                        .on_click(cx.listener(|this, _, w, cx| this.grpc_send(w, cx))),
+                )
+                .into_any_element(),
+        };
+
+        let url_bar = self.request_url_bar(p, method_el, send_el, (danger_bg, danger_fg, pill_bg, pill_fg), cx);
+        let (tabs, content) = self.request_tabs(
+            p,
+            proto,
+            &req,
+            (nparams, nheaders, body_set, auth_set, docs_set),
+            (ws_live, ws_connecting),
+            window,
+            cx,
+        );
+        let popup = self.request_popup(p, window, cx);
+        v_flex()
+            .relative()
+            .size_full()
+            .bg(p.panel)
+            .child(url_bar)
+            .child(tabs)
+            .child(div().flex_1().min_h_0().child(content))
+            .children(popup)
+            .into_any_element()
+    }
+
+    fn request_url_bar(
+        &mut self,
+        p: Pal,
+        method_el: AnyElement,
+        send_el: AnyElement,
+        (danger_bg, danger_fg, pill_bg, pill_fg): (Hsla, Hsla, Hsla, Hsla),
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        h_flex()
+            .h(lh_sm())
+            .flex_none()
+            .items_center()
+            .gap(sp(2.))
+            .pl(pad_sm())
+            .border_b_1()
+            .border_color(p.hl_md)
+            .bg(p.bg)
+            .child(method_el)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
+                        let Some(ac) = this.ac.clone() else { return };
+                        let n = ac.items.len();
+                        match ev.keystroke.key.as_str() {
+                            "down" => {
+                                this.ac = Some(Autocomplete {
+                                    sel: (ac.sel + 1) % n,
+                                    ..ac
+                                })
+                            }
+                            "up" => {
+                                this.ac = Some(Autocomplete {
+                                    sel: (ac.sel + n - 1) % n,
+                                    ..ac
+                                })
+                            }
+                            "enter" | "tab" => this.accept_autocomplete(ac.sel, w, cx),
+                            "escape" => this.ac = None,
+                            _ => return,
+                        }
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .child(Input::new(&self.url).appearance(false).token(move |ctx, _w, _cx| {
+                        let t = gpui_component::input::InputToken::new(ctx);
+                        if ctx.token().id().as_ref() == "missing" {
+                            t.bg(danger_bg).text_color(danger_fg).border_color(danger_fg)
+                        } else {
+                            t.bg(pill_bg).text_color(pill_fg)
+                        }
+                    })),
+            )
+            .child(send_el)
+    }
+
+    fn request_popup(
+        &mut self,
+        p: Pal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let url_focused = self.url.read(cx).focus_handle(cx).is_focused(window);
+        self.ac.clone().filter(|_| url_focused).map(|ac| {
+            let mut list = v_flex().py(sp(1.));
+            for (i, name) in ac.items.iter().enumerate() {
+                let sel = i == ac.sel;
+                list = list.child(
+                    div()
+                        .id(("ac", i))
+                        .px(sp(3.))
+                        .py(sp(1.))
+                        .font_family(MONO)
+                        .text_size(fs_sm())
+                        .cursor_pointer()
+                        .bg(if sel { p.accent } else { p.bg })
+                        .text_color(if sel { p.accent_text } else { p.text })
+                        .hover(move |s| s.bg(p.hl_sm))
+                        .child(name.clone())
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, w, cx| {
+                                this.accept_autocomplete(i, w, cx);
+                                cx.stop_propagation();
+                            }),
+                        ),
+                );
+            }
+            deferred(
+                div()
+                    .absolute()
+                    .top(lh_sm() + px(2.))
+                    .left(px(72.))
+                    .min_w(px(260.))
+                    .border_1()
+                    .border_color(p.hl_md)
+                    .bg(p.bg)
+                    .rounded(px(3.))
+                    .shadow_md()
+                    .child(list),
+            )
+            .with_priority(10)
+        })
+    }
+}

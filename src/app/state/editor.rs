@@ -1,0 +1,172 @@
+//! Editor sync: loads a request into the editors and commits edits back to data.
+
+use super::*;
+
+impl Insomnia {
+    /// Populate editors from the active request.
+    pub(crate) fn load_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else {
+            self.clear_editors(window, cx);
+            return;
+        };
+        let Some(r) = self.active_req().cloned() else {
+            self.clear_editors(window, cx);
+            return;
+        };
+        self.loaded_req = Some(id);
+        self.url.update(cx, |s, cx| s.set_value(r.url.clone(), window, cx));
+        self.ac = None;
+        self.refresh_url_pills(cx);
+        let lang = match r.proto {
+            ReqProto::Http => r.body_kind.language(),
+            ReqProto::Grpc => "json",
+            ReqProto::Ws => "plaintext",
+        };
+        self.body.update(cx, |s, cx| {
+            s.set_value(r.body_text.clone(), window, cx);
+            s.set_highlighter(lang, cx);
+        });
+        self.grpc_input
+            .update(cx, |s, cx| s.set_value(r.grpc_proto.clone(), window, cx));
+        if r.proto == ReqProto::Grpc {
+            self.grpc_ensure(&r.grpc_proto);
+        }
+        // keep the selected tab valid for this request type
+        let ok = match r.proto {
+            ReqProto::Http => self.req_tab != ReqTab::Proto,
+            ReqProto::Ws => matches!(self.req_tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs),
+            ReqProto::Grpc => matches!(
+                self.req_tab,
+                ReqTab::Body | ReqTab::Headers | ReqTab::Docs | ReqTab::Proto
+            ),
+        };
+        if !ok {
+            self.req_tab = if r.proto == ReqProto::Grpc && r.grpc_method.is_empty() {
+                ReqTab::Proto
+            } else {
+                ReqTab::Body
+            };
+        }
+        self.gql_vars
+            .update(cx, |s, cx| s.set_value(r.body_vars.clone(), window, cx));
+        self.docs
+            .update(cx, |s, cx| s.set_value(r.description.clone(), window, cx));
+        self.pre_script
+            .update(cx, |s, cx| s.set_value(r.pre_script.clone(), window, cx));
+        self.post_script
+            .update(cx, |s, cx| s.set_value(r.post_script.clone(), window, cx));
+        self.load_auth(&r.auth, window, cx);
+        self.params = self.make_rows(&r.params, window, cx);
+        self.headers = self.make_rows(&r.headers, window, cx);
+        self.form = self.make_rows(&r.body_form, window, cx);
+        self.rebuild_row_subs(window, cx);
+        self.bulk = false;
+        self.path_rows.clear();
+        self.sync_path_rows(window, cx);
+        self.show_response(window, cx);
+    }
+
+    pub(crate) fn load_auth(&mut self, a: &Auth, window: &mut Window, cx: &mut Context<Self>) {
+        self.auth_a.update(cx, |s, cx| s.set_value(a.a.clone(), window, cx));
+        self.auth_b.update(cx, |s, cx| s.set_value(a.b.clone(), window, cx));
+        self.auth_c.update(cx, |s, cx| s.set_value(a.c.clone(), window, cx));
+        self.auth_d.update(cx, |s, cx| s.set_value(a.d.clone(), window, cx));
+        self.auth_e.update(cx, |s, cx| s.set_value(a.e.clone(), window, cx));
+        self.auth_f.update(cx, |s, cx| s.set_value(a.f.clone(), window, cx));
+    }
+
+    pub(crate) fn mutate_req(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut RequestData)) {
+        self.commit(cx);
+        if let Some(id) = self.active_id()
+            && let Some(r) = self.ws_mut().and_then(|w| w.item_mut(&id)).and_then(|i| i.req_mut())
+        {
+            f(r);
+        }
+        self.data.save();
+        cx.notify();
+    }
+
+    pub(crate) fn on_edit(&mut self, cx: &mut Context<Self>) {
+        self.commit(cx);
+        self.data.save();
+        cx.notify();
+    }
+
+    /// Write editor contents back into the model.
+    pub(crate) fn commit(&mut self, cx: &mut Context<Self>) {
+        let Some(loaded) = self.loaded_req.clone() else { return };
+        if self.active_id().as_deref() != Some(loaded.as_str()) {
+            return;
+        }
+        let url = self.url.read(cx).value().to_string();
+        let body = self.body.read(cx).value().to_string();
+        let vars = self.gql_vars.read(cx).value().to_string();
+        let docs = self.docs.read(cx).value().to_string();
+        let pre = self.pre_script.read(cx).value().to_string();
+        let post = self.post_script.read(cx).value().to_string();
+        let (a, b, c) = (
+            self.auth_a.read(cx).value().to_string(),
+            self.auth_b.read(cx).value().to_string(),
+            self.auth_c.read(cx).value().to_string(),
+        );
+        let (d, e, f) = (
+            self.auth_d.read(cx).value().to_string(),
+            self.auth_e.read(cx).value().to_string(),
+            self.auth_f.read(cx).value().to_string(),
+        );
+        let params = self.read_rows(KvKind::Params, cx);
+        let headers = self.read_rows(KvKind::Headers, cx);
+        let form = self.read_rows(KvKind::Form, cx);
+        let path_params: Vec<Pair> = self
+            .path_rows
+            .iter()
+            .map(|(n, e)| Pair::new(n, e.read(cx).value().as_ref()))
+            .collect();
+        let bulk = self.bulk;
+        let proto_path = self.grpc_input.read(cx).value().trim().to_string();
+        let Some(ws) = self.ws_mut() else { return };
+        let Some(item) = ws.item_mut(&loaded) else { return };
+        let Some(r) = item.req_mut() else { return };
+        if r.proto == ReqProto::Grpc {
+            r.grpc_proto = proto_path;
+        }
+        r.url = url;
+        r.body_text = body;
+        r.body_vars = vars;
+        r.description = docs;
+        r.pre_script = pre;
+        r.post_script = post;
+        r.path_params = path_params;
+        if !bulk {
+            // in bulk mode the model is written by the bulk editor handler instead
+            r.params = params;
+            r.headers = headers;
+        }
+        r.body_form = form;
+        match r.auth.kind {
+            AuthKind::None => {}
+            AuthKind::Basic | AuthKind::Digest => {
+                r.auth.a = a;
+                r.auth.b = b;
+            }
+            AuthKind::Bearer => {
+                r.auth.b = b;
+                r.auth.c = c;
+            }
+            AuthKind::ApiKey => {
+                r.auth.a = a;
+                r.auth.b = b;
+            }
+            AuthKind::OAuth2 => {
+                r.auth.a = a;
+                r.auth.b = b;
+                r.auth.c = c;
+                r.auth.d = d;
+                r.auth.e = e;
+                r.auth.f = f;
+            }
+        }
+    }
+
+    pub(crate) fn commit_noop(&mut self) {}
+}

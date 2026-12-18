@@ -1,0 +1,120 @@
+//! Request editing, sending, code generation, import and response actions.
+use super::*;
+
+impl Insomnia {
+    pub(super) fn request_action(
+        &mut self,
+        a: MenuAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<MenuAction> {
+        match a {
+            MenuAction::SetMethod(m) => self.mutate_req(cx, |r| r.method = m),
+            MenuAction::SetBody(k) => {
+                self.mutate_req(cx, |r| r.body_kind = k);
+                self.body.update(cx, |s, cx| s.set_highlighter(k.language(), cx));
+                self.req_tab = ReqTab::Body;
+            }
+            MenuAction::SetAuth(k) => {
+                self.mutate_req(cx, |r| {
+                    r.auth.kind = k;
+                    if k == AuthKind::ApiKey && r.auth.c != "query" {
+                        r.auth.c = "header".into();
+                    }
+                    if k == AuthKind::Bearer && (r.auth.c.is_empty() || r.auth.c == "header" || r.auth.c == "query") {
+                        r.auth.c = "Bearer".into();
+                    }
+                });
+                if let Some(a) = self.active_req().map(|r| r.auth.clone()) {
+                    self.load_auth(&a, window, cx);
+                }
+                self.req_tab = ReqTab::Auth;
+            }
+            MenuAction::SetApiKeyIn(v) => self.mutate_req(cx, |r| r.auth.c = v),
+            MenuAction::SetOAuthGrant(v) => self.mutate_req(cx, |r| r.auth.g = v),
+            MenuAction::ItemCopyCurl(id) => self.copy_curl(&id, cx),
+            MenuAction::ItemGenerateCode(id) => self.generate_code(&id, window, cx),
+            MenuAction::GenerateCode => {
+                if let Some(id) = self.active_id() {
+                    self.generate_code(&id, window, cx);
+                }
+            }
+            MenuAction::SendNow => self.send(window, cx),
+            MenuAction::SetPreview(raw) => {
+                self.resp_raw = raw;
+                self.show_response(window, cx);
+            }
+            MenuAction::ImportDialog => {
+                self.modal_editor.update(cx, |s, cx| s.set_value("", window, cx));
+                self.modal = Some(Modal::Import);
+            }
+            MenuAction::ImportClipboard => {
+                if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                    self.import_text(&t, window, cx);
+                } else {
+                    self.toast("Clipboard is empty", cx);
+                }
+            }
+            MenuAction::PrettifyBody => {
+                let t = self.body.read(cx).value().to_string();
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
+                    if let Ok(p) = serde_json::to_string_pretty(&v) {
+                        self.body.update(cx, |s, cx| s.set_value(p, window, cx));
+                        self.on_edit(cx);
+                    }
+                } else {
+                    self.toast("Body is not valid JSON", cx);
+                }
+            }
+            MenuAction::CopyResponse => {
+                if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
+                    let t = r.text();
+                    cx.write_to_clipboard(ClipboardItem::new_string(t));
+                    self.toast("Response copied", cx);
+                }
+            }
+            MenuAction::ShowHistory(i) => {
+                if let Some(id) = self.active_id()
+                    && let Some(r) = self.history.get(&id).and_then(|h| h.get(i)).cloned()
+                {
+                    self.responses.insert(id, r);
+                    self.show_response(window, cx);
+                }
+            }
+            MenuAction::SendDelay => self.open_name_modal(NameKind::SendDelay, "5", window, cx),
+            MenuAction::SendRepeat => self.open_name_modal(NameKind::SendRepeat, "10", window, cx),
+            MenuAction::StopRepeat => {
+                self.repeat_gen += 1;
+                self.repeat_secs = None;
+                self.toast("Stopped repeating", cx);
+            }
+            MenuAction::SaveResponse => {
+                if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
+                    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)])
+                        .trim_start()
+                        .to_string();
+                    let ext = if head.starts_with(['{', '[']) {
+                        "json"
+                    } else if head.starts_with('<') {
+                        "html"
+                    } else {
+                        "txt"
+                    };
+                    let dir = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default();
+                    let path = dir.join(format!("response-{}.{ext}", r.at));
+                    match std::fs::write(&path, &r.body) {
+                        Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),
+                        Err(e) => self.toast(format!("Save failed: {e}"), cx),
+                    }
+                }
+            }
+            MenuAction::CopyCurl => {
+                if let Some(id) = self.active_id() {
+                    self.copy_curl(&id, cx);
+                }
+            }
+            other => return Some(other),
+        }
+        None
+    }
+}

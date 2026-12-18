@@ -1,0 +1,130 @@
+//! View tests: the real `Insomnia` root rendered in a gpui test window, driven through its state and events.
+
+use crate::app::{Insomnia, Modal, NameKind};
+use crate::model::ReqProto;
+use gpui::{TestAppContext, VisualTestContext, WindowHandle};
+
+/// Open the app in a test window and render its first frame.
+mod host;
+mod modals;
+mod render;
+mod sending;
+mod workspace;
+
+fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
+    cx.update(gpui_component::init);
+    let window = cx.add_window(Insomnia::new);
+    let mut vcx = VisualTestContext::from_window(window.into(), cx);
+    frame(window, &mut vcx);
+    (window, vcx)
+}
+
+/// Re-render the root after a state change.
+fn frame(_window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+}
+
+/// Replace the open modal and render it.
+fn show_modal(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, modal: Option<Modal>) {
+    let _ = window.update(vcx, |app, _, cx| {
+        app.modal = modal;
+        cx.notify();
+    });
+    frame(window, vcx);
+}
+
+/// Run `f` against the app inside its window, with the window and context it would receive from gpui.
+fn act<R>(
+    window: WindowHandle<Insomnia>,
+    vcx: &mut VisualTestContext,
+    f: impl FnOnce(&mut Insomnia, &mut gpui::Window, &mut gpui::Context<Insomnia>) -> R,
+) -> R {
+    window
+        .update(vcx, |app, window, cx| f(app, window, cx))
+        .expect("window is open")
+}
+
+/// One-shot loopback HTTP server: answers each request with the next canned response, closing each connection.
+fn serve(responses: Vec<String>) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let addr = listener.local_addr().expect("addr");
+    std::thread::spawn(move || {
+        for reply in responses {
+            let Ok((mut stream, _)) = listener.accept() else { break };
+            let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while let Ok(n) = stream.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    format!("http://{addr}")
+}
+
+fn ok_reply(body: &str) -> String {
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
+
+/// Render frames until `ready` holds or a few seconds pass; background work finishes on its own threads.
+fn wait_for(
+    window: WindowHandle<Insomnia>,
+    vcx: &mut VisualTestContext,
+    mut ready: impl FnMut(&mut Insomnia) -> bool,
+) -> bool {
+    for _ in 0..400 {
+        // Timers in the app fire on the test clock, so move it forward each time around.
+        vcx.executor().advance_clock(std::time::Duration::from_millis(100));
+        frame(window, vcx);
+        if act(window, vcx, |app, _, _| ready(app)) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    false
+}
+
+/// A response with headers, cookies, a timeline and a JSON body, so every response tab has content.
+fn sample_response(url: &str) -> crate::http::Response {
+    use crate::http::Response;
+    use crate::model::Cookie;
+    Response {
+        status: 200,
+        status_text: "OK".into(),
+        headers: vec![
+            ("content-type".into(), "application/json".into()),
+            ("set-cookie".into(), "sid=1".into()),
+        ],
+        body: br#"{"items":[{"id":1,"name":"one"},{"id":2,"name":"two"}]}"#.to_vec(),
+        elapsed_ms: 12,
+        size: 52,
+        timeline: vec![
+            ('*', "Preparing request".into()),
+            ('>', "GET /x HTTP/1.1".into()),
+            ('<', "HTTP/1.1 200 OK".into()),
+            ('+', "✓ status is 200".into()),
+            ('!', "✗ body has a name".into()),
+        ],
+        cookies: vec![Cookie {
+            domain: "a.test".into(),
+            path: "/".into(),
+            name: "sid".into(),
+            value: "1".into(),
+        }],
+        url: url.into(),
+        at: 0,
+        error: None,
+    }
+}

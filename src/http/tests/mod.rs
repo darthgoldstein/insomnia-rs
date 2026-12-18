@@ -1,0 +1,15 @@
+//! End-to-end tests of the sender against a local server.
+
+use super::*;
+
+#[cfg(test)]
+mod e2e;
+
+#[cfg(test)]
+mod helper_edge;
+
+#[cfg(test)]
+mod send;
+
+#[cfg(test)]
+mod response;

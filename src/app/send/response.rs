@@ -1,0 +1,182 @@
+//! Response bookkeeping: storing results, showing them and the runner.
+
+use super::*;
+
+impl Insomnia {
+    pub(crate) fn on_response(&mut self, id: String, res: Response, window: &mut Window, cx: &mut Context<Self>) {
+        self.sending.remove(&id);
+        if self.data.settings.store_cookies {
+            for c in &res.cookies {
+                if let Some(e) = self
+                    .data
+                    .cookies
+                    .iter_mut()
+                    .find(|e| e.domain == c.domain && e.path == c.path && e.name == c.name)
+                {
+                    e.value = c.value.clone();
+                } else {
+                    self.data.cookies.push(c.clone());
+                }
+            }
+            self.data.save();
+        }
+        let h = self.history.entry(id.clone()).or_default();
+        h.insert(0, res.clone());
+        h.truncate(20);
+        self.responses.insert(id.clone(), res);
+        if self.active_id().as_deref() == Some(id.as_str()) {
+            self.show_response(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Fill the response viewer for the active request.
+    pub fn show_response(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.active_req().map(|r| r.proto) == Some(ReqProto::Grpc) {
+            let text = self
+                .active_id()
+                .and_then(|id| self.grpc_results.get(&id).map(|r| r.1.clone()))
+                .unwrap_or_default();
+            self.resp_view.update(cx, |s, cx| {
+                s.set_highlighter("json", cx);
+                s.set_value(text, window, cx);
+            });
+            return;
+        }
+        let (text, lang) = match self.active_id().and_then(|id| self.responses.get(&id)) {
+            Some(r) => {
+                let filter = self.resp_filter.read(cx).value().to_string();
+                let t = if let Some(e) = &r.error {
+                    format!("Error: {e}")
+                } else if self.resp_raw {
+                    r.text()
+                } else if !filter.trim().is_empty() {
+                    http::json_filter(&r.text(), &filter).unwrap_or_else(|e| e)
+                } else {
+                    r.pretty()
+                };
+                let t = if t.len() > 3_000_000 {
+                    format!(
+                        "{}\n\n… truncated ({} total)",
+                        &t[..t
+                            .char_indices()
+                            .take_while(|(i, _)| *i < 3_000_000)
+                            .last()
+                            .map(|(i, _)| i)
+                            .unwrap_or(0)],
+                        crate::ui::format_size(r.size)
+                    )
+                } else {
+                    t
+                };
+                (t, if self.resp_raw { "plaintext" } else { r.language() })
+            }
+            None => (String::new(), "plaintext"),
+        };
+        self.resp_view.update(cx, |s, cx| {
+            s.set_highlighter(lang, cx);
+            s.set_value(text, window, cx);
+        });
+    }
+
+    /// Run every request in the collection in order, collecting status and script test results.
+    pub fn run_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.runner_running {
+            return;
+        }
+        self.commit(cx);
+        let Some(w) = self.ws() else { return };
+        let jobs: Vec<(String, String, String)> = w
+            .items
+            .iter()
+            .filter_map(|i| {
+                i.req()
+                    .filter(|r| r.proto == ReqProto::Http)
+                    .map(|r| (i.id.clone(), i.name.clone(), r.method.clone()))
+            })
+            .collect();
+        self.runner.clear();
+        self.runner_running = true;
+        self.runner_gen += 1;
+        let g = self.runner_gen;
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            for (id, name, method) in jobs {
+                let started = this.update_in(cx, |this, w, cx| {
+                    if this.runner_gen != g {
+                        return false;
+                    }
+                    this.select_request_force(&id, w, cx);
+                    this.send(w, cx);
+                    if !this.sending.contains(&id) {
+                        this.runner.push(RunRow {
+                            name: name.clone(),
+                            method: method.clone(),
+                            status: 0,
+                            ms: 0,
+                            pass: 0,
+                            fail: 0,
+                            error: Some("skipped (no URL)".into()),
+                        });
+                    }
+                    cx.notify();
+                    true
+                });
+                if !matches!(started, Ok(true)) {
+                    break;
+                }
+                for _ in 0..1200 {
+                    cx.background_executor().timer(Duration::from_millis(100)).await;
+                    if matches!(this.update(cx, |this, _| !this.sending.contains(&id)), Ok(true)) {
+                        break;
+                    }
+                }
+                let _ = this.update(cx, |this, cx| {
+                    if this
+                        .runner
+                        .last()
+                        .map(|r| r.name == name && r.error.as_deref() == Some("skipped (no URL)"))
+                        .unwrap_or(false)
+                    {
+                        return;
+                    }
+                    let row = match this.responses.get(&id) {
+                        Some(r) => RunRow {
+                            name: name.clone(),
+                            method: method.clone(),
+                            status: r.status,
+                            ms: r.elapsed_ms,
+                            pass: r
+                                .timeline
+                                .iter()
+                                .filter(|(c, l)| *c == '+' && l.starts_with('✓'))
+                                .count(),
+                            fail: r
+                                .timeline
+                                .iter()
+                                .filter(|(c, l)| *c == '!' && l.starts_with('✗'))
+                                .count(),
+                            error: r.error.clone(),
+                        },
+                        None => RunRow {
+                            name: name.clone(),
+                            method: method.clone(),
+                            status: 0,
+                            ms: 0,
+                            pass: 0,
+                            fail: 0,
+                            error: Some("no response".into()),
+                        },
+                    };
+                    this.runner.push(row);
+                    cx.notify();
+                });
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.runner_running = false;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}

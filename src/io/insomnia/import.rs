@@ -1,0 +1,256 @@
+//! Reads an Insomnia v4 export, or a bare curl command, into workspaces.
+
+use super::*;
+
+/// Import an Insomnia v4 export (or a bare curl command). Returns new workspaces.
+pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
+    let text = text.trim();
+    if text.starts_with("curl") {
+        let r = crate::http::from_curl(text).ok_or("Could not parse curl command")?;
+        let mut w = Workspace::new("Imported from curl");
+        let name = if r.url.is_empty() {
+            "curl request".to_string()
+        } else {
+            r.url.clone()
+        };
+        w.items.push(Item {
+            id: new_id("req"),
+            parent: None,
+            name,
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
+        return Ok(vec![w]);
+    }
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("Not valid JSON: {e}"))?;
+    let resources = v
+        .get("resources")
+        .and_then(|r| r.as_array())
+        .ok_or("No `resources` array found; is this an Insomnia export?")?;
+
+    let mut workspaces: Vec<Workspace> = vec![];
+    for r in resources.iter().filter(|r| s(r, "_type") == "workspace") {
+        let mut w = Workspace::new(&s(r, "name"));
+        w.id = s(r, "_id");
+        w.description = s(r, "description");
+        workspaces.push(w);
+    }
+    if workspaces.is_empty() {
+        return Err("Export contains no workspace".into());
+    }
+
+    let ws_ids: Vec<String> = workspaces.iter().map(|w| w.id.clone()).collect();
+    let root_of = |mut pid: String| -> Option<usize> {
+        for _ in 0..64 {
+            if let Some(i) = ws_ids.iter().position(|w| *w == pid) {
+                return Some(i);
+            }
+            let next = resources
+                .iter()
+                .find(|r| s(r, "_id") == pid)
+                .map(|r| s(r, "parentId"))?;
+            pid = next;
+        }
+        None
+    };
+
+    for r in resources {
+        let ty = s(r, "_type");
+        let pid = s(r, "parentId");
+        let Some(wi) = root_of(pid.clone()) else { continue };
+        let is_ws_parent = workspaces[wi].id == pid;
+        let parent = if is_ws_parent { None } else { Some(pid.clone()) };
+        match ty.as_str() {
+            "request_group" => workspaces[wi].items.push(Item {
+                id: s(r, "_id"),
+                parent,
+                name: s(r, "name"),
+                expanded: true,
+                kind: ItemKind::Folder,
+            }),
+            "websocket_request" | "grpc_request" => {
+                let mut rd = RequestData::default();
+                rd.url = s(r, "url");
+                rd.description = s(r, "description");
+                if ty == "websocket_request" {
+                    rd.proto = ReqProto::Ws;
+                    rd.headers = pairs(r, "headers");
+                    rd.body_text = s(r, "message");
+                } else {
+                    rd.proto = ReqProto::Grpc;
+                    rd.headers = pairs(r, "metadata");
+                    rd.body_text = r.get("body").map(|b| s(b, "text")).unwrap_or_default();
+                    rd.grpc_proto = s(r, "protoFilePath");
+                    rd.grpc_method = s(r, "protoMethodName");
+                }
+                workspaces[wi].items.push(Item {
+                    id: s(r, "_id"),
+                    parent,
+                    name: s(r, "name"),
+                    expanded: true,
+                    kind: ItemKind::Request(Box::new(rd)),
+                });
+            }
+            "request" => {
+                let mut rd = RequestData::default();
+                rd.method = if s(r, "method").is_empty() {
+                    "GET".into()
+                } else {
+                    s(r, "method")
+                };
+                rd.url = s(r, "url");
+                rd.description = s(r, "description");
+                rd.pre_script = s(r, "preRequestScript");
+                rd.post_script = s(r, "afterResponseScript");
+                rd.params = pairs(r, "parameters");
+                rd.path_params = pairs(r, "pathParameters");
+                rd.headers = pairs(r, "headers");
+                rd.follow_redirects = s(r, "settingFollowRedirects") != "off";
+                if let Some(b) = r.get("body") {
+                    let mime = s(b, "mimeType");
+                    let text = s(b, "text");
+                    if mime.contains("json") {
+                        rd.body_kind = BodyKind::Json;
+                        rd.body_text = text;
+                    } else if mime.contains("graphql") {
+                        rd.body_kind = BodyKind::Graphql;
+                        if let Ok(g) = serde_json::from_str::<Value>(&text) {
+                            rd.body_text = s(&g, "query");
+                            rd.body_vars = g
+                                .get("variables")
+                                .map(|v| serde_json::to_string_pretty(v).unwrap_or_default())
+                                .unwrap_or_default();
+                        } else {
+                            rd.body_text = text;
+                        }
+                    } else if mime.contains("x-www-form-urlencoded") {
+                        rd.body_kind = BodyKind::FormUrlEncoded;
+                        rd.body_form = pairs(b, "params");
+                    } else if mime.contains("multipart") {
+                        rd.body_kind = BodyKind::Multipart;
+                        rd.body_form = pairs(b, "params");
+                    } else if mime.contains("xml") {
+                        rd.body_kind = BodyKind::Xml;
+                        rd.body_text = text;
+                    } else if mime.contains("yaml") {
+                        rd.body_kind = BodyKind::Yaml;
+                        rd.body_text = text;
+                    } else if !mime.is_empty() || !text.is_empty() {
+                        rd.body_kind = BodyKind::Text;
+                        rd.body_text = text;
+                    }
+                }
+                if let Some(a) = r.get("authentication") {
+                    let off = a.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false);
+                    match s(a, "type").as_str() {
+                        "basic" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Basic,
+                                a: s(a, "username"),
+                                b: s(a, "password"),
+                                c: "Bearer".into(),
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "oauth2" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::OAuth2,
+                                a: s(a, "accessTokenUrl"),
+                                b: s(a, "clientId"),
+                                c: s(a, "clientSecret"),
+                                d: s(a, "scope"),
+                                e: s(a, "username"),
+                                f: s(a, "password"),
+                                g: if s(a, "grantType").is_empty() {
+                                    "client_credentials".into()
+                                } else {
+                                    s(a, "grantType")
+                                },
+                                disabled: off,
+                            }
+                        }
+                        "digest" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Digest,
+                                a: s(a, "username"),
+                                b: s(a, "password"),
+                                c: "Bearer".into(),
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "bearer" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::Bearer,
+                                a: String::new(),
+                                b: s(a, "token"),
+                                c: if s(a, "prefix").is_empty() {
+                                    "Bearer".into()
+                                } else {
+                                    s(a, "prefix")
+                                },
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        "apikey" => {
+                            rd.auth = Auth {
+                                kind: AuthKind::ApiKey,
+                                a: s(a, "key"),
+                                b: s(a, "value"),
+                                c: if s(a, "addTo") == "queryParams" {
+                                    "query".into()
+                                } else {
+                                    "header".into()
+                                },
+                                disabled: off,
+                                ..Default::default()
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                workspaces[wi].items.push(Item {
+                    id: s(r, "_id"),
+                    parent,
+                    name: s(r, "name"),
+                    expanded: true,
+                    kind: ItemKind::Request(Box::new(rd)),
+                });
+            }
+            "environment" => {
+                let data = r
+                    .get("data")
+                    .map(|d| serde_json::to_string_pretty(d).unwrap_or_default())
+                    .unwrap_or_else(|| "{}".into());
+                if is_ws_parent || s(r, "name") == "Base Environment" {
+                    workspaces[wi].base_env = data;
+                } else {
+                    workspaces[wi].environments.push(Environment {
+                        id: s(r, "_id"),
+                        name: s(r, "name"),
+                        data,
+                        color: 0x7d69cb,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    // Fresh ids avoid collisions with already-imported copies.
+    for w in &mut workspaces {
+        let mut map = std::collections::HashMap::new();
+        for it in &w.items {
+            map.insert(it.id.clone(), new_id(if it.is_folder() { "fld" } else { "req" }));
+        }
+        for it in &mut w.items {
+            it.id = map[&it.id].clone();
+            if let Some(p) = &it.parent {
+                it.parent = map.get(p).cloned();
+            }
+        }
+        w.id = new_id("wrk");
+    }
+    Ok(workspaces)
+}

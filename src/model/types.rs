@@ -1,0 +1,385 @@
+//! Plain data types of the model: requests, items, environments, settings.
+
+use super::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Pair {
+    pub id: String,
+    pub name: String,
+    pub value: String,
+    pub enabled: bool,
+    #[serde(default)]
+    pub description: String,
+}
+
+impl Pair {
+    pub fn new(name: &str, value: &str) -> Self {
+        Pair {
+            id: new_id("pair"),
+            name: name.into(),
+            value: value.into(),
+            enabled: true,
+            description: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum BodyKind {
+    #[default]
+    None,
+    Json,
+    FormUrlEncoded,
+    Multipart,
+    Graphql,
+    Xml,
+    Yaml,
+    Text,
+}
+
+impl BodyKind {
+    pub const ALL: [BodyKind; 8] = [
+        BodyKind::None,
+        BodyKind::Json,
+        BodyKind::FormUrlEncoded,
+        BodyKind::Multipart,
+        BodyKind::Graphql,
+        BodyKind::Xml,
+        BodyKind::Yaml,
+        BodyKind::Text,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            BodyKind::None => "No Body",
+            BodyKind::Json => "JSON",
+            BodyKind::FormUrlEncoded => "Form URL Encoded",
+            BodyKind::Multipart => "Multipart Form",
+            BodyKind::Graphql => "GraphQL",
+            BodyKind::Xml => "XML",
+            BodyKind::Yaml => "YAML",
+            BodyKind::Text => "Plain Text",
+        }
+    }
+    pub fn content_type(self) -> Option<&'static str> {
+        match self {
+            BodyKind::None => None,
+            BodyKind::Json | BodyKind::Graphql => Some("application/json"),
+            BodyKind::FormUrlEncoded => Some("application/x-www-form-urlencoded"),
+            BodyKind::Multipart => Some("multipart/form-data"),
+            BodyKind::Xml => Some("application/xml"),
+            BodyKind::Yaml => Some("application/yaml"),
+            BodyKind::Text => Some("text/plain"),
+        }
+    }
+    pub fn language(self) -> &'static str {
+        match self {
+            BodyKind::Json | BodyKind::Graphql => "json",
+            BodyKind::Xml => "html",
+            BodyKind::Yaml => "yaml",
+            _ => "plaintext",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum AuthKind {
+    #[default]
+    None,
+    Basic,
+    Bearer,
+    ApiKey,
+    Digest,
+    OAuth2,
+}
+
+impl AuthKind {
+    pub const ALL: [AuthKind; 6] = [
+        AuthKind::None,
+        AuthKind::Basic,
+        AuthKind::Digest,
+        AuthKind::Bearer,
+        AuthKind::OAuth2,
+        AuthKind::ApiKey,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            AuthKind::None => "No Authentication",
+            AuthKind::Basic => "Basic Auth",
+            AuthKind::Bearer => "Bearer Token",
+            AuthKind::ApiKey => "API Key",
+            AuthKind::Digest => "Digest Auth",
+            AuthKind::OAuth2 => "OAuth 2.0",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Auth {
+    pub kind: AuthKind,
+    /// Basic: username / ApiKey: key name
+    pub a: String,
+    /// Basic: password / Bearer: token / ApiKey: value
+    pub b: String,
+    /// Bearer: prefix (default "Bearer") / ApiKey: "header" or "query"
+    pub c: String,
+    /// OAuth 2: scope
+    #[serde(default)]
+    pub d: String,
+    /// OAuth 2: username (password grant)
+    #[serde(default)]
+    pub e: String,
+    /// OAuth 2: password (password grant)
+    #[serde(default)]
+    pub f: String,
+    /// OAuth 2: grant type, "client_credentials" or "password"
+    #[serde(default)]
+    pub g: String,
+    pub disabled: bool,
+}
+
+/// What kind of request this is (Insomnia has HTTP, WebSocket and gRPC request types).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReqProto {
+    #[default]
+    Http,
+    Ws,
+    Grpc,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RequestData {
+    pub method: String,
+    pub url: String,
+    pub params: Vec<Pair>,
+    #[serde(default)]
+    pub path_params: Vec<Pair>,
+    pub headers: Vec<Pair>,
+    pub body_kind: BodyKind,
+    pub body_text: String,
+    /// GraphQL variables JSON
+    pub body_vars: String,
+    pub body_form: Vec<Pair>,
+    pub auth: Auth,
+    pub description: String,
+    pub follow_redirects: bool,
+    #[serde(default)]
+    pub pre_script: String,
+    #[serde(default)]
+    pub post_script: String,
+    #[serde(default)]
+    pub proto: ReqProto,
+    /// gRPC: path of the `.proto` file
+    #[serde(default)]
+    pub grpc_proto: String,
+    /// gRPC: selected method, e.g. "/pkg.Service/Method"
+    #[serde(default)]
+    pub grpc_method: String,
+}
+
+impl RequestData {
+    /// Text of the sidebar/tab badge: the HTTP method, "WS" or "GRPC".
+    pub fn badge(&self) -> String {
+        match self.proto {
+            ReqProto::Http => self.method.clone(),
+            ReqProto::Ws => "WS".into(),
+            ReqProto::Grpc => "GRPC".into(),
+        }
+    }
+}
+
+impl Default for RequestData {
+    fn default() -> Self {
+        RequestData {
+            method: "GET".into(),
+            url: String::new(),
+            params: vec![],
+            path_params: vec![],
+            headers: vec![],
+            body_kind: BodyKind::None,
+            body_text: String::new(),
+            body_vars: String::new(),
+            body_form: vec![],
+            auth: Auth {
+                c: "Bearer".into(),
+                ..Default::default()
+            },
+            description: String::new(),
+            follow_redirects: true,
+            pre_script: String::new(),
+            post_script: String::new(),
+            proto: ReqProto::Http,
+            grpc_proto: String::new(),
+            grpc_method: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ItemKind {
+    Folder,
+    Request(Box<RequestData>),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Item {
+    pub id: String,
+    pub parent: Option<String>,
+    pub name: String,
+    pub expanded: bool,
+    pub kind: ItemKind,
+}
+
+impl Item {
+    pub fn is_folder(&self) -> bool {
+        matches!(self.kind, ItemKind::Folder)
+    }
+    pub fn req(&self) -> Option<&RequestData> {
+        match &self.kind {
+            ItemKind::Request(r) => Some(r),
+            _ => None,
+        }
+    }
+    pub fn req_mut(&mut self) -> Option<&mut RequestData> {
+        match &mut self.kind {
+            ItemKind::Request(r) => Some(r),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Environment {
+    pub id: String,
+    pub name: String,
+    /// JSON text, exactly what the user typed
+    pub data: String,
+    pub color: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct MockRoute {
+    pub id: String,
+    pub method: String,
+    pub path: String,
+    pub status: u16,
+    pub body: String,
+    pub content_type: String,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ClientCert {
+    pub id: String,
+    pub host: String,
+    pub cert: String,
+    pub key: String,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Cookie {
+    pub domain: String,
+    pub path: String,
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub git_dir: String,
+    pub mock_port: u16,
+    pub theme: String,
+    pub auto_theme: bool,
+    pub light_theme: String,
+    pub dark_theme: String,
+    pub proxy: String,
+    pub no_proxy: String,
+    pub max_redirects: usize,
+    pub dark: bool,
+    pub timeout_secs: u64,
+    pub follow_redirects: bool,
+    pub validate_ssl: bool,
+    pub send_cookies: bool,
+    pub store_cookies: bool,
+    pub horizontal_layout: bool,
+    pub sidebar_width: f32,
+    pub pane_ratio: f32,
+    pub ui_scale: f32,
+    pub user_agent: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            git_dir: String::new(),
+            mock_port: 4010,
+            theme: String::new(),
+            auto_theme: false,
+            light_theme: "studio-light".into(),
+            dark_theme: "default".into(),
+            proxy: String::new(),
+            no_proxy: String::new(),
+            max_redirects: 10,
+            dark: true,
+            timeout_secs: 30,
+            follow_redirects: true,
+            validate_ssl: true,
+            send_cookies: true,
+            store_cookies: true,
+            horizontal_layout: true,
+            sidebar_width: 280.0,
+            pane_ratio: 0.5,
+            ui_scale: 1.0,
+            user_agent: format!("insomnia-rs/{}", env!("CARGO_PKG_VERSION")),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Data {
+    pub workspaces: Vec<Workspace>,
+    pub settings: Settings,
+    pub cookies: Vec<Cookie>,
+}
+
+impl Data {
+    /// Load the app's data file. Returns the data and a message for the user when the file was corrupt.
+    pub fn load() -> (Data, Option<String>) {
+        match load_from(&data_path()) {
+            LoadResult::Missing => (Data::default(), None),
+            LoadResult::Loaded(d) => (*d, None),
+            LoadResult::Corrupt { backup, error } => {
+                let notice = match backup {
+                    Some(b) => format!(
+                        "Your data file could not be read ({error}). It was kept at {}.",
+                        b.display()
+                    ),
+                    None => format!("Your data file could not be read ({error}) and could not be moved aside."),
+                };
+                (Data::default(), Some(notice))
+            }
+        }
+    }
+
+    pub fn save(&self) {
+        // the offscreen screenshot hook must never touch the user's real data
+        #[cfg(feature = "screenshots")]
+        if std::env::var_os("INSOMNIA_SHOT").is_some() {
+            return;
+        }
+        self.save_to(&data_path());
+    }
+
+    /// Write the data to `path`, keeping rotated backups of the previous file.
+    pub fn save_to(&self, path: &std::path::Path) {
+        rotate_backups(path, BACKUP_INTERVAL);
+        if let Ok(s) = serde_json::to_string_pretty(&Envelope {
+            format_version: FORMAT_VERSION,
+            data: self,
+        }) {
+            let _ = write_atomic(path, s.as_bytes());
+        }
+    }
+}
