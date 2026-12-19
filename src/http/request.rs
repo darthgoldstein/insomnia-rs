@@ -122,3 +122,98 @@ pub fn body_text(b: &PreparedBody) -> String {
             .join("&"),
     }
 }
+
+#[cfg(test)]
+mod request_body_tests {
+    use super::*;
+
+    fn pair(name: &str, value: &str, enabled: bool) -> Pair {
+        Pair {
+            id: name.into(),
+            name: name.into(),
+            value: value.into(),
+            enabled,
+            description: String::new(),
+        }
+    }
+
+    fn header<'a>(p: &'a Prepared, name: &str) -> Option<&'a str> {
+        p.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+
+    fn with_body(kind: BodyKind) -> RequestData {
+        RequestData {
+            method: "POST".into(),
+            url: "https://h.test/x".into(),
+            body_kind: kind,
+            ..RequestData::default()
+        }
+    }
+
+    #[test]
+    fn form_fields_skip_disabled_and_unnamed_rows_and_interpolate() {
+        let env = serde_json::json!({"who": "ada"});
+        let mut r = with_body(BodyKind::FormUrlEncoded);
+        r.body_form = vec![
+            pair("user", "{{ who }}", true),
+            pair("off", "x", false),
+            pair("", "unnamed", true),
+        ];
+        let p = prepare(&r, &env);
+        assert!(matches!(&p.body, PreparedBody::Form(f) if f == &vec![("user".to_string(), "ada".to_string())]));
+        assert_eq!(body_text(&p.body), "user=ada");
+        assert_eq!(header(&p, "content-type"), Some("application/x-www-form-urlencoded"));
+    }
+
+    #[test]
+    fn form_text_encodes_keys_and_values() {
+        let body = PreparedBody::Form(vec![("a b".into(), "c&d".into()), ("e".into(), "f".into())]);
+        assert_eq!(body_text(&body), "a%20b=c%26d&e=f");
+    }
+
+    #[test]
+    fn multipart_keeps_its_fields_but_sets_no_content_type() {
+        let mut r = with_body(BodyKind::Multipart);
+        r.body_form = vec![pair("file", "contents", true), pair("off", "x", false)];
+        let p = prepare(&r, &serde_json::json!({}));
+        assert!(matches!(&p.body, PreparedBody::Multipart(f) if f.len() == 1));
+        assert_eq!(body_text(&p.body), "", "multipart has no text form");
+        assert_eq!(
+            header(&p, "content-type"),
+            None,
+            "the multipart boundary is set by the sender"
+        );
+    }
+
+    #[test]
+    fn graphql_sends_the_query_and_only_valid_variables() {
+        let env = serde_json::json!({"id": "7"});
+        let mut r = with_body(BodyKind::Graphql);
+        r.body_text = "query { user(id: 1) }".into();
+        r.body_vars = "{\"id\": \"{{ id }}\"}".into();
+        let p = prepare(&r, &env);
+        let sent: serde_json::Value = serde_json::from_str(&body_text(&p.body)).unwrap();
+        assert_eq!(sent["query"], "query { user(id: 1) }");
+        assert_eq!(sent["variables"]["id"], "7");
+
+        r.body_vars = "not json".into();
+        let p = prepare(&r, &env);
+        let sent: serde_json::Value = serde_json::from_str(&body_text(&p.body)).unwrap();
+        assert!(sent.get("variables").is_none(), "invalid variables are dropped");
+    }
+
+    #[test]
+    fn raw_and_empty_bodies_are_kept_as_written() {
+        let mut r = with_body(BodyKind::Json);
+        r.body_text = "{\"a\": \"{{ x }}\"}".into();
+        let p = prepare(&r, &serde_json::json!({"x": 1}));
+        assert_eq!(body_text(&p.body), "{\"a\": \"1\"}");
+        assert_eq!(
+            body_text(&prepare(&with_body(BodyKind::None), &serde_json::json!({})).body),
+            ""
+        );
+    }
+}

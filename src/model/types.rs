@@ -350,7 +350,12 @@ pub struct Data {
 impl Data {
     /// Load the app's data file. Returns the data and a message for the user when the file was corrupt.
     pub fn load() -> (Data, Option<String>) {
-        match load_from(&data_path()) {
+        Self::from_load(load_from(&data_path()))
+    }
+
+    /// What the app starts with for a load result, and the message to show when the file was corrupt.
+    pub fn from_load(result: LoadResult) -> (Data, Option<String>) {
+        match result {
             LoadResult::Missing => (Data::default(), None),
             LoadResult::Loaded(d) => (*d, None),
             LoadResult::Corrupt { backup, error } => {
@@ -384,5 +389,49 @@ impl Data {
         }) {
             let _ = write_atomic(path, s.as_bytes());
         }
+    }
+}
+
+#[cfg(test)]
+mod load_tests {
+    use super::*;
+    use crate::model::storage::LoadResult;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_missing_or_good_file_loads_without_a_notice() {
+        let (d, notice) = Data::from_load(LoadResult::Missing);
+        assert!(d.workspaces.is_empty() && notice.is_none());
+        let good = Data {
+            cookies: vec![],
+            ..Data::default()
+        };
+        let (d, notice) = Data::from_load(LoadResult::Loaded(Box::new(good)));
+        assert!(d.workspaces.is_empty() && notice.is_none());
+    }
+
+    #[test]
+    fn a_corrupt_file_that_was_moved_aside_says_where() {
+        let (d, notice) = Data::from_load(LoadResult::Corrupt {
+            backup: Some(PathBuf::from("/x/data.json.corrupt-1")),
+            error: "bad json".into(),
+        });
+        assert!(d.workspaces.is_empty());
+        assert_eq!(
+            notice.unwrap(),
+            "Your data file could not be read (bad json). It was kept at /x/data.json.corrupt-1."
+        );
+    }
+
+    #[test]
+    fn a_corrupt_file_that_could_not_be_moved_says_so() {
+        let (_, notice) = Data::from_load(LoadResult::Corrupt {
+            backup: None,
+            error: "cannot read: denied".into(),
+        });
+        assert_eq!(
+            notice.unwrap(),
+            "Your data file could not be read (cannot read: denied) and could not be moved aside."
+        );
     }
 }

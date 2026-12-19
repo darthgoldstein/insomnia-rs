@@ -185,6 +185,7 @@ impl Insomnia {
             send_gen: HashMap::new(),
             history: HashMap::new(),
             repeat_gen: 0,
+            plugin_dir: crate::plugins::dir(),
             repeat_secs: None,
             menu: None,
             modal: None,

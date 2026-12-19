@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); }\n";
+pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); }\n";
 
 #[derive(Clone)]
 struct EchoSvc;
@@ -151,7 +151,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     assert!(call(pool, "/t.Echo/Say".into(), "127.0.0.1:1".into(), "{}".into(), vec![]).is_err());
 }
 
-fn proto_file(name: &str, text: &str) -> std::path::PathBuf {
+pub(crate) fn proto_file(name: &str, text: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("insomnia-grpc-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("t.proto");
@@ -242,7 +242,7 @@ fn unreachable_servers_are_reported_over_plain_and_tls() {
 }
 
 /// Start the echo server on an ephemeral port and return the port.
-fn start_echo_server() -> u16 {
+pub(crate) fn start_echo_server() -> u16 {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     l.set_nonblocking(true).unwrap();

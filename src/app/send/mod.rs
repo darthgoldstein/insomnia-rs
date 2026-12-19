@@ -31,7 +31,7 @@ impl Insomnia {
         let Some(mut r) = self.active_req().cloned() else {
             return;
         };
-        let plugin_list = plugins::load();
+        let plugin_list = plugins::load_from(&self.plugin_dir);
         self.resolve_tags(&mut r, &plugin_list, &self.env_value());
         if r.url.trim().is_empty() {
             self.toast("Enter a URL first", cx);

@@ -9,6 +9,7 @@ mod import;
 mod malformed;
 
 #[cfg(test)]
+mod edges;
 mod every_format;
 
 #[cfg(test)]

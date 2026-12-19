@@ -20,13 +20,30 @@ pub fn tag_args(s: &str) -> Vec<String> {
     out
 }
 
+/// Text for a filtered JSON result: strings lose their quotes, a single-item array of a string is that string.
+fn unwrap_filtered(v: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(v) {
+        Ok(serde_json::Value::String(s)) => s,
+        Ok(serde_json::Value::Array(a)) if a.len() == 1 => match &a[0] {
+            serde_json::Value::String(s) => s.clone(),
+            o => o.to_string(),
+        },
+        Ok(o) => o.to_string(),
+        Err(_) => v.to_string(),
+    }
+}
+
 /// Replace `{% response 'body', 'req_id', 'filter' %}` tags using `lookup(request_id)`.
 pub fn resolve_response_tags(s: &str, lookup: &dyn Fn(&str) -> Option<Response>) -> String {
     let mut out = String::new();
     let mut rest = s;
     while let Some(i) = rest.find("{%") {
         out.push_str(&rest[..i]);
-        let Some(j) = rest[i..].find("%}") else { break };
+        let Some(j) = rest[i..].find("%}") else {
+            // Never closed: keep the rest of the text exactly as written.
+            rest = &rest[i..];
+            break;
+        };
         let inner = rest[i + 2..i + j].trim();
         let tag = &rest[i..i + j + 2];
         rest = &rest[i + j + 2..];
@@ -68,15 +85,7 @@ pub fn resolve_response_tags(s: &str, lookup: &dyn Fn(&str) -> Option<Response>)
                     t
                 } else {
                     match json_filter(&t, &filter) {
-                        Ok(v) => match serde_json::from_str::<serde_json::Value>(&v) {
-                            Ok(serde_json::Value::String(s)) => s,
-                            Ok(serde_json::Value::Array(a)) if a.len() == 1 => match &a[0] {
-                                serde_json::Value::String(s) => s.clone(),
-                                o => o.to_string(),
-                            },
-                            Ok(o) => o.to_string(),
-                            Err(_) => v,
-                        },
+                        Ok(v) => unwrap_filtered(&v),
                         Err(e) => format!("[{e}]"),
                     }
                 }
@@ -119,5 +128,109 @@ pub(crate) mod chain_tests {
         assert_eq!(resolve_response_tags("{% uuid %} keep", &look), "{% uuid %} keep");
         assert!(resolve_response_tags("{% response 'body', 'nope', '' %}", &look).contains("no response"));
         assert_eq!(base64_decode("aGk=").unwrap(), b"hi");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn response(body: &str, headers: Vec<(&str, &str)>) -> Response {
+        Response {
+            status: 200,
+            status_text: "OK".into(),
+            headers: headers.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
+            body: body.as_bytes().to_vec(),
+            elapsed_ms: 1,
+            size: body.len(),
+            timeline: vec![],
+            cookies: vec![],
+            url: "https://h.test/x".into(),
+            error: None,
+            at: 0,
+        }
+    }
+
+    fn lookup(id: &str) -> Option<Response> {
+        match id {
+            "req_1" => Some(response(
+                r#"{"name":"ada","tags":["x"],"ids":[1,2],"one":["solo"],"n":7,"obj":{"k":true}}"#,
+                vec![("X-Token", "t0k")],
+            )),
+            "req_text" => Some(response("plain body", vec![])),
+            _ => None,
+        }
+    }
+
+    fn resolve(s: &str) -> String {
+        resolve_response_tags(s, &lookup)
+    }
+
+    #[test]
+    fn tag_arguments_split_on_top_level_commas_and_respect_quotes() {
+        assert_eq!(tag_args("'body', 'req_1', '$.a,b'"), vec!["body", "req_1", "$.a,b"]);
+        assert_eq!(tag_args("\"x\", y"), vec!["x", "y"]);
+        assert_eq!(tag_args(""), vec![""]);
+    }
+
+    #[test]
+    fn body_and_raw_and_url_and_headers_come_from_the_response() {
+        assert_eq!(resolve("{% response 'raw', 'req_text' %}"), "plain body");
+        assert_eq!(resolve("{% response 'body', 'req_text' %}"), "plain body");
+        assert_eq!(resolve("{% response 'url', 'req_1' %}"), "https://h.test/x");
+        assert_eq!(resolve("{% response 'header', 'req_1', 'x-token' %}"), "t0k");
+        assert_eq!(resolve("{% response 'header', 'req_1', 'missing' %}"), "");
+    }
+
+    #[test]
+    fn a_missing_response_is_named_in_the_output() {
+        assert_eq!(
+            resolve("a {% response 'body', 'nope' %} b"),
+            "a [no response for nope] b"
+        );
+    }
+
+    #[test]
+    fn json_filters_unwrap_strings_and_single_items_and_show_the_rest() {
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.name' %}"), "ada");
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.tags[0]' %}"), "x");
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.one' %}"), r#"["solo"]"#);
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.one[0]' %}"), "solo");
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.n' %}"), "7");
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.obj' %}"), r#"{"k":true}"#);
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.ids' %}"), "[1,2]");
+        assert_eq!(resolve("{% response 'body', 'req_1', '$.absent' %}"), "[]");
+    }
+
+    #[test]
+    fn a_bad_filter_or_a_non_json_body_is_reported_inline() {
+        assert!(resolve("{% response 'body', 'req_1', '$!' %}").starts_with("[Unexpected"));
+        assert!(resolve("{% response 'body', 'req_text', '$.a' %}").starts_with("[Response is not JSON"));
+    }
+
+    #[test]
+    fn an_empty_filter_returns_the_whole_body() {
+        assert_eq!(resolve("{% response 'body', 'req_text', '  ' %}"), "plain body");
+    }
+
+    #[test]
+    fn base64_filters_are_decoded_before_use() {
+        // "JC5uYW1l" is base64 for "$.name".
+        assert_eq!(resolve("{% response 'body', 'req_1', 'b64::JC5uYW1l' %}"), "ada");
+        assert_eq!(resolve("{% response 'body', 'req_1', 'b64::JC5uYW1l::extra' %}"), "ada");
+    }
+
+    #[test]
+    fn unknown_tags_and_unterminated_tags_are_left_as_written() {
+        assert_eq!(resolve("{% uuid %} {{ x }}"), "{% uuid %} {{ x }}");
+        assert_eq!(resolve("start {% response 'body'"), "start {% response 'body'");
+        assert_eq!(resolve("no tags"), "no tags");
+    }
+
+    #[test]
+    fn unwrap_filtered_handles_text_that_is_not_json() {
+        assert_eq!(unwrap_filtered("not json"), "not json");
+        assert_eq!(unwrap_filtered("[\"a\", \"b\"]"), "[\"a\",\"b\"]");
+        assert_eq!(unwrap_filtered("[3]"), "3");
     }
 }

@@ -110,3 +110,76 @@ pub(crate) mod jp {
         assert_eq!(json_filter(t, "$.a.b[1].c").unwrap().replace(['\n', ' '], ""), "[2]");
     }
 }
+
+#[cfg(test)]
+mod filter_tests {
+    use super::json_filter;
+
+    fn compact(text: &str) -> String {
+        text.replace(['\n', ' '], "")
+    }
+
+    #[test]
+    fn an_empty_path_pretty_prints_the_whole_document() {
+        let out = json_filter(r#"{"a":1}"#, "  ").unwrap();
+        assert!(out.contains('\n'));
+        assert_eq!(compact(&out), r#"{"a":1}"#);
+    }
+
+    #[test]
+    fn a_response_that_is_not_json_is_refused() {
+        assert!(
+            json_filter("<html>", "$.a")
+                .unwrap_err()
+                .starts_with("Response is not JSON")
+        );
+    }
+
+    #[test]
+    fn wildcard_keys_and_indexes_select_every_child() {
+        let t = r#"{"a":{"x":1,"y":2},"b":[10,20,30]}"#;
+        assert_eq!(compact(&json_filter(t, "$.a.*").unwrap()), "[1,2]");
+        assert_eq!(compact(&json_filter(t, "$.b.*").unwrap()), "[10,20,30]");
+        assert_eq!(compact(&json_filter(t, "$.b[*]").unwrap()), "[10,20,30]");
+        assert_eq!(compact(&json_filter(t, "$.a[*]").unwrap()), "[1,2]");
+    }
+
+    #[test]
+    fn negative_indexes_count_from_the_end() {
+        let t = r#"{"b":[10,20,30]}"#;
+        assert_eq!(compact(&json_filter(t, "$.b[-1]").unwrap()), "[30]");
+        assert_eq!(compact(&json_filter(t, "$.b[-3]").unwrap()), "[10]");
+        assert_eq!(compact(&json_filter(t, "$.b[-4]").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.b[9]").unwrap()), "[]");
+    }
+
+    #[test]
+    fn bracketed_names_are_looked_up_with_or_without_quotes() {
+        let t = r#"{"first name":{"k":5},"n":1}"#;
+        assert_eq!(compact(&json_filter(t, "$['first name'].k").unwrap()), "[5]");
+        assert_eq!(compact(&json_filter(t, "$[\"first name\"].k").unwrap()), "[5]");
+        assert_eq!(
+            compact(&json_filter(t, "$[ n ]").unwrap()),
+            "[1]",
+            "unquoted names work"
+        );
+        assert_eq!(compact(&json_filter(t, "$[missing]").unwrap()), "[]");
+    }
+
+    #[test]
+    fn a_name_that_does_not_fit_the_value_selects_nothing() {
+        let t = r#"{"a":[1],"s":"text"}"#;
+        assert_eq!(compact(&json_filter(t, "$.s.x").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.a.x").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.s[0]").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.a['k']").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.a[*].x").unwrap()), "[]");
+        assert_eq!(compact(&json_filter(t, "$.a..x").unwrap()), "[]");
+    }
+
+    #[test]
+    fn an_unclosed_bracket_or_a_stray_character_is_an_error() {
+        assert_eq!(json_filter("{}", "$.a[0").unwrap_err(), "Unclosed [");
+        assert!(json_filter("{}", "!a").unwrap_err().contains("Unexpected '!'"));
+    }
+}

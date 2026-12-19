@@ -15,7 +15,7 @@ fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &
 }
 
 /// Loopback WebSocket server that echoes every text message back, until the client goes away.
-fn ws_echo_server() -> u16 {
+pub(super) fn ws_echo_server() -> u16 {
     let l = TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = l.local_addr().expect("addr").port();
     std::thread::spawn(move || {
@@ -52,17 +52,8 @@ fn a_websocket_request_connects_sends_and_receives_the_echo(cx: &mut TestAppCont
     });
     frame(window, &mut vcx);
 
-    // `ws_toggle` also starts a task that the connection thread wakes; the gpui test scheduler rejects
-    // cross-thread wake-ups, so the connection is opened here with a wake channel nothing listens to.
-    // The connect path itself is covered by the WebSocket unit tests against local servers.
-    let url = format!("ws://127.0.0.1:{port}/chat");
-    act(window, &mut vcx, move |app, _, _| {
-        let (wake, _) = futures::channel::mpsc::unbounded();
-        app.ws_conns.insert(
-            app.active_id().unwrap_or_default(),
-            crate::ws::WsConn::connect(url, vec![], wake),
-        );
-    });
+    // The real connect path: `ws_toggle` opens the socket and the view polls its log while it is live.
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
     assert!(
         wait_for(window, &mut vcx, |app| app
             .ws_open(&app.active_id().unwrap_or_default())),

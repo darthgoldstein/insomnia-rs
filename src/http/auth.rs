@@ -150,8 +150,18 @@ pub(crate) mod digest_tests {
 /// `o`: [token_url, client_id, client_secret, scope, grant, authorize_url, redirect_url]
 pub(crate) fn authorize_in_browser(
     o: &[String; 7],
+    tl: &mut Vec<(char, String)>,
+    host: &dyn crate::platform::Host,
+) -> Result<String, String> {
+    authorize_within(o, tl, host, Duration::from_secs(180))
+}
+
+/// `authorize_in_browser` with the time allowed for the browser to answer.
+fn authorize_within(
+    o: &[String; 7],
     _tl: &mut Vec<(char, String)>,
     host: &dyn crate::platform::Host,
+    wait: Duration,
 ) -> Result<String, String> {
     use std::io::{Read, Write};
     let redirect = o[6].trim();
@@ -173,7 +183,7 @@ pub(crate) fn authorize_in_browser(
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     host.browse(&url)
         .map_err(|e| format!("could not open the browser: {e}"))?;
-    let deadline = Instant::now() + Duration::from_secs(180);
+    let deadline = Instant::now() + wait;
     loop {
         match listener.accept() {
             Ok((mut s, _)) => {
@@ -225,6 +235,107 @@ pub(crate) fn authorize_in_browser(
 #[cfg(test)]
 pub(crate) mod authcode_tests {
     use super::*;
+
+    fn flow(redirect: String, auth_url: &str) -> [String; 7] {
+        [
+            "http://t/token".into(),
+            "cid".into(),
+            "sec".into(),
+            "read".into(),
+            "authorization_code".into(),
+            auth_url.into(),
+            redirect,
+        ]
+    }
+
+    /// Connect to the loopback port `port`, send one request line, and return what the server answered.
+    fn browser_hits(port: u16, target: &str) -> std::thread::JoinHandle<String> {
+        use std::io::{Read, Write};
+        let target = target.to_string();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            let mut c = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(c, "GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            let mut out = String::new();
+            c.read_to_string(&mut out).ok();
+            out
+        })
+    }
+
+    fn free_port() -> u16 {
+        std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    #[test]
+    fn the_provider_error_is_returned_with_its_description() {
+        let port = free_port();
+        let h = browser_hits(port, "/cb?error=access_denied&error_description=no%20way");
+        let o = flow(format!("http://127.0.0.1:{port}/cb"), "http://auth.example/a");
+        let err = authorize_in_browser(&o, &mut vec![], &crate::platform::testing::Recorder::default()).unwrap_err();
+        assert_eq!(err, "authorization failed: access_denied no way");
+        assert!(h.join().unwrap().contains("Authorization complete"));
+    }
+
+    #[test]
+    fn a_redirect_with_the_wrong_state_is_refused() {
+        let port = free_port();
+        let h = browser_hits(port, "/cb?code=c&state=not-the-one-we-sent");
+        let o = flow(format!("http://127.0.0.1:{port}/cb"), "http://auth.example/a?x=1");
+        let err = authorize_in_browser(&o, &mut vec![], &crate::platform::testing::Recorder::default()).unwrap_err();
+        assert_eq!(err, "state mismatch in redirect");
+        h.join().unwrap();
+    }
+
+    #[test]
+    fn no_browser_is_reported_before_listening_for_the_redirect() {
+        let port = free_port();
+        let o = flow(format!("http://127.0.0.1:{port}/cb"), "http://auth.example/a");
+        let host = crate::platform::testing::Recorder {
+            fail_browse: true,
+            ..Default::default()
+        };
+        let err = authorize_in_browser(&o, &mut vec![], &host).unwrap_err();
+        assert_eq!(err, "could not open the browser: no browser");
+    }
+
+    #[test]
+    fn a_redirect_port_that_is_already_in_use_is_reported() {
+        let busy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = busy.local_addr().unwrap().port();
+        let o = flow(format!("http://127.0.0.1:{port}/cb"), "http://auth.example/a");
+        let err = authorize_in_browser(&o, &mut vec![], &crate::platform::testing::Recorder::default()).unwrap_err();
+        assert!(err.starts_with("cannot listen on"), "{err}");
+    }
+
+    #[test]
+    fn a_browser_that_never_answers_times_out() {
+        let port = free_port();
+        let o = flow(format!("http://127.0.0.1:{port}/cb"), "http://auth.example/a");
+        let err = authorize_within(
+            &o,
+            &mut vec![],
+            &crate::platform::testing::Recorder::default(),
+            Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert_eq!(err, "timed out waiting for the browser authorization");
+    }
+
+    #[test]
+    fn the_authorization_url_and_redirect_are_both_required() {
+        let o = flow(String::new(), "http://auth.example/a");
+        let host = crate::platform::testing::Recorder::default();
+        assert_eq!(
+            authorize_in_browser(&o, &mut vec![], &host).unwrap_err(),
+            "set both the Authorization URL and the Redirect URL"
+        );
+        let o = flow("http://127.0.0.1:9/cb".into(), "  ");
+        assert!(authorize_in_browser(&o, &mut vec![], &host).is_err());
+    }
     #[test]
     fn browser_redirect_yields_code() {
         use std::io::{Read, Write};

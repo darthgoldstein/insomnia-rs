@@ -62,20 +62,30 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn pct_decode(s: &str) -> String {
+    fn hex_digit(c: u8) -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    }
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         match b[i] {
-            b'%' if i + 2 < b.len() && i + 2 <= (b.len() - 1) => {
-                if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                    out.push(v);
+            // Work on bytes: slicing the string here could split a multibyte character.
+            b'%' if i + 2 < b.len() => match (hex_digit(b[i + 1]), hex_digit(b[i + 2])) {
+                (Some(hi), Some(lo)) => {
+                    out.push(hi * 16 + lo);
                     i += 3;
-                    continue;
                 }
-                out.push(b'%');
-                i += 1;
-            }
+                _ => {
+                    out.push(b'%');
+                    i += 1;
+                }
+            },
             b'+' => {
                 out.push(b' ');
                 i += 1;
@@ -87,4 +97,26 @@ pub(crate) fn pct_decode(s: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod pct_tests {
+    use super::pct_decode;
+
+    #[test]
+    fn decodes_escapes_and_plus_and_keeps_bad_escapes() {
+        assert_eq!(pct_decode("a%20b+c"), "a b c");
+        assert_eq!(pct_decode("%41%7e"), "A~");
+        assert_eq!(pct_decode("100%"), "100%");
+        assert_eq!(pct_decode("%4"), "%4");
+        assert_eq!(pct_decode("%zz"), "%zz");
+        assert_eq!(pct_decode("%+1"), "% 1", "a plus is a space, never a sign");
+    }
+
+    #[test]
+    fn a_percent_before_a_multibyte_character_does_not_panic() {
+        assert_eq!(pct_decode("%aé"), "%aé");
+        assert_eq!(pct_decode("%é"), "%é");
+        assert_eq!(pct_decode("🙂%2🙂"), "🙂%2🙂");
+    }
 }

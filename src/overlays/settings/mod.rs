@@ -278,7 +278,7 @@ impl Insomnia {
                     div().w(px(240.)).child(Input::new(&self.noproxy_input)),
                 ))
                 .child({
-                    let n = crate::plugins::load().len();
+                    let n = crate::plugins::load_from(&self.plugin_dir).len();
                     settings_row(
                         &p,
                         "Plugins",

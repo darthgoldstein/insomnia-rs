@@ -62,6 +62,10 @@ pub mod testing {
     #[derive(Debug, Default)]
     pub struct Recorder {
         pub calls: Mutex<Vec<String>>,
+        /// Make `browse` fail, as when no browser can be launched.
+        pub fail_browse: bool,
+        /// Make `run` fail, as when the program cannot be started.
+        pub fail_run: bool,
     }
 
     impl Recorder {
@@ -74,6 +78,9 @@ pub mod testing {
         fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output> {
             let line = format!("run {program} {} in {}", args.join(" "), dir.display());
             self.calls.lock().map(|mut c| c.push(line)).ok();
+            if self.fail_run {
+                return Err(io::Error::other("not found"));
+            }
             Ok(Output {
                 success: true,
                 ..Default::default()
@@ -89,6 +96,9 @@ pub mod testing {
         }
 
         fn browse(&self, url: &str) -> io::Result<()> {
+            if self.fail_browse {
+                return Err(io::Error::other("no browser"));
+            }
             self.calls.lock().map(|mut c| c.push(format!("browse {url}"))).ok();
             Ok(())
         }

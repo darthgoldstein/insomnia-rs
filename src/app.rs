@@ -58,6 +58,7 @@ pub enum KvKind {
     Form,
 }
 
+#[derive(Clone)]
 pub struct KvRow {
     pub id: String,
     pub name: Entity<InputState>,
@@ -265,6 +266,8 @@ pub struct Insomnia {
     pub send_gen: HashMap<String, u64>,
     pub history: HashMap<String, Vec<Response>>,
     pub repeat_gen: u64,
+    /// Where request and response plugins are read from. Tests point this at a scratch folder.
+    pub plugin_dir: std::path::PathBuf,
     pub repeat_secs: Option<u64>,
 
     pub menu: Option<MenuState>,

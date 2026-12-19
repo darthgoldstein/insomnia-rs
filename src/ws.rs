@@ -15,10 +15,9 @@ pub enum Dir {
     Err,
 }
 
-/// Log writer for the connection thread: every entry also wakes the UI, so it can repaint on demand instead of polling.
+/// Log writer for the connection thread. The UI reads the log on a timer while the connection is live.
 struct Sink {
     log: Arc<Mutex<Vec<(Dir, String)>>>,
-    wake: futures::channel::mpsc::UnboundedSender<()>,
 }
 
 impl Sink {
@@ -27,7 +26,6 @@ impl Sink {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(entry);
-        let _ = self.wake.unbounded_send(());
     }
 }
 
@@ -59,12 +57,8 @@ fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, d: Duration) {
 }
 
 impl WsConn {
-    /// Start a connection on its own thread. `wake` is signalled after every log entry.
-    pub fn connect(
-        url: String,
-        headers: Vec<(String, String)>,
-        wake: futures::channel::mpsc::UnboundedSender<()>,
-    ) -> WsConn {
+    /// Start a connection on its own thread.
+    pub fn connect(url: String, headers: Vec<(String, String)>) -> WsConn {
         let (tx, rx): (Sender<String>, Receiver<String>) = channel();
         let log = Arc::new(Mutex::new(vec![(Dir::Info, format!("Connecting to {url}…"))]));
         let (open, stop, done) = (
@@ -73,7 +67,7 @@ impl WsConn {
             Arc::new(AtomicBool::new(false)),
         );
         let (o2, s2, d2) = (open.clone(), stop.clone(), done.clone());
-        let sink = Sink { log: log.clone(), wake };
+        let sink = Sink { log: log.clone() };
         std::thread::spawn(move || {
             struct Done(Arc<AtomicBool>);
             impl Drop for Done {
@@ -178,12 +172,7 @@ mod tests {
                 }
             }
         });
-        let (wake, mut woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(
-            format!("ws://127.0.0.1:{port}/"),
-            vec![("X-Test".into(), "1".into())],
-            wake,
-        );
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![("X-Test".into(), "1".into())]);
         for _ in 0..50 {
             if c.open.load(Ordering::SeqCst) {
                 break;
@@ -203,8 +192,6 @@ mod tests {
                 .iter()
                 .any(|(d, m)| matches!(d, Dir::In) && m == "echo:hello")
             {
-                // every log entry must have signalled the UI at least once
-                assert!(woken.try_recv().is_ok(), "no wake-up after log entries");
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));
@@ -242,8 +229,7 @@ mod tests {
 
     #[test]
     fn invalid_urls_are_logged_and_the_thread_ends() {
-        let (wake, _woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect("not a url".into(), vec![], wake);
+        let c = WsConn::connect("not a url".into(), vec![]);
         wait_for_log(&c, |log| mentions(log, "Invalid URL"));
         assert!(!c.open.load(Ordering::SeqCst));
     }
@@ -251,8 +237,7 @@ mod tests {
     #[test]
     fn refused_connections_are_logged() {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let (wake, _woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Connection failed"));
     }
 
@@ -268,8 +253,7 @@ mod tests {
             .ok();
             while ws.read().is_ok() {}
         });
-        let (wake, _woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Closed by server: bye"));
         let log = wait_for_log(&c, |log| mentions(log, "3 bytes binary"));
         assert!(log.iter().any(|(_, m)| m.starts_with("Connected")));
@@ -282,21 +266,15 @@ mod tests {
             ws.close(None).ok();
             while ws.read().is_ok() {}
         });
-        let (wake, _woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| log.iter().any(|(_, m)| m == "Closed by server"));
     }
 
     #[test]
     fn a_dropped_socket_is_logged_as_an_error() {
         let port = serve_once(drop);
-        let (wake, _woken) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| log.iter().any(|(d, _)| matches!(d, Dir::Err)));
-    }
-
-    fn no_wake() -> futures::channel::mpsc::UnboundedSender<()> {
-        futures::channel::mpsc::unbounded().0
     }
 
     /// Serve one connection; hand the handshake headers to `seen` and run `script` on the socket.
@@ -334,7 +312,6 @@ mod tests {
                 ("X-Token".into(), "abc-123".into()),
                 ("Authorization".into(), "Bearer t".into()),
             ],
-            no_wake(),
         );
         let headers = seen_rx.recv_timeout(Duration::from_secs(5)).expect("handshake seen");
         assert!(headers.contains(&("x-token".into(), "abc-123".into())), "{headers:?}");
@@ -352,7 +329,6 @@ mod tests {
         let c = WsConn::connect(
             format!("ws://127.0.0.1:{port}/"),
             vec![("bad name with spaces".into(), "x".into()), ("X-Ok".into(), "1".into())],
-            no_wake(),
         );
         let headers = seen_rx.recv_timeout(Duration::from_secs(5)).expect("handshake seen");
         assert!(headers.contains(&("x-ok".into(), "1".into())), "{headers:?}");
@@ -371,7 +347,7 @@ mod tests {
                 }
             }
         });
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Connected"));
         for i in 0..5 {
             c.send(format!("msg-{i}"));
@@ -401,7 +377,7 @@ mod tests {
                 }
             }
         });
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Connected"));
         c.send(big.clone());
         wait_for_log(&c, |log| log.iter().any(|(d, m)| matches!(d, Dir::In) && *m == big));
@@ -414,8 +390,7 @@ mod tests {
             ws.send(Message::text("after ping")).unwrap();
             while ws.read().is_ok() {}
         });
-        let (wake, _w) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         let log = wait_for_log(&c, |log| mentions(log, "after ping"));
         assert_eq!(log.iter().filter(|(d, _)| matches!(d, Dir::In)).count(), 1);
     }
@@ -426,7 +401,7 @@ mod tests {
             ws.close(None).ok();
             while ws.read().is_ok() {}
         });
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Closed by server"));
         // The connection thread stops reading after close; anything sent now must not vanish silently.
         c.send("too late".into());
@@ -438,7 +413,7 @@ mod tests {
     #[test]
     fn dropping_the_connection_stops_its_thread() {
         let port = serve_once(|mut ws| while ws.read().is_ok() {});
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Connected"));
         let done = c.done.clone();
         drop(c);
@@ -457,7 +432,7 @@ mod tests {
             ws.close(None).ok();
             while ws.read().is_ok() {}
         });
-        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Disconnected"));
         assert!(!c.open.load(Ordering::SeqCst));
         for _ in 0..100 {
@@ -482,7 +457,7 @@ mod tests {
             }
         });
         for _ in 0..2 {
-            let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+            let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
             wait_for_log(&c, |log| mentions(log, "Closed by server"));
         }
     }
@@ -520,9 +495,7 @@ mod tests {
             };
             let _ = verdict_tx.send(verdict);
         });
-
-        let (wake, _w) = futures::channel::mpsc::unbounded();
-        let c = WsConn::connect(format!("wss://localhost:{port}/"), vec![], wake);
+        let c = WsConn::connect(format!("wss://localhost:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Connection failed"));
         assert!(!c.open.load(Ordering::SeqCst));
         let verdict = verdict_rx
@@ -552,7 +525,7 @@ mod tests {
         });
         const N: usize = 12;
         let conns: Vec<WsConn> = (0..N)
-            .map(|_| WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake()))
+            .map(|_| WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]))
             .collect();
         for (i, c) in conns.iter().enumerate() {
             wait_for_log(c, |log| mentions(log, "Connected"));
@@ -581,7 +554,7 @@ mod tests {
                 }
             }
         });
-        let busy = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![], no_wake());
+        let busy = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&busy, |log| mentions(log, "Connected"));
         for i in 0..200 {
             busy.send(format!("flood-{i}"));

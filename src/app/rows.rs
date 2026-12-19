@@ -151,7 +151,7 @@ impl Insomnia {
         cx.notify();
     }
 
-    pub(super) fn on_bulk_change(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn on_bulk_change(&mut self, cx: &mut Context<Self>) {
         if !self.bulk {
             return;
         }

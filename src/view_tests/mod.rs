@@ -9,8 +9,12 @@ mod e2e;
 mod host;
 mod interactions;
 mod modals;
+mod realtime;
 mod render;
+mod rows;
 mod sending;
+mod sending_paths;
+mod tools;
 mod workspace;
 
 fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {

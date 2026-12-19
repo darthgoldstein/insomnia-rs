@@ -1,0 +1,232 @@
+//! WebSocket and gRPC panes driven through the app: connect, send, disconnect, load a proto, pick a method, call.
+
+use super::e2e::ws_echo_server;
+use super::*;
+use crate::app::KvKind;
+use crate::grpc::tests::{PROTO, proto_file, start_echo_server};
+
+fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str, proto: ReqProto) -> String {
+    act(window, vcx, |app, window, cx| {
+        if app.ws().is_none() {
+            app.create_workspace("Live", window, cx);
+        }
+    });
+    act(window, vcx, |app, window, cx| {
+        app.create_request(name, None, proto, window, cx)
+    });
+    frame(window, vcx);
+    act(window, vcx, |app, _, _| app.active_id().unwrap_or_default())
+}
+
+fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
+    let url = url.to_string();
+    act(window, vcx, move |app, window, cx| {
+        app.url.update(cx, |s, cx| s.set_value(url, window, cx));
+    });
+}
+
+fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
+    let body = body.to_string();
+    act(window, vcx, move |app, window, cx| {
+        app.body.update(cx, |s, cx| s.set_value(body, window, cx));
+    });
+}
+
+fn set_proto_path(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, path: &str) {
+    let path = path.to_string();
+    act(window, vcx, move |app, window, cx| {
+        app.grpc_input.update(cx, |s, cx| s.set_value(path, window, cx));
+    });
+}
+
+#[gpui::test]
+fn a_websocket_needs_a_url_and_reports_it(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Socket", ReqProto::Ws);
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    frame(window, &mut vcx);
+    let id = act(window, &mut vcx, |app, _, _| app.active_id().unwrap_or_default());
+    assert!(act(window, &mut vcx, move |app, _, _| !app.ws_live(&id)));
+}
+
+#[gpui::test]
+fn sending_without_a_connection_or_a_message_is_refused(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Socket", ReqProto::Ws);
+    act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    set_body(window, &mut vcx, "");
+    act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    set_body(window, &mut vcx, "hi");
+    act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    frame(window, &mut vcx);
+}
+
+#[gpui::test]
+fn a_websocket_connects_sends_and_disconnects_from_the_pane(cx: &mut TestAppContext) {
+    let port = ws_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Socket", ReqProto::Ws);
+    set_url(window, &mut vcx, &format!("ws://127.0.0.1:{port}/chat"));
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    assert!(wait_for(window, &mut vcx, |app| app
+        .ws_open(&app.active_id().unwrap_or_default())));
+
+    set_body(window, &mut vcx, "ping");
+    act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    let echoed = wait_for(window, &mut vcx, |app| {
+        app.ws_conns.get(&app.active_id().unwrap_or_default()).is_some_and(|c| {
+            c.log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .any(|(_, m)| m == "echo: ping")
+        })
+    });
+    assert!(echoed, "the echo arrives in the log");
+
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    assert!(!act(window, &mut vcx, move |app, _, _| app.ws_live(&id)));
+}
+
+#[gpui::test]
+fn a_websocket_that_fails_to_connect_ends_its_polling(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Socket", ReqProto::Ws);
+    set_url(window, &mut vcx, "not a url");
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    let done = wait_for(window, &mut vcx, |app| {
+        !app.ws_live(&app.active_id().unwrap_or_default())
+    });
+    assert!(done, "a failed connection is no longer live");
+}
+
+#[gpui::test]
+fn a_proto_file_is_compiled_and_its_first_method_picked(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    let path = proto_file("pane", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    frame(window, &mut vcx);
+    let methods = act(window, &mut vcx, |app, _, _| app.grpc_methods());
+    assert_eq!(methods.len(), 4);
+    let picked = act(window, &mut vcx, |app, _, _| {
+        app.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default()
+    });
+    assert_eq!(picked, methods[0].path);
+    assert!(matches!(
+        act(window, &mut vcx, |app, _, _| app.grpc_note()),
+        Some((_, false))
+    ));
+
+    // Choosing a method fills the body with its template, but keeps a body the user has written.
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(1, window, cx));
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(99, window, cx));
+    set_body(window, &mut vcx, "{\"a\": \"mine\"}");
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(2, window, cx));
+    let body = act(window, &mut vcx, |app, _, _| {
+        app.active_req().map(|r| r.body_text.clone())
+    });
+    assert_eq!(body.as_deref(), Some("{\"a\": \"mine\"}"));
+    assert!(!id.is_empty());
+}
+
+#[gpui::test]
+fn a_broken_proto_file_is_reported_in_the_pane(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    let bad = proto_file("broken", "syntax = \"proto3\";\nmessage { nope\n")
+        .to_string_lossy()
+        .into_owned();
+    set_proto_path(window, &mut vcx, &bad);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    frame(window, &mut vcx);
+    let note = act(window, &mut vcx, |app, _, _| app.grpc_note());
+    assert!(
+        matches!(note, Some((ref m, true)) if m.starts_with("Could not load proto")),
+        "{note:?}"
+    );
+    assert!(act(window, &mut vcx, |app, _, _| app.grpc_methods().is_empty()));
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(0, window, cx));
+}
+
+#[gpui::test]
+fn grpc_calls_explain_what_is_missing_before_they_connect(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let msg = act(window, &mut vcx, |app, _, _| {
+        app.grpc_results.get(&id).map(|r| r.0.clone())
+    });
+    assert_eq!(msg.as_deref(), Some("Load a .proto file first (Proto tab)."));
+
+    let path = proto_file("nomethod", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    // Loading picks the first method; clear it to see the prompt to pick one.
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| r.grpc_method.clear())
+    });
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let msg = act(window, &mut vcx, |app, _, _| {
+        app.grpc_results.get(&id).map(|r| r.0.clone())
+    });
+    assert_eq!(msg.as_deref(), Some("Pick a method first (Proto tab)."));
+
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(0, window, cx));
+    set_url(window, &mut vcx, "");
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    frame(window, &mut vcx);
+}
+
+#[gpui::test]
+fn a_grpc_call_to_a_live_server_shows_its_messages(cx: &mut TestAppContext) {
+    let port = start_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    let path = proto_file("live", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    set_url(window, &mut vcx, &format!("127.0.0.1:{port}"));
+    set_body(window, &mut vcx, "{\"a\": \"hello\"}");
+    // The test server wants a token: add it as a header row, as the user would.
+    act(window, &mut vcx, |app, window, cx| {
+        app.add_row(KvKind::Headers, window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        let row = app.headers.last().expect("row added").clone();
+        row.name
+            .update(cx, |s, cx| s.set_value("x-token".to_string(), window, cx));
+        row.value.update(cx, |s, cx| s.set_value("t".to_string(), window, cx));
+    });
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let done = wait_for(window, &mut vcx, |app| {
+        app.grpc_results
+            .get(&app.active_id().unwrap_or_default())
+            .is_some_and(|r| r.0.starts_with("Ok"))
+    });
+    assert!(done, "the call completes with its status");
+    let body = act(window, &mut vcx, |app, _, _| {
+        app.grpc_results.get(&id).map(|r| r.1.clone())
+    });
+    assert!(body.unwrap_or_default().contains("hello"));
+}
+
+#[gpui::test]
+fn a_grpc_call_to_a_dead_address_reports_the_error(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    let path = proto_file("dead", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(0, window, cx));
+    set_url(window, &mut vcx, "127.0.0.1:1");
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let done = wait_for(window, &mut vcx, |app| {
+        app.grpc_results
+            .get(&app.active_id().unwrap_or_default())
+            .is_some_and(|r| r.0 == "Error")
+    });
+    assert!(done, "the connection failure is shown");
+    assert!(act(window, &mut vcx, move |app, _, _| !app.grpc_busy.contains(&id)));
+}

@@ -18,7 +18,12 @@ pub fn dir() -> std::path::PathBuf {
 
 /// (file name, source) for every plugin, sorted by name.
 pub fn load() -> Vec<(String, String)> {
-    let mut v: Vec<(String, String)> = std::fs::read_dir(dir())
+    load_from(&dir())
+}
+
+/// The plugins in `folder`, as `load` returns them.
+pub fn load_from(folder: &std::path::Path) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = std::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()

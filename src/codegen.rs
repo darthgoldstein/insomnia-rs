@@ -344,3 +344,54 @@ mod matrix_tests {
 
 #[cfg(test)]
 mod golden;
+
+#[cfg(test)]
+mod generator_tests {
+    use super::*;
+    use crate::http::{Prepared, PreparedBody};
+
+    fn prepared(headers: Vec<(String, String)>, body: PreparedBody) -> Prepared {
+        Prepared {
+            method: "PUT".into(),
+            url: "https://api.test/items/1".into(),
+            headers,
+            body,
+            digest: None,
+            oauth: None,
+        }
+    }
+
+    /// Every language with and without headers and with every body kind: each output names the URL and method.
+    #[test]
+    fn every_language_handles_headers_and_every_body_kind() {
+        let bodies = || {
+            vec![
+                PreparedBody::None,
+                PreparedBody::Raw("{\"a\":1}".into()),
+                PreparedBody::Form(vec![("k".into(), "v w".into())]),
+                PreparedBody::Multipart(vec![("f".into(), "text".into())]),
+            ]
+        };
+        let headers = || vec![("X-Trace".to_string(), "1".to_string())];
+        for lang in 0..9 {
+            for body in bodies() {
+                for hs in [vec![], headers()] {
+                    let out = generate(lang, &prepared(hs.clone(), body.clone()));
+                    assert!(out.contains("api.test/items/1"), "lang {lang}: {out}");
+                    assert!(out.to_uppercase().contains("PUT"), "lang {lang}: {out}");
+                    if !hs.is_empty() {
+                        assert!(out.contains("X-Trace"), "lang {lang}: {out}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn form_bodies_are_encoded_for_text_based_generators() {
+        let p = prepared(vec![], PreparedBody::Form(vec![("a b".into(), "c&d".into())]));
+        assert!(body_str(&p).as_deref() == Some("a%20b=c%26d"));
+        assert!(body_str(&prepared(vec![], PreparedBody::Multipart(vec![]))).is_none());
+        assert!(body_str(&prepared(vec![], PreparedBody::None)).is_none());
+    }
+}

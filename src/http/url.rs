@@ -129,3 +129,122 @@ pub(crate) mod tls_tests {
         assert_eq!(host_of("https://u:p@a.io:81/x?y"), "a.io:81");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pair(name: &str, value: &str, enabled: bool) -> Pair {
+        Pair {
+            id: name.into(),
+            name: name.into(),
+            value: value.into(),
+            enabled,
+            description: String::new(),
+        }
+    }
+
+    fn req(url: &str) -> RequestData {
+        RequestData {
+            url: url.into(),
+            ..RequestData::default()
+        }
+    }
+
+    #[test]
+    fn path_params_are_filled_before_a_query_and_fragment() {
+        let mut r = req("https://h.test/users/:id/posts/:id?x=1#top");
+        r.path_params = vec![pair("id", "a b", true)];
+        assert_eq!(
+            build_url(&r, &serde_json::json!({})),
+            "https://h.test/users/a%20b/posts/a%20b?x=1#top"
+        );
+    }
+
+    #[test]
+    fn path_params_work_without_a_scheme() {
+        let mut r = req("h.test/users/:id");
+        r.path_params = vec![pair("id", "7", true)];
+        assert_eq!(build_url(&r, &serde_json::json!({})), "http://h.test/users/7");
+    }
+
+    #[test]
+    fn path_params_leave_urls_without_a_path_alone() {
+        let mut r = req("https://h.test");
+        r.path_params = vec![pair("id", "7", true)];
+        assert_eq!(build_url(&r, &serde_json::json!({})), "https://h.test");
+
+        let mut bare = req("h.test");
+        bare.path_params = vec![pair("id", "7", true)];
+        assert_eq!(build_url(&bare, &serde_json::json!({})), "http://h.test");
+    }
+
+    #[test]
+    fn path_params_with_no_matching_segment_change_nothing() {
+        let mut r = req("https://h.test/a/b");
+        r.path_params = vec![pair("id", "7", true)];
+        assert_eq!(build_url(&r, &serde_json::json!({})), "https://h.test/a/b");
+    }
+
+    #[test]
+    fn path_params_with_an_empty_value_are_ignored() {
+        let mut r = req("https://h.test/users/:id");
+        r.path_params = vec![pair("id", "", true)];
+        assert_eq!(build_url(&r, &serde_json::json!({})), "https://h.test/users/:id");
+    }
+
+    #[test]
+    fn query_params_respect_existing_separators_and_keep_the_fragment_last() {
+        let mut r = req("https://h.test/x?a=1#frag");
+        r.params = vec![pair("b", "2", true), pair("c", "3", false), pair("", "x", true)];
+        assert_eq!(build_url(&r, &serde_json::json!({})), "https://h.test/x?a=1&b=2#frag");
+
+        let mut ends_q = req("https://h.test/x?");
+        ends_q.params = vec![pair("b", "2", true)];
+        assert_eq!(build_url(&ends_q, &serde_json::json!({})), "https://h.test/x?b=2");
+
+        let mut ends_amp = req("https://h.test/x?a=1&");
+        ends_amp.params = vec![pair("b", "2", true)];
+        assert_eq!(build_url(&ends_amp, &serde_json::json!({})), "https://h.test/x?a=1&b=2");
+
+        let mut frag_only = req("https://h.test/x#only");
+        frag_only.params = vec![pair("b", "2", true)];
+        assert_eq!(
+            build_url(&frag_only, &serde_json::json!({})),
+            "https://h.test/x?b=2#only"
+        );
+    }
+
+    #[test]
+    fn api_key_in_the_query_is_added_only_when_enabled_and_named() {
+        let key = |disabled: bool, place: &str, name: &str| {
+            let mut r = req("https://h.test/x");
+            r.auth = Auth {
+                kind: AuthKind::ApiKey,
+                a: name.into(),
+                b: "sec ret".into(),
+                c: place.into(),
+                disabled,
+                ..Auth::default()
+            };
+            build_url(&r, &serde_json::json!({}))
+        };
+        assert_eq!(key(false, "query", "api key"), "https://h.test/x?api%20key=sec%20ret");
+        assert_eq!(key(true, "query", "k"), "https://h.test/x");
+        assert_eq!(key(false, "header", "k"), "https://h.test/x");
+        assert_eq!(key(false, "query", ""), "https://h.test/x");
+    }
+
+    #[test]
+    fn variables_are_interpolated_in_url_names_and_values() {
+        let env = serde_json::json!({"host": "h.test", "k": "v"});
+        let mut r = req(" https://{{ host }}/x ");
+        r.params = vec![pair("{{ k }}", "{{ k }}", true)];
+        assert_eq!(build_url(&r, &env), "https://h.test/x?v=v");
+    }
+
+    #[test]
+    fn an_empty_url_stays_empty() {
+        assert_eq!(build_url(&req(""), &serde_json::json!({})), "");
+    }
+}

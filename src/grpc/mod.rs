@@ -214,4 +214,4 @@ async fn call_async(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
