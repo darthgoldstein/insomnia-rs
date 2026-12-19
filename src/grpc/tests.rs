@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); }\n";
+const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); }\n";
 
 #[derive(Clone)]
 struct EchoSvc;
@@ -19,24 +19,31 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
         Poll::Ready(Ok(()))
     }
     fn call(&mut self, req: http::Request<tonic::body::Body>) -> Self::Future {
-        let many = req.uri().path().ends_with("Many");
+        let cut = req.uri().path().ends_with("Cut");
+        let many = cut || req.uri().path().ends_with("Many");
         let fail = req.uri().path().ends_with("Fail");
         Box::pin(async move {
             let mut grpc = tonic::server::Grpc::new(RawCodec);
             if many {
-                struct S;
+                struct S {
+                    cut: bool,
+                }
                 impl tonic::server::ServerStreamingService<Vec<u8>> for S {
                     type Response = Vec<u8>;
                     type ResponseStream = futures_core_stream::Iter;
                     type Future = std::future::Ready<Result<tonic::Response<Self::ResponseStream>, Status>>;
                     fn call(&mut self, r: tonic::Request<Vec<u8>>) -> Self::Future {
                         let b = r.into_inner();
-                        std::future::ready(Ok(tonic::Response::new(futures_core_stream::Iter(
-                            vec![b.clone(), b, vec![]].into_iter(),
-                        ))))
+                        let items: Vec<Result<Vec<u8>, Status>> = if self.cut {
+                            // Two messages, then the connection is torn down with an error status.
+                            vec![Ok(b.clone()), Ok(b), Err(Status::aborted("cut off"))]
+                        } else {
+                            vec![Ok(b.clone()), Ok(b), Ok(vec![])]
+                        };
+                        std::future::ready(Ok(tonic::Response::new(futures_core_stream::Iter(items.into_iter()))))
                     }
                 }
-                Ok(grpc.server_streaming(S, req).await)
+                Ok(grpc.server_streaming(S { cut }, req).await)
             } else {
                 struct S {
                     fail: bool,
@@ -64,11 +71,11 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
 mod futures_core_stream {
     use std::pin::Pin;
     use std::task::{Context, Poll};
-    pub struct Iter(pub std::vec::IntoIter<Vec<u8>>);
+    pub struct Iter(pub std::vec::IntoIter<Result<Vec<u8>, tonic::Status>>);
     impl tokio_stream::Stream for Iter {
         type Item = Result<Vec<u8>, tonic::Status>;
         fn poll_next(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-            Poll::Ready(self.0.next().map(Ok))
+            Poll::Ready(self.0.next())
         }
     }
 }
@@ -80,7 +87,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
     let (pool, methods) = load_proto(file.to_str().unwrap()).unwrap();
-    assert_eq!(methods.len(), 3);
+    assert_eq!(methods.len(), 4);
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Say" && !m.server_streaming));
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Many" && m.server_streaming));
     assert!(request_template(&pool, "/t.Echo/Say").contains("\"tags\""));
@@ -405,4 +412,76 @@ fn an_https_address_pointed_at_a_plain_server_fails_the_tls_handshake() {
     .err()
     .unwrap_or_default();
     assert!(err.contains("connection"), "{err}");
+}
+
+#[test]
+fn a_stream_cut_off_partway_keeps_the_messages_already_received() {
+    let port = start_echo_server();
+    let pool = pool_for("cut", PROTO);
+    let r = call(
+        pool,
+        "/t.Echo/Cut".into(),
+        format!("127.0.0.1:{port}"),
+        "{\"a\":\"c\"}".into(),
+        vec![("x-token".into(), "t".into())],
+    )
+    .unwrap();
+    assert_eq!(r.messages.len(), 2, "{r:?}");
+    assert!(
+        r.messages.iter().all(|m| m.contains("\"a\": \"c\"")),
+        "{:?}",
+        r.messages
+    );
+    assert_eq!(r.status, "Aborted", "{r:?}");
+    assert_eq!(r.detail, "cut off");
+}
+
+const WELL_KNOWN: &str = r#"syntax = "proto3";
+package t;
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/any.proto";
+message Inner { string label = 1; }
+message Wk {
+  google.protobuf.Timestamp at = 1;
+  google.protobuf.Duration took = 2;
+  google.protobuf.Any payload = 3;
+}
+service Echo { rpc Say(Wk) returns (Wk); }
+"#;
+
+#[test]
+fn well_known_types_use_their_json_forms() {
+    let port = start_echo_server();
+    let pool = pool_for("wkt", WELL_KNOWN);
+    let json = r#"{
+        "at": "2024-05-06T07:08:09.5Z",
+        "took": "1.5s",
+        "payload": {"@type": "type.googleapis.com/t.Inner", "label": "inside"}
+    }"#;
+    let r = call(
+        pool.clone(),
+        "/t.Echo/Say".into(),
+        format!("127.0.0.1:{port}"),
+        json.into(),
+        vec![("x-token".into(), "t".into())],
+    )
+    .unwrap();
+    assert_eq!(r.status, "Ok", "{r:?}");
+    let back: serde_json::Value = serde_json::from_str(&r.messages[0]).unwrap();
+    assert_eq!(back["at"], "2024-05-06T07:08:09.500Z", "{back}");
+    assert_eq!(back["took"], "1.500s", "{back}");
+    assert_eq!(back["payload"]["@type"], "type.googleapis.com/t.Inner", "{back}");
+    assert_eq!(back["payload"]["label"], "inside", "{back}");
+
+    let err = call(
+        pool,
+        "/t.Echo/Say".into(),
+        "127.0.0.1:1".into(),
+        "{\"at\": \"yesterday\"}".into(),
+        vec![],
+    )
+    .err()
+    .unwrap_or_default();
+    assert!(err.contains("does not match"), "{err}");
 }
