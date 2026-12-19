@@ -229,7 +229,92 @@ fn digest_sha256_matches_the_rfc_7616_example() {
         "00000001",
         "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ",
     );
-    assert_eq!(r, "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1");
+    assert_eq!(
+        r.unwrap(),
+        "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"
+    );
+}
+
+/// The RFC 7616 example inputs, reused for each algorithm below. Expected values come from
+/// Python's hashlib, independently of this code.
+fn rfc7616_inputs(alg: &str) -> Result<String, String> {
+    crate::http::digest_response(
+        alg,
+        "Mufasa",
+        "Circle of Life",
+        "http-auth@example.org",
+        "7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v",
+        "GET",
+        "/dir/index.html",
+        "auth",
+        "00000001",
+        "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ",
+    )
+}
+
+#[test]
+fn digest_sha512_256_matches_independent_computation() {
+    assert_eq!(
+        rfc7616_inputs("SHA-512-256").unwrap(),
+        "430d05014cecc49cab6fbe03176d41a1da86cbfe24a16580e22aaad928d960d0"
+    );
+}
+
+#[test]
+fn digest_session_variants_fold_the_cnonce_into_ha1() {
+    // Same inputs as the RFC example; only the `-sess` suffix differs.
+    assert_eq!(
+        rfc7616_inputs("SHA-256-sess").unwrap(),
+        "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"
+    );
+    assert_eq!(
+        rfc7616_inputs("SHA-512-256-sess").unwrap(),
+        "3f2a34f923c38b0fb26dce2fdfc2ce326c23cecf86fbb1444f3e51fbbc2cb92e"
+    );
+    assert_ne!(
+        rfc7616_inputs("SHA-256").unwrap(),
+        rfc7616_inputs("SHA-256-sess").unwrap()
+    );
+}
+
+#[test]
+fn digest_algorithm_names_are_case_insensitive() {
+    use crate::http::auth::{DigestHash, parse_algorithm};
+    assert_eq!(parse_algorithm("md5"), Some((DigestHash::Md5, false)));
+    assert_eq!(
+        parse_algorithm(" sha-512-256-SESS "),
+        Some((DigestHash::Sha512_256, true))
+    );
+    assert_eq!(parse_algorithm("SHA-1"), None);
+    assert_eq!(parse_algorithm("MD5-sess-x"), None);
+}
+
+#[test]
+fn digest_refuses_an_unsupported_algorithm_instead_of_using_md5() {
+    let err = crate::http::digest_response("SHA-1", "u", "p", "r", "n", "GET", "/", "", "", "").unwrap_err();
+    assert_eq!(err, "Digest algorithm SHA-1 is not supported");
+    let err = crate::http::digest_header(
+        "Digest realm=\"r\", nonce=\"n\", algorithm=SHA-1",
+        "u",
+        "p",
+        "GET",
+        "https://h.test/",
+    )
+    .unwrap_err();
+    assert_eq!(err, "Digest algorithm SHA-1 is not supported");
+}
+
+#[test]
+fn digest_refuses_qop_it_cannot_answer() {
+    let err = crate::http::digest_header(
+        "Digest realm=\"r\", nonce=\"n\", qop=\"auth-int\"",
+        "u",
+        "p",
+        "GET",
+        "https://h.test/",
+    )
+    .unwrap_err();
+    assert_eq!(err, "Digest qop auth-int is not supported");
 }
 
 #[test]
@@ -246,7 +331,7 @@ fn digest_without_qop_uses_the_older_formula() {
         "",
         "",
     );
-    assert_eq!(r, "670fd8c2df070c60b045671b8b24ff02");
+    assert_eq!(r.unwrap(), "670fd8c2df070c60b045671b8b24ff02");
 }
 
 #[test]
@@ -291,14 +376,17 @@ fn digest_header_is_consistent_with_its_own_parameters() {
         "auth",
         "00000001",
         &cnonce,
-    );
+    )
+    .unwrap();
     assert_eq!(field("response"), expected);
 }
 
 #[test]
 fn digest_header_needs_a_realm_and_a_nonce() {
-    assert!(crate::http::digest_header("Digest nonce=\"n\"", "u", "p", "GET", "https://h.test/").is_none());
-    assert!(crate::http::digest_header("Digest realm=\"r\"", "u", "p", "GET", "https://h.test/").is_none());
+    let no_nonce = crate::http::digest_header("Digest realm=\"r\"", "u", "p", "GET", "https://h.test/");
+    assert_eq!(no_nonce.unwrap_err(), "Server sent no usable Digest challenge");
+    let no_realm = crate::http::digest_header("Digest nonce=\"n\"", "u", "p", "GET", "https://h.test/");
+    assert_eq!(no_realm.unwrap_err(), "Server sent no usable Digest challenge");
 }
 
 /// Serve one canned response with raw bytes, then hand back the base URL.

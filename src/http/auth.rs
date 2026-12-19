@@ -2,12 +2,37 @@
 
 use super::*;
 
-pub(crate) fn hash(alg: &str, s: &str) -> String {
+/// The hash function behind a Digest `algorithm` name (RFC 2617, RFC 7616).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum DigestHash {
+    Md5,
+    Sha256,
+    Sha512_256,
+}
+
+/// Parses a Digest algorithm name such as `MD5`, `SHA-256-sess` or `SHA-512-256`.
+/// Returns the hash and whether the `-sess` variant applies. Names are case-insensitive.
+pub(crate) fn parse_algorithm(alg: &str) -> Option<(DigestHash, bool)> {
+    let upper = alg.trim().to_ascii_uppercase();
+    let (base, sess) = match upper.strip_suffix("-SESS") {
+        Some(base) => (base, true),
+        None => (upper.as_str(), false),
+    };
+    let hash = match base {
+        "MD5" => DigestHash::Md5,
+        "SHA-256" => DigestHash::Sha256,
+        "SHA-512-256" => DigestHash::Sha512_256,
+        _ => return None,
+    };
+    Some((hash, sess))
+}
+
+pub(crate) fn hash(alg: DigestHash, s: &str) -> String {
     use md5::Digest as _;
-    if alg.to_uppercase().starts_with("SHA-256") {
-        hex(&sha2::Sha256::digest(s.as_bytes()))
-    } else {
-        hex(&md5::Md5::digest(s.as_bytes()))
+    match alg {
+        DigestHash::Md5 => hex(&md5::Md5::digest(s.as_bytes())),
+        DigestHash::Sha256 => hex(&sha2::Sha256::digest(s.as_bytes())),
+        DigestHash::Sha512_256 => hex(&sha2::Sha512_256::digest(s.as_bytes())),
     }
 }
 
@@ -47,31 +72,35 @@ pub fn digest_response(
     qop: &str,
     nc: &str,
     cnonce: &str,
-) -> String {
-    let ha1 = hash(alg, &format!("{user}:{realm}:{pass}"));
-    let ha2 = hash(alg, &format!("{method}:{uri}"));
-    if qop.is_empty() {
-        hash(alg, &format!("{ha1}:{nonce}:{ha2}"))
-    } else {
-        hash(alg, &format!("{ha1}:{nonce}:{nc}:{cnonce}:{qop}:{ha2}"))
+) -> Result<String, String> {
+    let (h, sess) = parse_algorithm(alg).ok_or_else(|| format!("Digest algorithm {alg} is not supported"))?;
+    let mut ha1 = hash(h, &format!("{user}:{realm}:{pass}"));
+    if sess {
+        ha1 = hash(h, &format!("{ha1}:{nonce}:{cnonce}"));
     }
+    let ha2 = hash(h, &format!("{method}:{uri}"));
+    Ok(if qop.is_empty() {
+        hash(h, &format!("{ha1}:{nonce}:{ha2}"))
+    } else {
+        hash(h, &format!("{ha1}:{nonce}:{nc}:{cnonce}:{qop}:{ha2}"))
+    })
 }
 
-pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url: &str) -> Option<String> {
+/// Builds the `Authorization` value answering a Digest challenge.
+/// On failure the message says why the challenge cannot be answered.
+pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url: &str) -> Result<String, String> {
     let c = parse_challenge(challenge);
-    let realm = c.get("realm")?.clone();
-    let nonce = c.get("nonce")?.clone();
+    let (Some(realm), Some(nonce)) = (c.get("realm").cloned(), c.get("nonce").cloned()) else {
+        return Err("Server sent no usable Digest challenge".into());
+    };
     let alg = c.get("algorithm").cloned().unwrap_or_else(|| "MD5".into());
-    let qop = c
-        .get("qop")
-        .map(|q| {
-            if q.split(',').any(|x| x.trim() == "auth") {
-                "auth".to_string()
-            } else {
-                q.split(',').next().unwrap_or("").trim().to_string()
-            }
-        })
-        .unwrap_or_default();
+    // The body is never hashed here, so `auth-int` alone cannot be answered.
+    let qop = match c.get("qop") {
+        None => String::new(),
+        Some(q) if q.split(',').any(|x| x.trim() == "auth") => "auth".to_string(),
+        Some(q) if q.trim().is_empty() => String::new(),
+        Some(q) => return Err(format!("Digest qop {} is not supported", q.trim())),
+    };
     let after_scheme = url.split("://").nth(1).unwrap_or(url);
     let uri = after_scheme
         .find('/')
@@ -79,7 +108,7 @@ pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url:
         .unwrap_or_else(|| "/".into());
     let nc = "00000001";
     let cnonce = uuid::Uuid::new_v4().simple().to_string()[..16].to_string();
-    let resp = digest_response(&alg, user, pass, &realm, &nonce, method, &uri, &qop, nc, &cnonce);
+    let resp = digest_response(&alg, user, pass, &realm, &nonce, method, &uri, &qop, nc, &cnonce)?;
     let mut h = format!(
         "Digest username=\"{user}\", realm=\"{realm}\", nonce=\"{nonce}\", uri=\"{uri}\", algorithm={alg}, response=\"{resp}\""
     );
@@ -89,7 +118,7 @@ pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url:
     if let Some(o) = c.get("opaque") {
         h += &format!(", opaque=\"{o}\"");
     }
-    Some(h)
+    Ok(h)
 }
 
 #[cfg(test)]
@@ -108,7 +137,8 @@ pub(crate) mod digest_tests {
             "auth",
             "00000001",
             "0a4f113b",
-        );
+        )
+        .unwrap();
         assert_eq!(r, "6629fae49393a05397450978507c4ef1");
         let c = parse_challenge("Digest realm=\"a b\", nonce=\"xyz\", qop=\"auth,auth-int\", algorithm=MD5");
         assert_eq!(c["realm"], "a b");

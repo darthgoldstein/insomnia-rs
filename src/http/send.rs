@@ -156,12 +156,16 @@ pub fn send(
                     .filter_map(|h| h.to_str().ok())
                     .find(|h| h.trim_start().to_lowercase().starts_with("digest"))
                     .map(String::from);
-                match ch.and_then(|c| digest_header(&c, &u, &pw, &p.method, &p.url)) {
-                    Some(h) => {
+                let answer = match ch {
+                    Some(c) => digest_header(&c, &u, &pw, &p.method, &p.url),
+                    None => Err("Server sent no usable Digest challenge".into()),
+                };
+                match answer {
+                    Ok(h) => {
                         tl.push(('*', "Answering Digest authentication challenge".into()));
                         p.headers.push(("Authorization".into(), h));
                     }
-                    None => tl.push(('*', "Server sent no usable Digest challenge".into())),
+                    Err(reason) => tl.push(('*', reason)),
                 }
             }
             Ok(_) => tl.push(('*', "Server did not ask for Digest authentication".into())),
