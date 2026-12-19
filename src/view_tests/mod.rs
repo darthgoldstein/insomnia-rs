@@ -10,6 +10,7 @@ mod code_modal;
 mod dashboard_ui;
 mod e2e;
 mod env_flow;
+mod focus_edges;
 /// Open the app in a test window and render its first frame.
 mod host;
 mod inputs;
@@ -31,6 +32,7 @@ mod sending;
 mod sending_paths;
 mod settings_ui;
 mod sidebar_ui;
+mod small_gaps;
 mod tabs_ui;
 mod tools;
 mod tools_flows;

@@ -181,7 +181,6 @@ pub(super) fn timeline_view(p: Pal, res: &Response) -> AnyElement {
                 '>' | '+' => p.success,
                 '!' => p.danger,
                 '<' => p.accent,
-                '|' => p.warning,
                 _ => p.muted,
             };
             h_flex()
