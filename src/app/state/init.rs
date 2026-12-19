@@ -236,13 +236,16 @@ impl Insomnia {
     fn wire_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.entity();
         let sub = window.observe_window_appearance(move |window, cx| {
-            me.update(cx, |this, cx| {
-                if this.data.settings.auto_theme {
-                    this.refresh_theme(window, cx);
-                }
-            });
+            me.update(cx, |this, cx| this.on_system_appearance(window, cx));
         });
         self.subs.push(sub);
+    }
+
+    /// The system appearance changed: re-theme when auto theme is on.
+    pub(crate) fn on_system_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.data.settings.auto_theme {
+            self.refresh_theme(window, cx);
+        }
     }
 
     /// Editors and inputs of the request pane: URL, auth, bodies, key/value blanks, bulk and response filter.

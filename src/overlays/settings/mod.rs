@@ -48,12 +48,14 @@ fn flag_row(
         p,
         title,
         desc,
-        switch(id, on, p).on_click(cx.listener(move |this, _, _w, cx| {
-            let f = field(&mut this.data.settings);
-            *f = !*f;
-            this.data.save();
-            cx.notify();
-        })),
+        switch(id, on, p)
+            .debug_selector(move || id.to_string())
+            .on_click(cx.listener(move |this, _, _w, cx| {
+                let f = field(&mut this.data.settings);
+                *f = !*f;
+                this.data.save();
+                cx.notify();
+            })),
     )
 }
 
@@ -79,12 +81,14 @@ fn stepper_row(
             .gap_2()
             .items_center()
             .child(
-                outline_button(dec_id, "−", p).on_click(cx.listener(move |this, _, _w, cx| {
-                    let v = get(&this.data.settings).saturating_sub(step).max(min);
-                    set(&mut this.data.settings, v);
-                    this.data.save();
-                    cx.notify();
-                })),
+                outline_button(dec_id, "−", p)
+                    .debug_selector(move || dec_id.to_string())
+                    .on_click(cx.listener(move |this, _, _w, cx| {
+                        let v = get(&this.data.settings).saturating_sub(step).max(min);
+                        set(&mut this.data.settings, v);
+                        this.data.save();
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
@@ -94,12 +98,14 @@ fn stepper_row(
                     .child(format!("{value}{unit}")),
             )
             .child(
-                outline_button(inc_id, "+", p).on_click(cx.listener(move |this, _, _w, cx| {
-                    let v = (get(&this.data.settings) + step).min(max);
-                    set(&mut this.data.settings, v);
-                    this.data.save();
-                    cx.notify();
-                })),
+                outline_button(inc_id, "+", p)
+                    .debug_selector(move || inc_id.to_string())
+                    .on_click(cx.listener(move |this, _, _w, cx| {
+                        let v = (get(&this.data.settings) + step).min(max);
+                        set(&mut this.data.settings, v);
+                        this.data.save();
+                        cx.notify();
+                    })),
             ),
     )
 }
@@ -121,6 +127,7 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
         grid = grid.child(
             h_flex()
                 .id(("theme", i))
+                .debug_selector(move || format!("theme-{i}"))
                 .gap_2()
                 .items_center()
                 .px_2()
@@ -176,26 +183,31 @@ impl Insomnia {
         let body =
             v_flex()
                 .id("settings-body")
+                .debug_selector(|| "settings-body".into())
                 .h(px(440.))
                 .overflow_y_scroll()
                 .child(settings_row(
                     &p,
                     "Dark theme",
                     "Use the dark colour scheme",
-                    switch("s-dark", p.dark, &p).on_click(cx.listener(|this, _, w, cx| {
-                        this.data.settings.auto_theme = false;
-                        let d = !this.data.settings.dark;
-                        this.set_dark(d, w, cx);
-                    })),
+                    switch("s-dark", p.dark, &p)
+                        .debug_selector(|| "s-dark".into())
+                        .on_click(cx.listener(|this, _, w, cx| {
+                            this.data.settings.auto_theme = false;
+                            let d = !this.data.settings.dark;
+                            this.set_dark(d, w, cx);
+                        })),
                 ))
                 .child(settings_row(
                     &p,
                     "Sync with system appearance",
                     "Use the light/dark theme below to match macOS",
-                    switch("s-auto", s.auto_theme, &p).on_click(cx.listener(|this, _, w, cx| {
-                        this.data.settings.auto_theme = !this.data.settings.auto_theme;
-                        this.refresh_theme(w, cx);
-                    })),
+                    switch("s-auto", s.auto_theme, &p)
+                        .debug_selector(|| "s-auto".into())
+                        .on_click(cx.listener(|this, _, w, cx| {
+                            this.data.settings.auto_theme = !this.data.settings.auto_theme;
+                            this.refresh_theme(w, cx);
+                        })),
                 ))
                 .child(theme_grid(&p, &s, system_dark, cx))
                 .child(flag_row(

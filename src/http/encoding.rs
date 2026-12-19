@@ -120,3 +120,20 @@ mod pct_tests {
         assert_eq!(pct_decode("🙂%2🙂"), "🙂%2🙂");
     }
 }
+
+#[cfg(test)]
+mod base64_tests {
+    use super::base64_decode;
+
+    #[test]
+    fn url_safe_characters_and_line_breaks_decode_like_standard_base64() {
+        assert_eq!(base64_decode("+/8="), base64_decode("-_8="));
+        assert_eq!(base64_decode("aGk=").as_deref(), Some(&b"hi"[..]));
+        assert_eq!(base64_decode("aG\nk\r").as_deref(), Some(&b"hi"[..]));
+        assert_eq!(base64_decode("aG k=").as_deref(), Some(&b"hi"[..]));
+        assert!(
+            base64_decode("a!b=").is_none(),
+            "characters outside the alphabet are refused"
+        );
+    }
+}

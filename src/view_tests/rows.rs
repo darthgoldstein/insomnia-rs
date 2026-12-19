@@ -3,11 +3,10 @@
 use super::*;
 use crate::app::{KvKind, ReqTab};
 
-fn new_http(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str) {
+pub(super) fn new_http(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str) {
     act(window, vcx, |app, window, cx| {
-        if app.ws().is_none() {
-            app.create_workspace("Rows", window, cx);
-        }
+        let none = app.ws().is_none();
+        none.then(|| app.create_workspace("Rows", window, cx));
     });
     act(window, vcx, |app, window, cx| {
         app.create_request(name, None, ReqProto::Http, window, cx)
@@ -255,11 +254,9 @@ fn query_strings_move_from_the_url_into_the_params_table(cx: &mut TestAppContext
     assert_eq!(names, vec!["a", "b", "c"]);
 }
 
-fn env_with_host(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+pub(super) fn env_with_host(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, _| {
-        if let Some(w) = app.ws_mut() {
-            w.base_env = "{\"host\": \"api.test\", \"nested\": {\"deep\": 1}}".into();
-        }
+        app.ws_mut().expect("workspace").base_env = "{\"host\": \"api.test\", \"nested\": {\"deep\": 1}}".into();
     });
 }
 

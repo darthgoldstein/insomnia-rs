@@ -13,14 +13,42 @@ pub fn now_secs() -> u64 {
 
 /// The app's own directory (data file, crash logs). Created on first use.
 pub fn app_dir() -> PathBuf {
-    // Tests must never touch the real configuration: each test process gets its own directory.
     #[cfg(test)]
-    let mut p = std::env::temp_dir().join(format!("insomnia-rs-test-{}", std::process::id()));
+    let mut p = TEST_APP_DIR.with(Clone::clone);
     #[cfg(not(test))]
     let mut p = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     p.push("insomnia-rs");
     let _ = std::fs::create_dir_all(&p);
     p
+}
+
+// Each test runs on its own thread, so each gets its own configuration directory and never
+// reads or overwrites another test's `data.json`.
+#[cfg(test)]
+thread_local! {
+    static TEST_APP_DIR: PathBuf = {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        std::env::temp_dir().join(format!("insomnia-rs-test-{}-{n}", std::process::id()))
+    };
+}
+
+/// Where "Save Response" writes files. Tests get a scratch directory of their own, which does
+/// not exist until a test creates it, so a save into it fails unless the test asks for it.
+pub fn downloads_dir() -> PathBuf {
+    #[cfg(test)]
+    return TEST_DOWNLOADS_DIR.with(Clone::clone);
+    #[cfg(not(test))]
+    dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default()
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_DOWNLOADS_DIR: PathBuf = {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        std::env::temp_dir().join(format!("insomnia-rs-dl-{}-{n}", std::process::id()))
+    };
 }
 
 pub(crate) fn data_path() -> PathBuf {

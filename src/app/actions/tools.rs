@@ -11,12 +11,12 @@ impl Insomnia {
         match a {
             MenuAction::PickFile(i) => self.pick_file(i, window, cx),
             MenuAction::PluginsOpen => {
-                let d = plugins::dir();
+                let d = self.plugin_dir.clone();
                 let _ = std::fs::create_dir_all(&d);
                 let _ = self.host.open(&d);
             }
             MenuAction::PluginsExample => {
-                let d = plugins::dir();
+                let d = self.plugin_dir.clone();
                 let f = d.join(plugins::EXAMPLE_NAME);
                 if f.exists() {
                     self.toast("The example plugin already exists", cx);

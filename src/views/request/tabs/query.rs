@@ -55,7 +55,8 @@ impl Insomnia {
                                     .min_w(rem(14.))
                                     .justify_start();
                                 if has_query {
-                                    b.on_click(cx.listener(|this, _, w, cx| this.import_query_from_url(w, cx)))
+                                    b.debug_selector(|| "import-url".into())
+                                        .on_click(cx.listener(|this, _, w, cx| this.import_query_from_url(w, cx)))
                                 } else {
                                     b.opacity(0.5).cursor_default()
                                 }

@@ -71,14 +71,16 @@ impl Insomnia {
                     )),
             )
             .child(
-                header_button("ws-clear", "Clear", &p).on_click(cx.listener(|this, _, _w, cx| {
-                    if let Some(id) = this.active_id()
-                        && let Some(c) = this.ws_conns.get(&id)
-                    {
-                        c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
-                    }
-                    cx.notify();
-                })),
+                header_button("ws-clear", "Clear", &p)
+                    .debug_selector(|| "ws-clear".into())
+                    .on_click(cx.listener(|this, _, _w, cx| {
+                        if let Some(id) = this.active_id()
+                            && let Some(c) = this.ws_conns.get(&id)
+                        {
+                            c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+                        }
+                        cx.notify();
+                    })),
             );
         let body: AnyElement = if rows.is_empty() {
             v_flex()

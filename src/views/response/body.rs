@@ -17,8 +17,9 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.hl_md)
                     .child(
-                        header_button("preview-mode", format!("{mode} ▾"), &p).on_click(cx.listener(
-                            |this, ev: &ClickEvent, _w, cx| {
+                        header_button("preview-mode", format!("{mode} ▾"), &p)
+                            .debug_selector(|| "preview-mode".into())
+                            .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                                 let items = vec![
                                     MenuItemDef::new("Preview", MenuAction::SetPreview(false)).checked(!this.resp_raw),
                                     MenuItemDef::new("Raw Data", MenuAction::SetPreview(true)).checked(this.resp_raw),
@@ -31,13 +32,13 @@ impl Insomnia {
                                     210.0,
                                     cx,
                                 );
-                            },
-                        )),
+                            })),
                     ),
             )
             .child(match (self.resp_raw, res.image_format()) {
                 (false, Some(fmt)) => div()
                     .id("resp-image")
+                    .debug_selector(|| "resp-image".into())
                     .flex_1()
                     .min_h_0()
                     .overflow_scroll()

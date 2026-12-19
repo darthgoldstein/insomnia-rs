@@ -4,17 +4,38 @@ use crate::app::{Insomnia, Modal, NameKind};
 use crate::model::ReqProto;
 use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 
+mod auth_ui;
+mod body_actions;
+mod code_modal;
+mod dashboard_ui;
 mod e2e;
+mod env_flow;
 /// Open the app in a test window and render its first frame.
 mod host;
+mod inputs;
 mod interactions;
+mod kv_edges;
+mod mock_ui;
+mod modal_edges;
+mod modal_flows;
 mod modals;
+mod pane_ui;
 mod realtime;
 mod render;
+mod request_tabs_ui;
+mod request_view;
+mod response_flows;
 mod rows;
+mod runner_flows;
 mod sending;
 mod sending_paths;
+mod settings_ui;
+mod sidebar_ui;
+mod tabs_ui;
 mod tools;
+mod tools_flows;
+mod tree_flows;
+mod views_ui;
 mod workspace;
 
 fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
@@ -58,19 +79,11 @@ fn serve(responses: Vec<String>) -> String {
     let addr = listener.local_addr().expect("addr");
     std::thread::spawn(move || {
         for reply in responses {
-            let Ok((mut stream, _)) = listener.accept() else { break };
+            let (mut stream, _) = listener.accept().expect("accept");
             let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
-            let mut buf = Vec::new();
-            let mut chunk = [0u8; 1024];
-            while let Ok(n) = stream.read(&mut chunk) {
-                if n == 0 {
-                    break;
-                }
-                buf.extend_from_slice(&chunk[..n]);
-                if buf.windows(4).any(|w| w == b"\r\n\r\n") {
-                    break;
-                }
-            }
+            // The request head arrives in one write on loopback, so one read is enough to drain it.
+            let mut chunk = [0u8; 4096];
+            let _ = stream.read(&mut chunk);
             let _ = stream.write_all(reply.as_bytes());
         }
     });
@@ -90,16 +103,18 @@ fn wait_for(
     vcx: &mut VisualTestContext,
     mut ready: impl FnMut(&mut Insomnia) -> bool,
 ) -> bool {
+    let mut reached = false;
     for _ in 0..400 {
         // Timers in the app fire on the test clock, so move it forward each time around.
         vcx.executor().advance_clock(std::time::Duration::from_millis(100));
         frame(window, vcx);
         if act(window, vcx, |app, _, _| ready(app)) {
-            return true;
+            reached = true;
+            break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    false
+    reached
 }
 
 /// A response with headers, cookies, a timeline and a JSON body, so every response tab has content.

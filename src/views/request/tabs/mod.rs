@@ -21,12 +21,12 @@ impl Insomnia {
     ) -> (impl IntoElement + use<>, AnyElement) {
         let t =
             |id: &'static str, label: &str, count: Option<usize>, dot: bool, tab: ReqTab, cx: &mut Context<Self>| {
-                let mut d = tab_label(id, label.to_string(), count, self.req_tab == tab, &p).on_click(cx.listener(
-                    move |this, _, _w, cx| {
+                let mut d = tab_label(id, label.to_string(), count, self.req_tab == tab, &p)
+                    .debug_selector(move || id.to_string())
+                    .on_click(cx.listener(move |this, _, _w, cx| {
                         this.req_tab = tab;
                         cx.notify();
-                    },
-                ));
+                    }));
                 if dot {
                     d = d.child(tab_dot(&p));
                 }

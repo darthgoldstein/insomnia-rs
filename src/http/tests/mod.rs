@@ -15,4 +15,7 @@ mod matrix;
 mod send;
 
 #[cfg(test)]
+mod send_edges;
+
+#[cfg(test)]
 mod response;

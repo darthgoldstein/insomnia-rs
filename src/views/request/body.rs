@@ -21,6 +21,7 @@ impl Insomnia {
             .border_color(p.hl_md)
             .child(
                 header_button("body-kind", kind.label(), &p)
+                    .debug_selector(|| "body-kind".into())
                     .child(icon(Ic::CaretDown, fs_xs()))
                     .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                         let cur = this.active_req().map(|r| r.body_kind).unwrap_or_default();
@@ -54,6 +55,7 @@ impl Insomnia {
             .child(
                 div()
                     .id("beautify")
+                    .debug_selector(|| "beautify".into())
                     .flex()
                     .items_center()
                     .h_full()

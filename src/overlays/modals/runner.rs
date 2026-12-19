@@ -20,6 +20,7 @@ impl Insomnia {
             rows = rows.child(
                 h_flex()
                     .id(("run", i))
+                    .debug_selector(move || format!("run-row-{i}"))
                     .gap_3()
                     .px_4()
                     .py_2()
@@ -103,11 +104,13 @@ impl Insomnia {
                             if self.runner_running { "Running…" } else { "Run again" },
                             &p,
                         )
+                        .debug_selector(|| "run-again".into())
                         .on_click(cx.listener(|this, _, w, cx| this.run_all(w, cx))),
                     ),
             )
             .child(div().id("run-rows").flex_1().min_h_0().overflow_y_scroll().child(rows));
         let footer = primary_button("m-done", "Done", &p)
+            .debug_selector(|| "m-done".into())
             .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))
             .into_any_element();
         self.modal_shell("Collection Runner", 760.0, body, Some(footer), cx)

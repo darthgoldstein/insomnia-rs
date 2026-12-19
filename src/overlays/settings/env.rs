@@ -18,11 +18,10 @@ impl Insomnia {
 
         let mut list: Vec<AnyElement> = vec![];
         let entry = |id: &'static str, label: String, active: bool, target: Option<String>, cx: &mut Context<Self>| {
+            let key = format!("{id}-{}", target.clone().unwrap_or_default());
             div()
-                .id(SharedString::from(format!(
-                    "{id}-{}",
-                    target.clone().unwrap_or_default()
-                )))
+                .id(SharedString::from(key.clone()))
+                .debug_selector(move || key.clone())
                 .px_3()
                 .h(px(30.))
                 .flex()
@@ -69,7 +68,7 @@ impl Insomnia {
                     .border_r_1()
                     .border_color(p.border)
                     .child(div().id("env-list").flex_1().overflow_y_scroll().children(list))
-                    .child(div().p_2().border_t_1().border_color(p.border).child(outline_button_i("env-new", Ic::Plus, "New Environment", &p).w_full().on_click(cx.listener(|this, _, w, cx| {
+                    .child(div().p_2().border_t_1().border_color(p.border).child(outline_button_i("env-new", Ic::Plus, "New Environment", &p).w_full().debug_selector(|| "env-new".into()).on_click(cx.listener(|this, _, w, cx| {
                         this.open_name_modal(NameKind::NewEnv, "New Environment", w, cx);
                     })))),
             )
@@ -92,11 +91,11 @@ impl Insomnia {
                                 d.child(
                                     h_flex()
                                         .gap_1()
-                                        .child(button("env-rename", "Rename", &p).on_click(cx.listener(move |this, _, w, cx| {
+                                        .child(button("env-rename", "Rename", &p).debug_selector(|| "env-rename".into()).on_click(cx.listener(move |this, _, w, cx| {
                                             let name = this.ws().and_then(|ws| ws.environments.iter().find(|e| e.id == id_rename)).map(|e| e.name.clone()).unwrap_or_default();
                                             this.open_name_modal(NameKind::RenameEnv(id_rename.clone()), &name, w, cx);
                                         })))
-                                        .child(button("env-delete", "Delete", &p).text_color(p.danger).on_click(cx.listener(move |this, _, w, cx| this.run_action(MenuAction::DeleteEnv(id.clone()), w, cx)))),
+                                        .child(button("env-delete", "Delete", &p).debug_selector(|| "env-delete".into()).text_color(p.danger).on_click(cx.listener(move |this, _, w, cx| this.run_action(MenuAction::DeleteEnv(id.clone()), w, cx)))),
                                 )
                             }),
                     )

@@ -61,6 +61,7 @@ impl Insomnia {
                     "Description",
                     if show_desc { Ic::ToggleOn } else { Ic::ToggleOff },
                 )
+                .debug_selector(move || format!("kv-desc-{k}"))
                 .on_click(cx.listener(|this, _, _w, cx| {
                     this.show_desc = !this.show_desc;
                     cx.notify();

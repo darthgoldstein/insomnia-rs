@@ -120,11 +120,15 @@ impl Insomnia {
             .border_b_1()
             .border_color(p.hl_md)
             .child(brand(p))
-            .child(h_flex().items_center().p(sp(2.)).gap(pad_sm()).child(
-                header_button_i("hdr-prefs", Ic::Gear, "Preferences", &p).on_click(cx.listener(|this, _, w, cx| {
-                    this.open_settings(w, cx);
-                })),
-            ))
+            .child(
+                h_flex().items_center().p(sp(2.)).gap(pad_sm()).child(
+                    header_button_i("hdr-prefs", Ic::Gear, "Preferences", &p)
+                        .debug_selector(|| "hdr-prefs".into())
+                        .on_click(cx.listener(|this, _, w, cx| {
+                            this.open_settings(w, cx);
+                        })),
+                ),
+            )
     }
 
     fn status_bar(&mut self, p: Pal, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -137,6 +141,7 @@ impl Insomnia {
                 h_flex().items_center().h_full().child(
                     div()
                         .id("status-prefs")
+                        .debug_selector(|| "status-prefs".into())
                         .ml(sp(3.))
                         .px(sp(2.))
                         .py(sp(1.))
@@ -156,6 +161,7 @@ impl Insomnia {
             .child(
                 div()
                     .id("status-about")
+                    .debug_selector(|| "status-about".into())
                     .px(pad_md())
                     .text_size(fs_xs())
                     .cursor_pointer()

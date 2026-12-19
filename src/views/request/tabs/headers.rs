@@ -21,6 +21,7 @@ impl Insomnia {
                     .child(
                         div()
                             .id("bulk-headers")
+                            .debug_selector(|| "bulk-headers".into())
                             .flex()
                             .items_center()
                             .h_full()

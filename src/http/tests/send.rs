@@ -4,7 +4,7 @@ use std::net::TcpListener;
 
 /// One-shot loopback HTTP server: answers each canned response in order, closing every connection, and
 /// returns the raw requests it saw.
-fn serve(responses: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+pub(super) fn serve(responses: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let addr = listener.local_addr().expect("addr");
     let handle = std::thread::spawn(move || {
@@ -43,14 +43,14 @@ fn serve(responses: Vec<String>) -> (String, std::thread::JoinHandle<Vec<String>
     (format!("http://{addr}"), handle)
 }
 
-fn ok(body: &str) -> String {
+pub(super) fn ok(body: &str) -> String {
     format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
 }
 
-fn prepared(url: String) -> Prepared {
+pub(super) fn prepared(url: String) -> Prepared {
     Prepared {
         method: "GET".into(),
         url,
@@ -61,7 +61,7 @@ fn prepared(url: String) -> Prepared {
     }
 }
 
-fn timeline_has(res: &Response, needle: &str) -> bool {
+pub(super) fn timeline_has(res: &Response, needle: &str) -> bool {
     res.timeline.iter().any(|(_, t)| t.contains(needle))
 }
 

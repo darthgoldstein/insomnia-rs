@@ -51,6 +51,7 @@ impl Insomnia {
                     .child(
                         div()
                             .id(("tab-close", i))
+                            .debug_selector(move || format!("tab-close-{i}"))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -91,6 +92,7 @@ impl Insomnia {
                     .child(
                         div()
                             .id("tab-plus")
+                            .debug_selector(|| "tab-plus".into())
                             .mx(px(10.))
                             .flex()
                             .items_center()
@@ -181,6 +183,7 @@ impl Insomnia {
                     .pl(sp(2.))
                     .child(
                         header_button("env", env_label.clone().unwrap_or_else(|| "No Environment".into()), &p)
+                            .debug_selector(|| "env".into())
                             .child(icon(Ic::CaretDown, fs_xs()))
                             .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                                 let mut items = vec![
@@ -204,13 +207,16 @@ impl Insomnia {
                     )
                     .child(
                         header_button_i("git", Ic::Code, "Git Sync", &p)
+                            .debug_selector(|| "git".into())
                             .on_click(cx.listener(|this, _, w, cx| this.open_git(w, cx))),
                     )
                     .child(
-                        header_button_i("run", Ic::Check, "Run", &p).on_click(cx.listener(|this, _, w, cx| {
-                            this.modal = Some(Modal::Runner);
-                            this.run_all(w, cx);
-                        })),
+                        header_button_i("run", Ic::Check, "Run", &p)
+                            .debug_selector(|| "run".into())
+                            .on_click(cx.listener(|this, _, w, cx| {
+                                this.modal = Some(Modal::Runner);
+                                this.run_all(w, cx);
+                            })),
                     )
                     .child(
                         header_button_i(
@@ -239,6 +245,7 @@ impl Insomnia {
                             ),
                             &p,
                         )
+                        .debug_selector(|| "cookies".into())
                         .on_click(cx.listener(|this, _, _w, cx| {
                             this.modal = Some(Modal::Cookies);
                             cx.notify();

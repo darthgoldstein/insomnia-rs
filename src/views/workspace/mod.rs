@@ -24,7 +24,7 @@ fn divider(
     } else {
         grab.top(px(-3.)).h(px(7.)).w_full().cursor_row_resize()
     };
-    line.child(grab.on_mouse_down(
+    line.child(grab.debug_selector(move || hit.to_string()).on_mouse_down(
         MouseButton::Left,
         cx.listener(move |this, _: &MouseDownEvent, _w, cx| {
             this.drag = Some(drag);

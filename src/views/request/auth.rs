@@ -21,6 +21,7 @@ fn choice_button(
     cx: &mut Context<Insomnia>,
 ) -> impl IntoElement + use<> {
     header_button(id, label.to_string(), &p)
+        .debug_selector(move || id.to_string())
         .child(icon(Ic::CaretDown, fs_xs()))
         .border_1()
         .border_color(p.hl_md)
@@ -73,6 +74,7 @@ impl Insomnia {
             .border_color(p.hl_md)
             .child(
                 header_button("auth-kind", kind.label(), &p)
+                    .debug_selector(|| "auth-kind".into())
                     .child(icon(Ic::CaretDown, fs_xs()))
                     .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                         let cur = this.active_req().map(|r| r.auth.kind).unwrap_or_default();

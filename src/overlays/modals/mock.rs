@@ -34,20 +34,24 @@ impl Insomnia {
             .when(running.is_none(), |d| {
                 d.child(
                     outline_button("mock-p-", "−", &p)
+                        .debug_selector(|| "mock-p-".into())
                         .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::MockPort(-1), w, cx))),
                 )
                 .child(div().w(px(48.)).text_center().text_sm().child(format!("{port}")))
                 .child(
                     outline_button("mock-p+", "+", &p)
+                        .debug_selector(|| "mock-p+".into())
                         .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::MockPort(1), w, cx))),
                 )
             })
             .child(if running.is_some() {
                 outline_button("mock-toggle", "Stop", &p)
+                    .debug_selector(|| "mock-stop".into())
                     .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::MockToggle, w, cx)))
                     .into_any_element()
             } else {
                 primary_button("mock-toggle", "Start", &p)
+                    .debug_selector(|| "mock-start".into())
                     .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::MockToggle, w, cx)))
                     .into_any_element()
             });
@@ -72,9 +76,14 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
                     .child(
-                        switch(SharedString::from(format!("mr-{}", r.id)), r.enabled, &p).on_click(cx.listener(
-                            move |this, _, w, cx| this.run_action(MenuAction::ToggleMockRoute(a.clone()), w, cx),
-                        )),
+                        switch(SharedString::from(format!("mr-{}", r.id)), r.enabled, &p)
+                            .debug_selector({
+                                let id = r.id.clone();
+                                move || format!("mr-{id}")
+                            })
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                this.run_action(MenuAction::ToggleMockRoute(a.clone()), w, cx)
+                            })),
                     )
                     .child(
                         div()
@@ -96,6 +105,10 @@ impl Insomnia {
                     .child(
                         div()
                             .id(SharedString::from(format!("mrd-{}", r.id)))
+                            .debug_selector({
+                                let id = r.id.clone();
+                                move || format!("mrd-{id}")
+                            })
                             .px_2()
                             .cursor_pointer()
                             .text_color(p.muted)
@@ -128,6 +141,7 @@ impl Insomnia {
             .child(
                 h_flex().justify_end().child(
                     primary_button("mock-add", "Add Route", &p)
+                        .debug_selector(|| "mock-add".into())
                         .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::AddMockRoute, w, cx))),
                 ),
             );

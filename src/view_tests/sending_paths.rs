@@ -4,11 +4,15 @@ use super::e2e::ws_echo_server;
 use super::*;
 use crate::app::RespTab;
 
-fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str, proto: ReqProto) -> String {
+pub(super) fn new_request(
+    window: WindowHandle<Insomnia>,
+    vcx: &mut VisualTestContext,
+    name: &str,
+    proto: ReqProto,
+) -> String {
     act(window, vcx, |app, window, cx| {
-        if app.ws().is_none() {
-            app.create_workspace("Pipeline", window, cx);
-        }
+        let none = app.ws().is_none();
+        none.then(|| app.create_workspace("Pipeline", window, cx));
     });
     act(window, vcx, |app, window, cx| {
         app.create_request(name, None, proto, window, cx)
@@ -17,14 +21,14 @@ fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name
     act(window, vcx, |app, _, _| app.active_id().unwrap_or_default())
 }
 
-fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
+pub(super) fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
     let url = url.to_string();
     act(window, vcx, move |app, window, cx| {
         app.url.update(cx, |s, cx| s.set_value(url, window, cx));
     });
 }
 
-fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
+pub(super) fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
     let body = body.to_string();
     act(window, vcx, move |app, window, cx| {
         app.body.update(cx, |s, cx| s.set_value(body, window, cx));
@@ -46,7 +50,7 @@ fn set_post_script(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, 
 }
 
 /// Wait until the active request has finished sending, then return its stored response.
-fn finished_response(
+pub(super) fn finished_response(
     window: WindowHandle<Insomnia>,
     vcx: &mut VisualTestContext,
     id: &str,
@@ -151,12 +155,11 @@ fn a_pre_request_script_edits_the_request_before_it_goes_out(cx: &mut TestAppCon
         let port = l.local_addr().expect("addr").port();
         std::thread::spawn(move || {
             use std::io::{Read, Write};
-            if let Ok((mut s, _)) = l.accept() {
-                let mut buf = [0u8; 4096];
-                let n = s.read(&mut buf).unwrap_or(0);
-                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
-                let _ = s.write_all(ok_reply("{}").as_bytes());
-            }
+            let (mut s, _) = l.accept().expect("accept");
+            let mut buf = [0u8; 4096];
+            let n = s.read(&mut buf).unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
+            let _ = s.write_all(ok_reply("{}").as_bytes());
         });
         (format!("http://127.0.0.1:{port}"), rx)
     };
@@ -282,7 +285,35 @@ fn a_request_plugin_that_fails_stops_the_send_with_its_reason(cx: &mut TestAppCo
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     frame(window, &mut vcx);
     let _ = std::fs::remove_dir_all(&folder);
-    let _ = id;
+    let res = act(window, &mut vcx, |app, _, _| app.responses.get(&id).cloned()).expect("response");
+    assert!(
+        res.timeline.iter().any(|(_, m)| m.contains("plugin stopped")),
+        "{:?}",
+        res.timeline
+    );
+}
+
+#[gpui::test]
+fn a_response_plugin_error_is_listed_in_the_timeline(cx: &mut TestAppContext) {
+    let base = serve(vec![ok_reply("{}")]);
+    let folder = plugin_folder("late");
+    std::fs::write(
+        folder.join("late.js"),
+        "module.exports.responseHooks = [ (c) => { throw new Error('late failure'); } ];",
+    )
+    .expect("plugin");
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, _, _| app.plugin_dir = folder.clone());
+    let id = new_request(window, &mut vcx, "Late", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, window, cx| app.send(window, cx));
+    let res = finished_response(window, &mut vcx, &id).expect("response stored");
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        res.timeline.iter().any(|(_, m)| m.contains("late failure")),
+        "{:?}",
+        res.timeline
+    );
 }
 
 #[gpui::test]
@@ -318,4 +349,29 @@ fn a_repeating_send_stops_when_it_is_replaced(cx: &mut TestAppContext) {
         frame(window, &mut vcx);
     }
     assert!(act(window, &mut vcx, |app, _, _| app.repeat_gen > 0));
+}
+
+#[gpui::test]
+fn a_plugin_that_never_finishes_is_stopped_and_reported_before_and_after_the_send(cx: &mut TestAppContext) {
+    let base = serve(vec![ok_reply("{}")]);
+    let folder = plugin_folder("looping");
+    std::fs::write(
+        folder.join("loop.js"),
+        "module.exports.requestHooks = [ (c) => { while (true) {} } ];\n\
+         module.exports.responseHooks = [ (c) => { while (true) {} } ];",
+    )
+    .expect("plugin");
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, _, _| app.plugin_dir = folder.clone());
+    let id = new_request(window, &mut vcx, "Looping", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, window, cx| app.send(window, cx));
+    let res = finished_response(window, &mut vcx, &id).expect("response stored");
+    let _ = std::fs::remove_dir_all(&folder);
+    let errors = res
+        .timeline
+        .iter()
+        .filter(|(c, m)| *c == '!' && m.starts_with("[plugin]"))
+        .count();
+    assert!(errors >= 1, "{:?}", res.timeline);
 }

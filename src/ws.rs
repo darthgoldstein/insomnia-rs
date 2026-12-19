@@ -45,14 +45,11 @@ impl Drop for WsConn {
 }
 
 fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, d: Duration) {
-    match ws.get_mut() {
-        MaybeTlsStream::Plain(s) => {
-            s.set_read_timeout(Some(d)).ok();
-        }
-        MaybeTlsStream::Rustls(s) => {
-            s.get_ref().set_read_timeout(Some(d)).ok();
-        }
-        _ => {}
+    let stream = ws.get_mut();
+    if let MaybeTlsStream::Plain(s) = stream {
+        s.set_read_timeout(Some(d)).ok();
+    } else if let MaybeTlsStream::Rustls(s) = stream {
+        s.get_ref().set_read_timeout(Some(d)).ok();
     }
 }
 
@@ -185,6 +182,7 @@ mod tests {
             c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
         );
         c.send("hello".into());
+        let mut echoed = false;
         for _ in 0..50 {
             if c.log
                 .lock()
@@ -192,25 +190,29 @@ mod tests {
                 .iter()
                 .any(|(d, m)| matches!(d, Dir::In) && m == "echo:hello")
             {
-                return;
+                echoed = true;
+                break;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!(
+        assert!(
+            echoed,
             "no echo: {:?}",
             c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
         );
     }
 
     fn wait_for_log(c: &WsConn, found: impl Fn(&[(Dir, String)]) -> bool) -> Vec<(Dir, String)> {
+        let mut hit = None;
         for _ in 0..100 {
             let log = c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
             if found(&log) {
-                return log;
+                hit = Some(log);
+                break;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!("condition never reached");
+        hit.expect("condition never reached")
     }
 
     fn serve_once(script: impl FnOnce(tungstenite::WebSocket<std::net::TcpStream>) + Send + 'static) -> u16 {
@@ -417,13 +419,15 @@ mod tests {
         wait_for_log(&c, |log| mentions(log, "Connected"));
         let done = c.done.clone();
         drop(c);
+        let mut stopped = false;
         for _ in 0..100 {
             if done.load(Ordering::SeqCst) {
-                return;
+                stopped = true;
+                break;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        panic!("thread did not stop after the connection was dropped");
+        assert!(stopped, "thread did not stop after the connection was dropped");
     }
 
     #[test]
@@ -435,13 +439,15 @@ mod tests {
         let c = WsConn::connect(format!("ws://127.0.0.1:{port}/"), vec![]);
         wait_for_log(&c, |log| mentions(log, "Disconnected"));
         assert!(!c.open.load(Ordering::SeqCst));
+        let mut done = false;
         for _ in 0..100 {
             if c.done.load(Ordering::SeqCst) {
-                return;
+                done = true;
+                break;
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        panic!("done never set");
+        assert!(done, "done never set");
     }
 
     #[test]
@@ -484,15 +490,12 @@ mod tests {
 
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
-        let (verdict_tx, verdict_rx) = std::sync::mpsc::channel::<String>();
+        let (verdict_tx, verdict_rx) = std::sync::mpsc::channel::<Result<(), String>>();
         std::thread::spawn(move || {
             let Ok((mut sock, _)) = l.accept() else { return };
             let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
             let mut conn = rustls::ServerConnection::new(config).expect("connection");
-            let verdict = match conn.complete_io(&mut sock) {
-                Ok(_) => "handshake completed".to_string(),
-                Err(e) => e.to_string(),
-            };
+            let verdict = conn.complete_io(&mut sock).map(|_| ()).map_err(|e| e.to_string());
             let _ = verdict_tx.send(verdict);
         });
         let c = WsConn::connect(format!("wss://localhost:{port}/"), vec![]);
@@ -501,10 +504,38 @@ mod tests {
         let verdict = verdict_rx
             .recv_timeout(Duration::from_secs(10))
             .expect("server finished");
-        assert_ne!(
-            verdict, "handshake completed",
-            "the client must not accept an untrusted certificate"
+        assert!(verdict.is_err(), "the client must not accept an untrusted certificate");
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn the_read_timeout_is_set_on_a_tls_socket_as_well() {
+        use rustls::pki_types::CertificateDer;
+        use std::sync::Arc;
+        let key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("self-signed cert");
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(CertificateDer::from(key.cert.der().to_vec())).expect("root");
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let tcp = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let conn = rustls::ClientConnection::new(Arc::new(config), "localhost".try_into().unwrap()).unwrap();
+        let stream = rustls::StreamOwned::new(conn, tcp);
+        let mut ws = tungstenite::WebSocket::from_raw_socket(
+            MaybeTlsStream::Rustls(stream),
+            tungstenite::protocol::Role::Client,
+            None,
         );
+        set_timeout(&mut ws, Duration::from_millis(50));
+        let MaybeTlsStream::Rustls(s) = ws.get_mut() else {
+            panic!("a TLS stream");
+        };
+        // The kernel rounds the timeout, so only its neighbourhood is checked.
+        let got = s.get_ref().read_timeout().expect("readable").expect("a timeout is set");
+        assert!(got.as_millis().abs_diff(50) <= 5, "{got:?}");
     }
 
     #[test]

@@ -97,9 +97,7 @@ fn autocomplete_offers_matching_variables_and_accepts_one(cx: &mut TestAppContex
         app.create_workspace("Autocomplete", window, cx)
     });
     act(window, &mut vcx, |app, _, _| {
-        if let Some(w) = app.ws_mut() {
-            w.base_env = r#"{"host": "api.test", "token": "t"}"#.to_string();
-        }
+        app.ws_mut().expect("workspace").base_env = r#"{"host": "api.test", "token": "t"}"#.to_string();
     });
     act(window, &mut vcx, |app, window, cx| {
         app.url.update(cx, |s, cx| s.set_value("https://{{ ho", window, cx));
@@ -394,9 +392,7 @@ fn row_centre(
             .position(|(idx, _)| w.items[*idx].name == name)
             .expect("row is visible")
     });
-    let bounds = vcx
-        .debug_bounds(ROW_SELECTORS[index])
-        .unwrap_or_else(|| panic!("row {index} is rendered"));
+    let bounds = vcx.debug_bounds(ROW_SELECTORS[index]).expect("the row is rendered");
     bounds.center()
 }
 
@@ -499,9 +495,7 @@ fn autocomplete_inserts_correctly_after_multibyte_text(cx: &mut TestAppContext) 
         app.create_workspace("Multibyte", window, cx)
     });
     act(window, &mut vcx, |app, _, _| {
-        if let Some(w) = app.ws_mut() {
-            w.base_env = r#"{"host": "api.test"}"#.to_string();
-        }
+        app.ws_mut().expect("workspace").base_env = r#"{"host": "api.test"}"#.to_string();
     });
     // "é" and "🙂" are multi-byte: the caret and the replaced span must be counted in bytes, not characters
     act(window, &mut vcx, |app, window, cx| {

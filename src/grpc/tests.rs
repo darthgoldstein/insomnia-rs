@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); }\n";
+pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); rpc Junk(M) returns (M); rpc JunkStream(M) returns (stream M); rpc BoomStream(M) returns (stream M); }\n";
 
 #[derive(Clone)]
 struct EchoSvc;
@@ -19,14 +19,18 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
         Poll::Ready(Ok(()))
     }
     fn call(&mut self, req: http::Request<tonic::body::Body>) -> Self::Future {
-        let cut = req.uri().path().ends_with("Cut");
-        let many = cut || req.uri().path().ends_with("Many");
-        let fail = req.uri().path().ends_with("Fail");
+        let path = req.uri().path().to_string();
+        let cut = path.ends_with("Cut");
+        let junk = path.ends_with("Junk");
+        let many = cut || path.ends_with("Many") || path.ends_with("JunkStream") || path.ends_with("BoomStream");
+        let fail = path.ends_with("Fail");
         Box::pin(async move {
             let mut grpc = tonic::server::Grpc::new(RawCodec);
             if many {
                 struct S {
                     cut: bool,
+                    junk: bool,
+                    boom: bool,
                 }
                 impl tonic::server::ServerStreamingService<Vec<u8>> for S {
                     type Response = Vec<u8>;
@@ -34,7 +38,12 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                     type Future = std::future::Ready<Result<tonic::Response<Self::ResponseStream>, Status>>;
                     fn call(&mut self, r: tonic::Request<Vec<u8>>) -> Self::Future {
                         let b = r.into_inner();
-                        let items: Vec<Result<Vec<u8>, Status>> = if self.cut {
+                        let items: Vec<Result<Vec<u8>, Status>> = if self.junk {
+                            // Bytes that are not a protobuf message.
+                            vec![Ok(vec![0xff, 0xff, 0xff])]
+                        } else if self.boom {
+                            vec![Err(Status::permission_denied("stream refused"))]
+                        } else if self.cut {
                             // Two messages, then the connection is torn down with an error status.
                             vec![Ok(b.clone()), Ok(b), Err(Status::aborted("cut off"))]
                         } else {
@@ -43,10 +52,13 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                         std::future::ready(Ok(tonic::Response::new(futures_core_stream::Iter(items.into_iter()))))
                     }
                 }
-                Ok(grpc.server_streaming(S { cut }, req).await)
+                let boom = path.ends_with("BoomStream");
+                let junk = path.ends_with("JunkStream");
+                Ok(grpc.server_streaming(S { cut, junk, boom }, req).await)
             } else {
                 struct S {
                     fail: bool,
+                    junk: bool,
                 }
                 impl tonic::server::UnaryService<Vec<u8>> for S {
                     type Response = Vec<u8>;
@@ -55,13 +67,16 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                         if self.fail {
                             return std::future::ready(Err(Status::permission_denied("no entry")));
                         }
+                        if self.junk {
+                            return std::future::ready(Ok(tonic::Response::new(vec![0xff, 0xff, 0xff])));
+                        }
                         if r.metadata().get("x-token").is_none() {
                             return std::future::ready(Err(Status::unauthenticated("token required")));
                         }
                         std::future::ready(Ok(tonic::Response::new(r.into_inner())))
                     }
                 }
-                Ok(grpc.unary(S { fail }, req).await)
+                Ok(grpc.unary(S { fail, junk }, req).await)
             }
         })
     }
@@ -87,7 +102,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
     let (pool, methods) = load_proto(file.to_str().unwrap()).unwrap();
-    assert_eq!(methods.len(), 4);
+    assert_eq!(methods.len(), 7);
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Say" && !m.server_streaming));
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Many" && m.server_streaming));
     assert!(request_template(&pool, "/t.Echo/Say").contains("\"tags\""));
@@ -267,6 +282,47 @@ pub(crate) fn start_echo_server() -> u16 {
 fn pool_for(name: &str, text: &str) -> DescriptorPool {
     let file = proto_file(name, text);
     load_proto(file.to_str().unwrap()).unwrap().0
+}
+
+#[test]
+fn undecodable_replies_are_reported_inline_and_stream_errors_end_the_call() {
+    let port = start_echo_server();
+    let addr = format!("127.0.0.1:{port}");
+    let meta = || vec![("x-token".into(), "t".into())];
+
+    let r = call(
+        pool_for("junk", PROTO),
+        "/t.Echo/Junk".into(),
+        addr.clone(),
+        "{}".into(),
+        meta(),
+    )
+    .unwrap();
+    assert_eq!(r.status, "Ok", "{r:?}");
+    assert!(r.messages[0].contains("undecodable message"), "{r:?}");
+
+    let r = call(
+        pool_for("junks", PROTO),
+        "/t.Echo/JunkStream".into(),
+        addr.clone(),
+        "{}".into(),
+        meta(),
+    )
+    .unwrap();
+    assert!(r.messages[0].contains("undecodable message"), "{r:?}");
+    assert_eq!(r.status, "Ok", "{r:?}");
+
+    let r = call(
+        pool_for("boom", PROTO),
+        "/t.Echo/BoomStream".into(),
+        addr,
+        "{}".into(),
+        meta(),
+    )
+    .unwrap();
+    assert!(r.messages.is_empty(), "{r:?}");
+    assert_eq!(r.status, "PermissionDenied", "{r:?}");
+    assert_eq!(r.detail, "stream refused");
 }
 
 #[test]

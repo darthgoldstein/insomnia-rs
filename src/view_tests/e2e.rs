@@ -88,17 +88,15 @@ fn a_request_to_the_mock_server_is_answered_from_its_routes(cx: &mut TestAppCont
     // port 0: the operating system picks a free one, so the test never collides with a running app
     act(window, &mut vcx, |app, _, _| app.data.settings.mock_port = 0);
     act(window, &mut vcx, |app, _, _| {
-        if let Some(w) = app.ws_mut() {
-            w.mock_routes.push(MockRoute {
-                id: "r1".into(),
-                method: "GET".into(),
-                path: "/users/:id".into(),
-                status: 201,
-                body: "{\"found\":true}".into(),
-                content_type: "application/json".into(),
-                enabled: true,
-            });
-        }
+        app.ws_mut().expect("workspace").mock_routes.push(MockRoute {
+            id: "r1".into(),
+            method: "GET".into(),
+            path: "/users/:id".into(),
+            status: 201,
+            body: "{\"found\":true}".into(),
+            content_type: "application/json".into(),
+            enabled: true,
+        });
     });
     act(window, &mut vcx, |app, window, cx| {
         app.run_action(MenuAction::MockToggle, window, cx)

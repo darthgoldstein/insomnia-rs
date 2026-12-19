@@ -112,6 +112,7 @@ impl Insomnia {
             )
             .child(
                 header_button("resp-history", time_ago(res.at), &p)
+                    .debug_selector(|| "resp-history".into())
                     .child(icon(Ic::CaretDown, fs_xs()))
                     .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                         let mut items: Vec<MenuItemDef> = vec![];
@@ -150,12 +151,12 @@ impl Insomnia {
     /// Preview, Headers, Cookies and Console tab strip.
     fn response_tabs(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = |id: &'static str, label: &str, count: Option<usize>, tab: RespTab, cx: &mut Context<Self>| {
-            tab_label(id, label.to_string(), count, self.resp_tab == tab, &p).on_click(cx.listener(
-                move |this, _, _w, cx| {
+            tab_label(id, label.to_string(), count, self.resp_tab == tab, &p)
+                .debug_selector(move || id.to_string())
+                .on_click(cx.listener(move |this, _, _w, cx| {
                     this.resp_tab = tab;
                     cx.notify();
-                },
-            ))
+                }))
         };
         h_flex()
             .h(lh_sm())

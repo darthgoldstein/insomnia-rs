@@ -77,6 +77,7 @@ impl Insomnia {
                     .child(
                         div()
                             .id("sb-ws-more")
+                            .debug_selector(|| "sb-ws-more".into())
                             .flex()
                             .items_center()
                             .justify_center()
@@ -150,16 +151,18 @@ impl Insomnia {
                                     "No matches"
                                 })
                                 .when(filter.is_empty(), |d| {
-                                    d.child(primary_button("empty-new", "New Request", &p).on_click(cx.listener(
-                                        |this, _, w, cx| {
-                                            this.open_name_modal(
-                                                NameKind::NewRequest(None, ReqProto::Http),
-                                                "New Request",
-                                                w,
-                                                cx,
-                                            )
-                                        },
-                                    )))
+                                    d.child(
+                                        primary_button("empty-new", "New Request", &p)
+                                            .debug_selector(|| "empty-new".into())
+                                            .on_click(cx.listener(|this, _, w, cx| {
+                                                this.open_name_modal(
+                                                    NameKind::NewRequest(None, ReqProto::Http),
+                                                    "New Request",
+                                                    w,
+                                                    cx,
+                                                )
+                                            })),
+                                    )
                                 }),
                         )
                     }),
@@ -277,6 +280,7 @@ impl Insomnia {
             .child(
                 div()
                     .id(("item-more", n))
+                    .debug_selector(move || format!("item-more-{n}"))
                     .invisible()
                     .group_hover(group, |s| s.visible())
                     .flex()
@@ -310,6 +314,7 @@ impl Insomnia {
         let chevron = if expanded { Ic::ChevronDown } else { Ic::ChevronRight };
         div()
             .id(("toggle", n))
+            .debug_selector(move || format!("toggle-{n}"))
             .flex()
             .flex_none()
             .items_center()

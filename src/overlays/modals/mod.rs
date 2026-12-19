@@ -92,11 +92,13 @@ impl Insomnia {
         let footer = h_flex()
             .gap_2()
             .child(
-                outline_button("m-copy", "Copy to clipboard", &p).on_click(cx.listener(|this, _, _w, cx| {
-                    let t = this.modal_editor.read(cx).value().to_string();
-                    cx.write_to_clipboard(ClipboardItem::new_string(t));
-                    this.toast("Copied", cx);
-                })),
+                outline_button("m-copy", "Copy to clipboard", &p)
+                    .debug_selector(|| "m-copy".into())
+                    .on_click(cx.listener(|this, _, _w, cx| {
+                        let t = this.modal_editor.read(cx).value().to_string();
+                        cx.write_to_clipboard(ClipboardItem::new_string(t));
+                        this.toast("Copied", cx);
+                    })),
             )
             .child(primary_button("m-done", "Done", &p).on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx))))
             .into_any_element();

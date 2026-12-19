@@ -55,6 +55,7 @@ impl Insomnia {
         let nreq = w.items.iter().filter(|i| !i.is_folder()).count();
         div()
             .id(("ws-card", i))
+            .debug_selector(move || format!("ws-card-{i}"))
             .w(rem(26.))
             .h(rem(12.))
             .flex()
@@ -104,6 +105,7 @@ impl Insomnia {
                     )
                     .child(
                         button(("ws-more", i), "", &p)
+                            .debug_selector(move || format!("ws-more-{i}"))
                             .child(icon(Ic::Ellipsis, fs_sm()))
                             .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                                 cx.stop_propagation();

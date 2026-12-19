@@ -26,6 +26,7 @@ impl Insomnia {
             items.push(
                 div()
                     .id(("menu-item", i))
+                    .debug_selector(move || format!("menu-item-{i}"))
                     .flex()
                     .items_center()
                     .gap_2()

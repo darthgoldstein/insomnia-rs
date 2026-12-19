@@ -125,6 +125,19 @@ pub fn digest_header(challenge: &str, user: &str, pass: &str, method: &str, url:
 pub(crate) mod digest_tests {
     use super::*;
     #[test]
+    fn an_unterminated_quoted_value_runs_to_the_end() {
+        let c = parse_challenge(r#"Digest realm="open"#);
+        assert_eq!(c.get("realm").map(String::as_str), Some("open"));
+    }
+
+    #[test]
+    fn a_url_without_a_path_is_signed_for_the_root() {
+        let challenge = r#"Digest realm="testrealm@host.com", qop="auth", nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093", opaque="5ccc069c403ebaf9f0171e9517f40e41""#;
+        let header =
+            digest_header(challenge, "Mufasa", "Circle Of Life", "GET", "http://host.example").expect("header");
+        assert!(header.contains("uri=\"/\""), "{header}");
+    }
+    #[test]
     fn rfc2617_vector() {
         let r = digest_response(
             "MD5",

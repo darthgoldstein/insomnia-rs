@@ -100,7 +100,7 @@ impl Insomnia {
                     } else {
                         "txt"
                     };
-                    let dir = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default();
+                    let dir = crate::model::downloads_dir();
                     let path = dir.join(format!("response-{}.{ext}", r.at));
                     match std::fs::write(&path, &r.body) {
                         Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),

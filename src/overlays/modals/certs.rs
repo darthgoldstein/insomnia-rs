@@ -12,19 +12,22 @@ impl Insomnia {
     pub(in crate::overlays) fn modal_certs(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
         let ws = self.ws().cloned();
         let certs = ws.as_ref().map(|w| w.client_certs.clone()).unwrap_or_default();
-        let field =
-            |label: &str, ix: usize, pick: bool, cx: &mut Context<Self>| {
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(div().w(px(90.)).text_sm().text_color(p.muted).child(label.to_string()))
-                    .child(div().flex_1().child(Input::new(&self.cert_inputs[ix])))
-                    .when(pick, |d| {
-                        d.child(outline_button(("pick", ix), "Choose…", &p).on_click(
-                            cx.listener(move |this, _, w, cx| this.run_action(MenuAction::PickFile(ix), w, cx)),
-                        ))
-                    })
-            };
+        let field = |label: &str, ix: usize, pick: bool, cx: &mut Context<Self>| {
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(div().w(px(90.)).text_sm().text_color(p.muted).child(label.to_string()))
+                .child(div().flex_1().child(Input::new(&self.cert_inputs[ix])))
+                .when(pick, |d| {
+                    d.child(
+                        outline_button(("pick", ix), "Choose…", &p)
+                            .debug_selector(move || format!("pick-{ix}"))
+                            .on_click(
+                                cx.listener(move |this, _, w, cx| this.run_action(MenuAction::PickFile(ix), w, cx)),
+                            ),
+                    )
+                })
+        };
         let mut list = v_flex();
         for c in certs {
             let (id1, id2) = (c.id.clone(), c.id.clone());
@@ -37,9 +40,14 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
                     .child(
-                        switch(SharedString::from(format!("ct-{}", c.id)), c.enabled, &p).on_click(cx.listener(
-                            move |this, _, w, cx| this.run_action(MenuAction::ToggleCert(id1.clone()), w, cx),
-                        )),
+                        switch(SharedString::from(format!("ct-{}", c.id)), c.enabled, &p)
+                            .debug_selector({
+                                let id = c.id.clone();
+                                move || format!("ct-{id}")
+                            })
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                this.run_action(MenuAction::ToggleCert(id1.clone()), w, cx)
+                            })),
                     )
                     .child(
                         v_flex()
@@ -55,6 +63,10 @@ impl Insomnia {
                     .child(
                         div()
                             .id(SharedString::from(format!("ctd-{}", c.id)))
+                            .debug_selector({
+                                let id = c.id.clone();
+                                move || format!("ctd-{id}")
+                            })
                             .px_2()
                             .cursor_pointer()
                             .text_color(p.muted)
@@ -102,6 +114,7 @@ impl Insomnia {
                     .child(
                         h_flex().justify_end().child(
                             primary_button("cert-add", "Add Certificate", &p)
+                                .debug_selector(|| "cert-add".into())
                                 .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::AddCert, w, cx))),
                         ),
                     )

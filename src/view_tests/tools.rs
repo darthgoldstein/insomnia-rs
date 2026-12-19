@@ -248,6 +248,7 @@ fn a_chosen_client_certificate_is_recorded_without_saving_the_ca(cx: &mut TestAp
     vcx.simulate_path_prompt_response(|_| Some(vec![PathBuf::from("/tmp/client.crt")]));
     let mut value = String::new();
     for _ in 0..100 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
         frame(window, &mut vcx);
         value = act(window, &mut vcx, |app, _, cx| {
             app.cert_inputs[2].read(cx).value().to_string()
@@ -255,7 +256,6 @@ fn a_chosen_client_certificate_is_recorded_without_saving_the_ca(cx: &mut TestAp
         if value == "/tmp/client.crt" {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(value, "/tmp/client.crt");
     assert!(act(window, &mut vcx, |app, _, _| app

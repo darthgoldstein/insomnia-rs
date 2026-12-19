@@ -1,0 +1,100 @@
+//! Request body and response actions reached from their controls: the body kind menu, beautify,
+//! and saving a response to the downloads folder.
+
+use super::request_view::{MENU_ITEMS, click};
+use super::sending_paths::{finished_response, new_request, set_body, set_url};
+use super::*;
+use crate::app::{MenuAction, ReqTab};
+use crate::model::{BodyKind, ReqProto};
+
+fn open_body_tab(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+    act(window, vcx, |app, _, _| app.req_tab = ReqTab::Body);
+    frame(window, vcx);
+}
+
+fn toast_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Option<String> {
+    act(window, vcx, |app, _, _| app.toast.clone())
+}
+
+#[gpui::test]
+fn the_body_kind_menu_switches_the_body(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Body", ReqProto::Http);
+    open_body_tab(window, &mut vcx);
+    click(window, &mut vcx, "body-kind");
+    let index = BodyKind::ALL
+        .iter()
+        .position(|k| *k == BodyKind::FormUrlEncoded)
+        .expect("form");
+    click(window, &mut vcx, MENU_ITEMS[index]);
+    let kind = act(window, &mut vcx, |app, _, _| app.active_req().map(|r| r.body_kind));
+    assert_eq!(kind, Some(BodyKind::FormUrlEncoded));
+}
+
+#[gpui::test]
+fn beautify_pretty_prints_json_and_reports_invalid_json(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Beauty", ReqProto::Http);
+    open_body_tab(window, &mut vcx);
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| r.body_kind = BodyKind::Json)
+    });
+    frame(window, &mut vcx);
+    set_body(window, &mut vcx, r#"{"a":1}"#);
+    click(window, &mut vcx, "beautify");
+    let body = act(window, &mut vcx, |app, _, cx| app.body.read(cx).value().to_string());
+    assert!(body.contains('\n'), "pretty printed: {body}");
+
+    set_body(window, &mut vcx, "not json");
+    click(window, &mut vcx, "beautify");
+    assert_eq!(toast_of(window, &mut vcx).as_deref(), Some("Body is not valid JSON"));
+}
+
+#[gpui::test]
+fn save_response_writes_each_kind_of_body_to_the_downloads_folder(cx: &mut TestAppContext) {
+    let cases = [
+        (r#"{"saved":true}"#, "json"),
+        ("<html><body>hi</body></html>", "html"),
+        ("just text", "txt"),
+    ];
+    let (window, mut vcx) = open_app(cx);
+    let dir = crate::model::downloads_dir();
+    let mut ids = Vec::new();
+    for (i, (reply, _)) in cases.iter().enumerate() {
+        let base = serve(vec![ok_reply(reply)]);
+        let id = new_request(window, &mut vcx, &format!("Saver {i}"), ReqProto::Http);
+        set_url(window, &mut vcx, &base);
+        click(window, &mut vcx, "send");
+        finished_response(window, &mut vcx, &id).expect("response");
+        ids.push(id);
+    }
+
+    // The folder does not exist yet, so the save fails and says why.
+    act(window, &mut vcx, |app, w, cx| {
+        app.run_action(MenuAction::SaveResponse, w, cx)
+    });
+    assert!(
+        toast_of(window, &mut vcx)
+            .unwrap_or_default()
+            .starts_with("Save failed")
+    );
+
+    std::fs::create_dir_all(&dir).expect("downloads folder");
+    for (id, (reply, ext)) in ids.iter().zip(cases) {
+        act(window, &mut vcx, {
+            let id = id.clone();
+            move |app, w, cx| {
+                app.select_request(&id, w, cx);
+                app.run_action(MenuAction::SaveResponse, w, cx);
+            }
+        });
+        assert!(toast_of(window, &mut vcx).unwrap_or_default().starts_with("Saved to"));
+        let saved = std::fs::read_dir(&dir)
+            .expect("listing")
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .find(|p| p.extension().is_some_and(|x| x == ext))
+            .expect("a saved file with that extension");
+        assert_eq!(std::fs::read_to_string(saved).expect("saved body"), reply);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

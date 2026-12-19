@@ -127,6 +127,7 @@ impl Insomnia {
                 list = list.child(
                     div()
                         .id(("ac", i))
+                        .debug_selector(move || format!("ac-{i}"))
                         .px(sp(3.))
                         .py(sp(1.))
                         .font_family(MONO)
@@ -165,6 +166,7 @@ impl Insomnia {
         match proto {
             ReqProto::Http => div()
                 .id("method")
+                .debug_selector(|| "method".into())
                 .flex()
                 .flex_none()
                 .items_center()
@@ -212,6 +214,7 @@ impl Insomnia {
                     .map(|m| m.label);
                 div()
                     .id("grpc-method")
+                    .debug_selector(|| "grpc-method".into())
                     .flex()
                     .flex_none()
                     .items_center()
@@ -273,6 +276,7 @@ impl Insomnia {
                 .child(if sending {
                     div()
                         .id("send")
+                        .debug_selector(|| "send".into())
                         .flex()
                         .items_center()
                         .px(pad_md())
@@ -285,6 +289,7 @@ impl Insomnia {
                 } else {
                     div()
                         .id("send")
+                        .debug_selector(|| "send".into())
                         .flex()
                         .items_center()
                         .px(pad_md())
@@ -299,6 +304,7 @@ impl Insomnia {
                 .child(
                     div()
                         .id("send-menu")
+                        .debug_selector(|| "send-menu".into())
                         .flex()
                         .items_center()
                         .px(sp(1.))
@@ -334,6 +340,7 @@ impl Insomnia {
                 .child(
                     div()
                         .id("send")
+                        .debug_selector(|| "send".into())
                         .flex()
                         .items_center()
                         .px(pad_md())
@@ -356,6 +363,7 @@ impl Insomnia {
                 .child(
                     div()
                         .id("send")
+                        .debug_selector(|| "send".into())
                         .flex()
                         .items_center()
                         .px(pad_md())

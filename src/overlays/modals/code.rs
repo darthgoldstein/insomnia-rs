@@ -16,6 +16,7 @@ impl Insomnia {
             langs = langs.child(
                 div()
                     .id(("lang", i))
+                    .debug_selector(move || format!("lang-{i}"))
                     .px_2()
                     .h(lh_xxs())
                     .flex()
@@ -39,13 +40,19 @@ impl Insomnia {
         let footer = h_flex()
             .gap_2()
             .child(
-                outline_button("m-copy", "Copy to clipboard", &p).on_click(cx.listener(|this, _, _w, cx| {
-                    let t = this.modal_editor.read(cx).value().to_string();
-                    cx.write_to_clipboard(ClipboardItem::new_string(t));
-                    this.toast("Copied", cx);
-                })),
+                outline_button("m-copy", "Copy to clipboard", &p)
+                    .debug_selector(|| "m-copy".into())
+                    .on_click(cx.listener(|this, _, _w, cx| {
+                        let t = this.modal_editor.read(cx).value().to_string();
+                        cx.write_to_clipboard(ClipboardItem::new_string(t));
+                        this.toast("Copied", cx);
+                    })),
             )
-            .child(primary_button("m-done", "Done", &p).on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx))))
+            .child(
+                primary_button("m-done", "Done", &p)
+                    .debug_selector(|| "m-done".into())
+                    .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx))),
+            )
             .into_any_element();
         self.modal_shell("Generate Client Code", 760.0, body, Some(footer), cx)
     }
@@ -73,11 +80,13 @@ impl Insomnia {
         let footer = h_flex()
             .gap_2()
             .child(
-                outline_button("m-paste", "Paste from clipboard", &p).on_click(cx.listener(|this, _, w, cx| {
-                    if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                        this.modal_editor.update(cx, |s, cx| s.set_value(t, w, cx));
-                    }
-                })),
+                outline_button("m-paste", "Paste from clipboard", &p)
+                    .debug_selector(|| "m-paste".into())
+                    .on_click(cx.listener(|this, _, w, cx| {
+                        if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                            this.modal_editor.update(cx, |s, cx| s.set_value(t, w, cx));
+                        }
+                    })),
             )
             .child(cancel(cx))
             .child(
@@ -126,6 +135,7 @@ impl Insomnia {
                     .child(
                         div()
                             .id(("cookie-del", i))
+                            .debug_selector(move || format!("cookie-del-{i}"))
                             .px_2()
                             .cursor_pointer()
                             .text_color(p.muted)

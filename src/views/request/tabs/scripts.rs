@@ -6,10 +6,12 @@ impl Insomnia {
     pub(super) fn tab_scripts(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
         let post = self.script_post;
         let sub = |id: &'static str, label: &str, active: bool, to_post: bool, cx: &mut Context<Self>| {
-            tab_label(id, label.to_string(), None, active, &p).on_click(cx.listener(move |this, _, _w, cx| {
-                this.script_post = to_post;
-                cx.notify();
-            }))
+            tab_label(id, label.to_string(), None, active, &p)
+                .debug_selector(move || id.to_string())
+                .on_click(cx.listener(move |this, _, _w, cx| {
+                    this.script_post = to_post;
+                    cx.notify();
+                }))
         };
         v_flex()
         .size_full()

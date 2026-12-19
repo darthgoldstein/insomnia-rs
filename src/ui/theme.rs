@@ -285,3 +285,39 @@ pub fn method_label(m: &str) -> String {
         o => o.to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Pal, method_label};
+
+    #[test]
+    fn both_palettes_colour_every_method_and_status() {
+        for pal in [Pal::new(true), Pal::new(false)] {
+            for m in [
+                "get", "QUERY", "post", "PUT", "patch", "delete", "OPTIONS", "head", "ws", "grpc", "BREW",
+            ] {
+                let (bg, fg) = pal.method_pill(m);
+                assert!(bg.a > 0.0 && fg.a > 0.0, "{m}");
+                let _ = pal.method_color(m);
+            }
+            for code in [0u16, 200, 301, 404, 500] {
+                let _ = pal.status_color(code);
+            }
+        }
+        assert_eq!(Pal::new(true).status_color(204), Pal::new(true).success);
+        assert_eq!(Pal::new(true).status_color(302), Pal::new(true).accent);
+        assert_eq!(Pal::new(true).status_color(418), Pal::new(true).warning);
+        assert_eq!(Pal::new(true).status_color(0), Pal::new(true).muted);
+        assert_eq!(Pal::new(true).status_color(503), Pal::new(true).danger);
+    }
+
+    #[test]
+    fn method_labels_are_short_and_readable() {
+        assert_eq!(method_label("delete"), "DELE");
+        assert_eq!(method_label("grpc"), "gRPC");
+        assert_eq!(method_label("options"), "OPTS");
+        assert_eq!(method_label("patch"), "PTCH");
+        assert_eq!(method_label("PROPFIND"), "PROPF");
+        assert_eq!(method_label("get"), "GET");
+    }
+}

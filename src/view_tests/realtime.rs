@@ -7,9 +7,8 @@ use crate::grpc::tests::{PROTO, proto_file, start_echo_server};
 
 fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str, proto: ReqProto) -> String {
     act(window, vcx, |app, window, cx| {
-        if app.ws().is_none() {
-            app.create_workspace("Live", window, cx);
-        }
+        let none = app.ws().is_none();
+        none.then(|| app.create_workspace("Live", window, cx));
     });
     act(window, vcx, |app, window, cx| {
         app.create_request(name, None, proto, window, cx)
@@ -109,7 +108,7 @@ fn a_proto_file_is_compiled_and_its_first_method_picked(cx: &mut TestAppContext)
     act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
     frame(window, &mut vcx);
     let methods = act(window, &mut vcx, |app, _, _| app.grpc_methods());
-    assert_eq!(methods.len(), 4);
+    assert_eq!(methods.len(), 7);
     let picked = act(window, &mut vcx, |app, _, _| {
         app.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default()
     });
@@ -229,4 +228,35 @@ fn a_grpc_call_to_a_dead_address_reports_the_error(cx: &mut TestAppContext) {
     });
     assert!(done, "the connection failure is shown");
     assert!(act(window, &mut vcx, move |app, _, _| !app.grpc_busy.contains(&id)));
+}
+
+#[gpui::test]
+fn clearing_the_websocket_log_empties_it(cx: &mut TestAppContext) {
+    let port = ws_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Clearable", ReqProto::Ws);
+    set_url(window, &mut vcx, &format!("ws://127.0.0.1:{port}/clear"));
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    assert!(wait_for(window, &mut vcx, |app| app.ws_open(&id)));
+    set_body(window, &mut vcx, "ping");
+    act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    assert!(wait_for(window, &mut vcx, |app| {
+        app.ws_conns.get(&id).is_some_and(|c| {
+            !c.log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_empty()
+        })
+    }));
+    frame(window, &mut vcx);
+    super::request_view::click(window, &mut vcx, "ws-clear");
+    let remaining = act(window, &mut vcx, {
+        let id = id.clone();
+        move |app, _, _| {
+            app.ws_conns
+                .get(&id)
+                .map(|c| c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len())
+        }
+    });
+    assert_eq!(remaining, Some(0));
 }

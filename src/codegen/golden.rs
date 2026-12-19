@@ -75,14 +75,14 @@ fn render(lang: usize) -> String {
     s
 }
 
-#[test]
-fn every_language_matches_its_golden_file() {
+/// Compare every generated sample with its committed golden file. With `update`, the golden files
+/// under `root` are rewritten instead.
+fn check_goldens(update: bool, root: &str) {
     assert_eq!(FILES.len(), LANGS.len(), "one golden file per language");
-    let update = std::env::var_os("UPDATE_GOLDEN").is_some();
     for (lang, committed) in FILES.iter().enumerate() {
         let generated = render(lang);
         if update {
-            let path = format!("{}/src/codegen/golden/{lang}.txt", env!("CARGO_MANIFEST_DIR"));
+            let path = format!("{root}/src/codegen/golden/{lang}.txt");
             std::fs::write(&path, &generated).expect("write golden file");
             continue;
         }
@@ -93,4 +93,22 @@ fn every_language_matches_its_golden_file() {
             LANGS[lang]
         );
     }
+}
+
+#[test]
+fn every_language_matches_its_golden_file() {
+    check_goldens(std::env::var_os("UPDATE_GOLDEN").is_some(), env!("CARGO_MANIFEST_DIR"));
+}
+
+#[test]
+fn regenerating_writes_each_golden_file_under_the_given_root() {
+    let root = std::env::temp_dir().join(format!("insomnia-golden-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("src/codegen/golden")).expect("golden folder");
+    check_goldens(true, root.to_str().expect("utf-8 path"));
+    for (lang, _) in FILES.iter().enumerate() {
+        let written = std::fs::read_to_string(root.join(format!("src/codegen/golden/{lang}.txt"))).expect("written");
+        assert_eq!(written, render(lang), "{}", LANGS[lang]);
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }
