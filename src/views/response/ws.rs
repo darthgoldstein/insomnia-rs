@@ -83,6 +83,14 @@ impl Insomnia {
                 );
             }
         }
+        // Follow new rows while the log is scrolled to its end; a reader who scrolled up keeps their place.
+        let handle = self.log_scroll.clone();
+        let (offset, max) = (f32::from(handle.offset().y), f32::from(handle.max_offset().y));
+        let following = -offset >= max - 2.0;
+        if rows.len() > self.log_seen && following {
+            handle.scroll_to_bottom();
+        }
+        self.log_seen = rows.len();
         let header = h_flex()
             .h(lh_sm())
             .flex_none()
@@ -127,6 +135,7 @@ impl Insomnia {
                 .id(clear_id)
                 .size_full()
                 .overflow_y_scroll()
+                .track_scroll(&handle)
                 .children(rows)
                 .into_any_element()
         };

@@ -39,8 +39,12 @@ impl Insomnia {
             .filter(|h| h.enabled && !h.name.is_empty())
             .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
             .collect();
+        let tls = crate::ws::TlsOptions {
+            ca: self.ws().map(|w| w.ca_cert.clone()).unwrap_or_default(),
+            verify: r.ws_verify_tls,
+        };
         self.ws_conns
-            .insert(id.clone(), crate::ws::WsConn::connect(url, headers));
+            .insert(id.clone(), crate::ws::WsConn::connect(url, headers, tls));
         // The view reads the connection log every 100 ms while it is live, then stops polling once it ends.
         cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -60,28 +64,98 @@ impl Insomnia {
         cx.notify();
     }
 
-    /// Send the message editor's text over the active WebSocket.
+    /// Send the message editor's text over the active WebSocket: as text, or as the bytes of hex text when
+    /// the request is in binary mode.
     pub fn ws_send(&mut self, cx: &mut Context<Self>) {
         self.commit(cx);
         let Some(id) = self.active_id() else { return };
-        let Some(m) = self.active_req().map(|r| r.body_text.clone()) else {
+        let Some(raw) = self.active_req().map(|r| r.body_text.clone()) else {
             return;
         };
-        if m.is_empty() {
+        if raw.is_empty() {
             self.toast("Type a message first", cx);
             return;
         }
+        let text = interpolate(&raw, &self.env_value());
+        let binary = self.ws_binary.contains(&id);
+        let bytes = if binary {
+            match crate::ws::parse_hex(&text) {
+                Some(b) => Some(b),
+                None => {
+                    self.toast("Binary messages are hex bytes, such as 01 ff 7a", cx);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let live = self
+            .ws_conns
+            .get(&id)
+            .filter(|c| c.open.load(std::sync::atomic::Ordering::SeqCst));
+        let Some(c) = live else {
+            self.toast("Not connected", cx);
+            return;
+        };
+        match bytes {
+            Some(b) => c.send_binary(b),
+            None => c.send(text),
+        }
+        self.ws_remember(&id, raw);
+        cx.notify();
+    }
+
+    /// Ping the active WebSocket; the pong is logged when it arrives.
+    pub fn ws_ping(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
         match self
             .ws_conns
             .get(&id)
             .filter(|c| c.open.load(std::sync::atomic::Ordering::SeqCst))
         {
             Some(c) => {
-                c.send(interpolate(&m, &self.env_value()));
+                c.ping();
                 cx.notify();
             }
             None => self.toast("Not connected", cx),
         }
+    }
+
+    /// Set whether the active WebSocket request sends text (`false`) or binary hex (`true`) messages.
+    pub fn ws_set_binary(&mut self, on: bool, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
+        if on {
+            self.ws_binary.insert(id);
+        } else {
+            self.ws_binary.remove(&id);
+        }
+        cx.notify();
+    }
+
+    /// Note a sent message for the "recent" row. A repeat of the newest entry is not added again.
+    fn ws_remember(&mut self, id: &str, text: String) {
+        const KEEP: usize = 20;
+        let list = self.ws_history.entry(id.to_string()).or_default();
+        if list.last() != Some(&text) {
+            list.push(text);
+        }
+        let extra = list.len().saturating_sub(KEEP);
+        list.drain(..extra);
+    }
+
+    /// Put a recent message back in the editor.
+    pub fn ws_recall(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
+        let Some(text) = self
+            .ws_history
+            .get(&id)
+            .and_then(|l| l.iter().rev().nth(index))
+            .cloned()
+        else {
+            return;
+        };
+        self.body.update(cx, |s, cx| s.set_value(text, window, cx));
+        self.on_edit(cx);
     }
 
     /// Whether the call for a request is open: connected and not yet finished.

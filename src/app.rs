@@ -292,6 +292,14 @@ pub struct Insomnia {
     pub mock: Option<crate::mock::MockServer>,
     /// live WebSocket connections, by request id
     pub ws_conns: HashMap<String, crate::ws::WsConn>,
+    /// WebSocket requests whose message editor holds hex bytes for a binary frame.
+    pub ws_binary: HashSet<String>,
+    /// Messages sent per WebSocket request, newest last, for the "recent" row.
+    pub ws_history: HashMap<String, Vec<String>>,
+    /// Scroll position of the message log (WebSocket and gRPC call); it follows new rows while at the bottom.
+    pub log_scroll: gpui::ScrollHandle,
+    /// Rows the message log showed on its last render.
+    pub log_seen: usize,
     /// Live client-streaming and bidirectional gRPC calls, one per request.
     pub grpc_streams: HashMap<String, crate::grpc::GrpcStream>,
     /// gRPC: `.proto` path input of the active request

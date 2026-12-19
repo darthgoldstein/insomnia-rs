@@ -19,8 +19,10 @@ impl Insomnia {
         } else {
             "Request message as JSON · variables like {{ _.x }} are expanded."
         };
+        let controls = (proto == ReqProto::Ws).then(|| self.ws_controls(p, ws_live, cx));
         v_flex()
             .size_full()
+            .children(controls)
             .child(div().flex_1().min_h_0().child(Editor::new(&self.body).h(relative(1.))))
             .child(
                 h_flex()
@@ -93,5 +95,71 @@ impl Insomnia {
                     }),
             )
             .into_any_element()
+    }
+
+    /// The WebSocket bar above the message editor: text or binary (hex) mode, Ping while connected, and the
+    /// messages sent recently, newest first, which a click puts back in the editor.
+    fn ws_controls(&mut self, p: Pal, live: bool, cx: &mut Context<Self>) -> AnyElement {
+        let id = self.active_id().unwrap_or_default();
+        let binary = self.ws_binary.contains(&id);
+        let recent: Vec<String> = self
+            .ws_history
+            .get(&id)
+            .map(|l| l.iter().rev().take(5).cloned().collect())
+            .unwrap_or_default();
+        let chip = move |label: String, on: bool| {
+            div()
+                .flex()
+                .items_center()
+                .h(lh_xs())
+                .px(sp(3.))
+                .text_size(fs_xs())
+                .cursor_pointer()
+                .bg(if on { p.accent } else { p.hl_sm })
+                .text_color(if on { p.accent_text } else { p.text })
+                .child(label)
+        };
+        let mut bar = h_flex()
+            .h(lh_sm())
+            .flex_none()
+            .items_center()
+            .gap(sp(2.))
+            .px(sp(2.))
+            .border_b_1()
+            .border_color(p.hl_md)
+            .child(
+                chip("Text".into(), !binary)
+                    .id("ws-mode-text")
+                    .debug_selector(|| "ws-mode-text".into())
+                    .on_click(cx.listener(|this, _, _w, cx| this.ws_set_binary(false, cx))),
+            )
+            .child(
+                chip("Binary (hex)".into(), binary)
+                    .id("ws-mode-binary")
+                    .debug_selector(|| "ws-mode-binary".into())
+                    .on_click(cx.listener(|this, _, _w, cx| this.ws_set_binary(true, cx))),
+            );
+        if live {
+            bar = bar.child(
+                chip("Ping".into(), false)
+                    .id("ws-ping")
+                    .debug_selector(|| "ws-ping".into())
+                    .on_click(cx.listener(|this, _, _w, cx| this.ws_ping(cx))),
+            );
+        }
+        if !recent.is_empty() {
+            bar = bar.child(div().text_size(fs_xs()).text_color(p.muted).child("Recent"));
+        }
+        for (i, text) in recent.iter().enumerate() {
+            let first = text.lines().next().unwrap_or("");
+            let label: String = first.chars().take(24).collect();
+            bar = bar.child(
+                chip(label, false)
+                    .id(("ws-recent", i))
+                    .debug_selector(move || format!("ws-recent-{i}"))
+                    .on_click(cx.listener(move |this, _, w, cx| this.ws_recall(i, w, cx))),
+            );
+        }
+        bar.into_any_element()
     }
 }

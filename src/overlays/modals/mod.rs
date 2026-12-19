@@ -8,7 +8,7 @@ mod runner;
 
 use super::settings;
 use crate::app::*;
-use crate::model::{AuthKind, RequestData};
+use crate::model::{AuthKind, ReqProto, RequestData};
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
@@ -181,7 +181,7 @@ impl Insomnia {
                 .py_3()
                 .text_xs()
                 .text_color(p.muted)
-                .child("Each switch also needs its app-wide setting turned on."),
+                .child("The cookie switches also need their app-wide setting turned on."),
         );
         for (sel, title, desc, on, field) in rows {
             let rid = id.to_string();
@@ -193,6 +193,20 @@ impl Insomnia {
                     .debug_selector(move || sel.to_string())
                     .on_click(cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, field, cx))),
             ));
+        }
+        if r.proto == ReqProto::Ws {
+            let rid = id.to_string();
+            body =
+                body.child(settings::settings_row(
+                    &p,
+                    "Verify TLS certificate",
+                    "Check wss:// server certificates (off accepts any).",
+                    switch("rq-verify", r.ws_verify_tls, &p)
+                        .debug_selector(|| "rq-verify".into())
+                        .on_click(cx.listener(move |this, _, _w, cx| {
+                            this.toggle_request_flag(&rid, |r| &mut r.ws_verify_tls, cx)
+                        })),
+                ));
         }
         self.modal_shell("Request settings", 460.0, body, None, cx)
     }
