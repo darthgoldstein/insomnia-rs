@@ -146,9 +146,9 @@ impl Insomnia {
 
     pub fn save_ca(&mut self, cx: &mut Context<Self>) {
         let v = self.cert_inputs[0].read(cx).value().trim().to_string();
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.ca_cert = v;
-        }
+        });
         self.data.save();
     }
 

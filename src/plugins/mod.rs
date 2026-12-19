@@ -12,8 +12,35 @@ use prelude::*;
 use boa_engine::{Context, Source};
 use serde_json::{Value, json};
 
+/// The plugins folder. Under test it sits in the test's own app folder, so no test reads the
+/// plugins installed on the machine.
 pub fn dir() -> std::path::PathBuf {
+    if cfg!(test) {
+        crate::model::app_dir().join("plugins")
+    } else {
+        user_dir()
+    }
+}
+
+/// The plugins folder in the user's data directory.
+fn user_dir() -> std::path::PathBuf {
     dirs::data_dir().unwrap_or_default().join("insomnia-rs").join("plugins")
+}
+
+#[cfg(test)]
+mod dir_tests {
+    use super::*;
+
+    #[test]
+    fn the_user_plugins_folder_is_in_the_data_directory() {
+        assert!(user_dir().ends_with("insomnia-rs/plugins"));
+    }
+
+    #[test]
+    fn tests_use_a_plugins_folder_of_their_own() {
+        assert!(dir().starts_with(std::env::temp_dir()));
+        assert!(dir().ends_with("plugins"));
+    }
 }
 
 /// The plugins in `folder`, as `load` returns them.

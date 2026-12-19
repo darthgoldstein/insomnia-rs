@@ -13,6 +13,11 @@ impl Insomnia {
         self.data.workspaces.iter_mut().find(|w| w.id == id)
     }
 
+    /// Run `f` on the open workspace, if there is one. The result is `None` when no workspace is open.
+    pub(crate) fn with_ws<R>(&mut self, f: impl FnOnce(&mut Workspace) -> R) -> Option<R> {
+        self.ws_mut().map(f)
+    }
+
     pub(crate) fn active_id(&self) -> Option<String> {
         self.ws().and_then(|w| w.active_request.clone())
     }
@@ -23,9 +28,9 @@ impl Insomnia {
     }
 
     pub(crate) fn save(&mut self) {
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.updated = now_secs();
-        }
+        });
         self.data.save();
     }
 
@@ -70,9 +75,9 @@ impl Insomnia {
         match active {
             Some(a) if self.ws().and_then(|w| w.item(&a)).is_some() => self.select_request(&a, window, cx),
             _ => {
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     w.active_request = None;
-                }
+                });
                 self.clear_editors(window, cx);
             }
         }
@@ -128,9 +133,9 @@ impl Insomnia {
                     .cloned()
             });
             self.commit(cx);
-            if let Some(w) = self.ws_mut() {
+            self.with_ws(|w| {
                 w.active_request = next.clone();
-            }
+            });
             self.loaded_req = None;
             if next.is_some() {
                 self.load_request(window, cx);

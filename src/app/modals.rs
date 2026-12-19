@@ -64,9 +64,9 @@ impl Insomnia {
                             color: 0x7d69cb,
                         };
                         let id = env.id.clone();
-                        if let Some(w) = self.ws_mut() {
+                        self.with_ws(|w| {
                             w.environments.push(env);
-                        }
+                        });
                         self.env_sel = Some(id);
                         self.data.save();
                         self.modal = Some(Modal::Env);
@@ -147,16 +147,14 @@ impl Insomnia {
             .map(|e| e.to_string());
         let sel = self.env_sel.clone();
         if self.env_error.is_none() {
-            if let Some(w) = self.ws_mut() {
-                match sel {
-                    None => w.base_env = text,
-                    Some(id) => {
-                        if let Some(e) = w.environments.iter_mut().find(|e| e.id == id) {
-                            e.data = text;
-                        }
+            self.with_ws(|w| match sel {
+                None => w.base_env = text,
+                Some(id) => {
+                    if let Some(e) = w.environments.iter_mut().find(|e| e.id == id) {
+                        e.data = text;
                     }
                 }
-            }
+            });
             self.data.save();
         }
         cx.notify();

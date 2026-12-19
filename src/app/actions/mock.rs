@@ -64,18 +64,18 @@ impl Insomnia {
                         content_type,
                         enabled: true,
                     };
-                    if let Some(w) = self.ws_mut() {
+                    self.with_ws(|w| {
                         w.mock_routes.push(route);
-                    }
+                    });
                     self.data.save();
                     self.sync_mock();
                     self.mock_inputs[1].update(cx, |s, cx| s.set_value(String::new(), window, cx));
                 }
             }
             MenuAction::DeleteMockRoute(id) => {
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     w.mock_routes.retain(|r| r.id != id);
-                }
+                });
                 self.data.save();
                 self.sync_mock();
             }
@@ -96,7 +96,7 @@ impl Insomnia {
                 if cert.is_empty() || key.is_empty() {
                     self.toast("Choose both a certificate and a key file", cx);
                 } else {
-                    if let Some(w) = self.ws_mut() {
+                    self.with_ws(|w| {
                         w.client_certs.push(ClientCert {
                             id: new_id("cert"),
                             host,
@@ -104,7 +104,7 @@ impl Insomnia {
                             key,
                             enabled: true,
                         });
-                    }
+                    });
                     self.data.save();
                     for input in &self.cert_inputs[1..4] {
                         input.update(cx, |s, cx| s.set_value(String::new(), window, cx));
@@ -112,9 +112,9 @@ impl Insomnia {
                 }
             }
             MenuAction::DeleteCert(id) => {
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     w.client_certs.retain(|c| c.id != id);
-                }
+                });
                 self.data.save();
             }
             MenuAction::ToggleCert(id) => {

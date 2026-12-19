@@ -104,14 +104,9 @@ fn slow_serve(delay: std::time::Duration) -> String {
     let addr = listener.local_addr().expect("addr");
     std::thread::spawn(move || {
         for mut stream in listener.incoming().flatten().take(10) {
-            let mut head = Vec::new();
+            // One read is enough: the request head is small, and the reply does not depend on it.
             let mut chunk = [0u8; 1024];
-            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
-                match stream.read(&mut chunk).unwrap_or(0) {
-                    0 => break,
-                    n => head.extend_from_slice(&chunk[..n]),
-                }
-            }
+            let _ = stream.read(&mut chunk);
             std::thread::sleep(delay);
             let _ = write!(
                 stream,
@@ -143,11 +138,8 @@ fn starting_the_runner_again_stops_the_run_that_was_already_going(cx: &mut TestA
         app.run_all(window, cx);
     });
     let one_row = wait_for(window, &mut vcx, |app| app.runner.len() == 1 && !app.runner_running);
-    assert!(
-        one_row,
-        "only the newer run reports rows: {:?}",
-        act(window, &mut vcx, |app, _, _| app.runner.len())
-    );
+    let rows = act(window, &mut vcx, |app, _, _| app.runner.len());
+    assert!(one_row, "only the newer run reports rows: {rows}");
 }
 
 #[gpui::test]
@@ -176,4 +168,71 @@ fn asking_for_a_run_while_one_is_going_does_nothing(cx: &mut TestAppContext) {
     });
     assert!(act(window, &mut vcx, |app, _, _| app.runner.is_empty()
         && app.runner_gen == 0));
+}
+
+#[gpui::test]
+fn a_cancelled_proto_picker_leaves_the_file_unchanged(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    act(window, &mut vcx, |app, w, cx| {
+        app.run_action(MenuAction::GrpcPick, w, cx)
+    });
+    vcx.simulate_path_prompt_response(|_| None);
+    frame(window, &mut vcx);
+    let shown = act(window, &mut vcx, |app, _, cx| {
+        app.grpc_input.read(cx).value().to_string()
+    });
+    assert!(shown.is_empty(), "{shown:?}");
+}
+
+#[gpui::test]
+fn committing_while_in_bulk_mode_leaves_the_rows_to_the_bulk_editor(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Bulk", ReqProto::Http);
+    act(window, &mut vcx, |app, _, cx| {
+        app.bulk = true;
+        app.commit(cx);
+        app.bulk = false;
+    });
+    assert!(act(window, &mut vcx, |app, _, _| app.active_req().is_some()));
+}
+
+#[gpui::test]
+fn a_response_that_arrives_after_the_selection_moved_is_still_kept(cx: &mut TestAppContext) {
+    let base = slow_serve(std::time::Duration::from_millis(0));
+    let (window, mut vcx) = open_app(cx);
+    let a = new_request(window, &mut vcx, "First", ReqProto::Http);
+    let b = new_request(window, &mut vcx, "Second", ReqProto::Http);
+    act(window, &mut vcx, {
+        let a = a.clone();
+        move |app, w, cx| app.select_request_force(&a, w, cx)
+    });
+    frame(window, &mut vcx);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, {
+        let b = b.clone();
+        move |app, w, cx| {
+            app.send(w, cx);
+            app.select_request_force(&b, w, cx);
+        }
+    });
+    let kept = {
+        let a = a.clone();
+        wait_for(window, &mut vcx, move |app| app.responses.contains_key(&a))
+    };
+    assert!(kept, "the first request's response is stored");
+}
+
+#[gpui::test]
+fn a_run_waits_while_its_request_is_still_in_flight(cx: &mut TestAppContext) {
+    let base = slow_serve(std::time::Duration::from_millis(300));
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Slow", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, w, cx| app.run_all(w, cx));
+    assert!(wait_for(window, &mut vcx, |app| app.runner.len() == 1 && !app.runner_running));
+    let error = act(window, &mut vcx, |app, _, _| {
+        app.runner.first().and_then(|r| r.error.clone())
+    });
+    assert_eq!(error, None);
 }

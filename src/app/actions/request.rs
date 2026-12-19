@@ -58,10 +58,10 @@ impl Insomnia {
             MenuAction::PrettifyBody => {
                 let t = self.body.read(cx).value().to_string();
                 if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
-                    if let Ok(p) = serde_json::to_string_pretty(&v) {
-                        self.body.update(cx, |s, cx| s.set_value(p, window, cx));
-                        self.on_edit(cx);
-                    }
+                    // Serialising a parsed `Value` cannot fail; keep the text if it somehow did.
+                    let p = serde_json::to_string_pretty(&v).unwrap_or(t);
+                    self.body.update(cx, |s, cx| s.set_value(p, window, cx));
+                    self.on_edit(cx);
                 } else {
                     self.toast("Body is not valid JSON", cx);
                 }

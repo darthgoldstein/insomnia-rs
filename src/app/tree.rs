@@ -28,23 +28,23 @@ impl Insomnia {
             expanded: true,
             kind: ItemKind::Request(Box::new(rd)),
         };
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.items.push(item);
             if let Some(p) = parent
                 && let Some(pi) = w.item_mut(&p)
             {
                 pi.expanded = true;
             }
-        }
+        });
         self.loaded_req = None;
         self.commit_noop();
         self.select_request_force(&id, window, cx);
     }
 
     pub fn select_request_force(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.active_request = Some(id.to_string());
-        }
+        });
         if !self.tabs.iter().any(|t| t == id) {
             self.tabs.push(id.to_string());
         }
@@ -54,7 +54,7 @@ impl Insomnia {
     }
 
     pub fn create_folder(&mut self, name: &str, parent: Option<String>, cx: &mut Context<Self>) {
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.items.push(Item {
                 id: new_id("fld"),
                 parent,
@@ -62,7 +62,7 @@ impl Insomnia {
                 expanded: true,
                 kind: ItemKind::Folder,
             });
-        }
+        });
         self.data.save();
         cx.notify();
     }
@@ -73,9 +73,9 @@ impl Insomnia {
             .as_ref()
             .map(|a| self.ws().map(|w| w.is_descendant(a, id)).unwrap_or(false))
             .unwrap_or(false);
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.remove_item(id);
-        }
+        });
         let alive: Vec<String> = self
             .ws()
             .map(|w| w.items.iter().map(|i| i.id.clone()).collect())
@@ -84,9 +84,9 @@ impl Insomnia {
         self.ws_conns.retain(|k, _| alive.contains(k));
         self.grpc_results.retain(|k, _| alive.contains(k));
         if removed_active {
-            if let Some(w) = self.ws_mut() {
+            self.with_ws(|w| {
                 w.active_request = None;
-            }
+            });
             self.clear_editors(window, cx);
         }
         self.data.save();
@@ -133,9 +133,9 @@ impl Insomnia {
 
     pub fn move_item_to_root(&mut self, id: &str, cx: &mut Context<Self>) {
         self.commit(cx);
-        if let Some(w) = self.ws_mut() {
+        self.with_ws(|w| {
             w.move_item(id, None, None);
-        }
+        });
         self.data.save();
         cx.notify();
     }

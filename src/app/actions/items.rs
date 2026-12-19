@@ -10,9 +10,9 @@ impl Insomnia {
     ) -> Option<MenuAction> {
         match a {
             MenuAction::SelectEnv(id) => {
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     w.active_env = id;
-                }
+                });
                 self.data.save();
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
@@ -96,23 +96,23 @@ impl Insomnia {
             }
             MenuAction::NewWorkspace => self.open_name_modal(NameKind::NewWorkspace, "My Collection", window, cx),
             MenuAction::DeleteEnv(id) => {
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     w.environments.retain(|e| e.id != id);
                     if w.active_env.as_deref() == Some(id.as_str()) {
                         w.active_env = None;
                     }
-                }
+                });
                 self.env_sel = None;
                 self.sync_env_editor(window, cx);
                 self.data.save();
             }
             MenuAction::CollapseAll | MenuAction::ExpandAll => {
                 let open = matches!(a, MenuAction::ExpandAll);
-                if let Some(w) = self.ws_mut() {
+                self.with_ws(|w| {
                     for i in w.items.iter_mut().filter(|i| i.is_folder()) {
                         i.expanded = open;
                     }
-                }
+                });
                 self.data.save();
             }
             other => return Some(other),

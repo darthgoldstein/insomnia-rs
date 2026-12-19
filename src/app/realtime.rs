@@ -71,14 +71,16 @@ impl Insomnia {
             self.toast("Type a message first", cx);
             return;
         }
-        if self.ws_open(&id) {
-            let m = interpolate(&m, &self.env_value());
-            if let Some(c) = self.ws_conns.get(&id) {
-                c.send(m);
+        match self
+            .ws_conns
+            .get(&id)
+            .filter(|c| c.open.load(std::sync::atomic::Ordering::SeqCst))
+        {
+            Some(c) => {
+                c.send(interpolate(&m, &self.env_value()));
+                cx.notify();
             }
-            cx.notify();
-        } else {
-            self.toast("Not connected", cx);
+            None => self.toast("Not connected", cx),
         }
     }
 

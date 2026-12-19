@@ -16,7 +16,7 @@ fn actions_aimed_at_missing_things_do_nothing(cx: &mut TestAppContext) {
         app.run_action(MenuAction::SelectEnv(Some("x".into())), window, cx);
         app.run_action(MenuAction::ItemToggle("nope".into()), window, cx);
         app.run_action(MenuAction::WsDuplicate("nope".into()), window, cx);
-        app.run_action(MenuAction::WsDelete("nope".into()), window, cx);
+        app.confirm_action(MenuAction::WsDelete("nope".into()), window, cx);
     });
     frame(window, &mut vcx);
     assert!(act(window, &mut vcx, |app, _, _| app.ws().is_none()));
@@ -33,7 +33,7 @@ fn deleting_a_workspace_that_is_not_current_keeps_the_current_one(cx: &mut TestA
     let second = act(window, &mut vcx, |app, _, _| app.cur_ws.clone().unwrap_or_default());
     assert_ne!(first, second);
     act(window, &mut vcx, move |app, window, cx| {
-        app.run_action(MenuAction::WsDelete(first), window, cx)
+        app.confirm_action(MenuAction::WsDelete(first), window, cx)
     });
     assert_eq!(
         act(window, &mut vcx, |app, _, _| app.cur_ws.clone()).as_deref(),
@@ -181,4 +181,97 @@ fn duplicate_and_close_with_nothing_to_act_on_do_nothing(cx: &mut TestAppContext
     dispatch(window, &mut vcx, CloseOverlay);
     let count = act(window, &mut vcx, |app, _, _| app.ws().expect("workspace").items.len());
     assert_eq!(count, 1, "nothing was duplicated");
+}
+
+#[gpui::test]
+fn deleting_the_current_workspace_leaves_none_current(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Doomed", window, cx)
+    });
+    let doomed = act(window, &mut vcx, |app, _, _| app.cur_ws.clone().unwrap_or_default());
+    act(window, &mut vcx, move |app, window, cx| {
+        app.confirm_action(MenuAction::WsDelete(doomed), window, cx)
+    });
+    assert!(act(window, &mut vcx, |app, _, _| app.cur_ws.is_none()));
+}
+
+#[gpui::test]
+fn deleting_the_active_environment_clears_the_selection(cx: &mut TestAppContext) {
+    use crate::model::Environment;
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, window, cx| {
+        let w = app.ws_mut().expect("workspace");
+        w.environments.push(Environment {
+            id: "live".into(),
+            name: "Live".into(),
+            data: "{}".into(),
+            color: 0,
+        });
+        w.active_env = Some("live".into());
+        app.run_action(MenuAction::DeleteEnv("live".into()), window, cx);
+    });
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .and_then(|w| w.active_env.clone())
+        .is_none()));
+}
+
+#[gpui::test]
+fn a_mock_path_that_already_starts_with_a_slash_is_kept_as_it_is(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, window, cx| {
+        app.mock_inputs[0].update(cx, |s, cx| s.set_value("get".to_string(), window, cx));
+        app.mock_inputs[1].update(cx, |s, cx| s.set_value("/items".to_string(), window, cx));
+        app.run_action(MenuAction::AddMockRoute, window, cx);
+    });
+    let paths: Vec<String> = act(window, &mut vcx, |app, _, _| {
+        app.ws()
+            .map(|w| w.mock_routes.iter().map(|r| r.path.clone()).collect())
+            .unwrap_or_default()
+    });
+    assert_eq!(paths, vec!["/items".to_string()]);
+}
+
+#[gpui::test]
+fn bearer_auth_only_replaces_an_empty_or_header_or_query_placement(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Auth", ReqProto::Http);
+    for (before, after) in [("header", "Bearer"), ("query", "Bearer")] {
+        act(window, &mut vcx, move |app, window, cx| {
+            app.mutate_req(cx, move |r| r.auth.c = before.to_string());
+            app.run_action(MenuAction::SetAuth(AuthKind::Bearer), window, cx);
+        });
+        let got = act(window, &mut vcx, |app, _, _| app.active_req().map(|r| r.auth.c.clone()));
+        assert_eq!(got.as_deref(), Some(after), "placement {before}");
+    }
+}
+
+#[gpui::test]
+fn choosing_auth_with_no_request_selected_does_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, window, cx| {
+        app.ws_mut().expect("workspace").active_request = None;
+        app.run_action(MenuAction::SetAuth(AuthKind::Bearer), window, cx);
+    });
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.active_req().is_none()));
+}
+
+#[gpui::test]
+fn the_workspace_helper_runs_only_when_a_workspace_is_open(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    let (open, closed) = act(window, &mut vcx, |app, _, _| {
+        let open = app.with_ws(|w| w.items.len());
+        app.cur_ws = None;
+        (open, app.with_ws(|w| w.items.len()))
+    });
+    assert_eq!(open, Some(1));
+    assert_eq!(closed, None);
 }
