@@ -36,10 +36,12 @@ pub enum BodyKind {
     Xml,
     Yaml,
     Text,
+    /// The request body is the bytes of the file whose path is in the body text.
+    File,
 }
 
 impl BodyKind {
-    pub const ALL: [BodyKind; 8] = [
+    pub const ALL: [BodyKind; 9] = [
         BodyKind::None,
         BodyKind::Json,
         BodyKind::FormUrlEncoded,
@@ -48,6 +50,7 @@ impl BodyKind {
         BodyKind::Xml,
         BodyKind::Yaml,
         BodyKind::Text,
+        BodyKind::File,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -59,6 +62,7 @@ impl BodyKind {
             BodyKind::Xml => "XML",
             BodyKind::Yaml => "YAML",
             BodyKind::Text => "Plain Text",
+            BodyKind::File => "Binary File",
         }
     }
     pub fn content_type(self) -> Option<&'static str> {
@@ -70,6 +74,7 @@ impl BodyKind {
             BodyKind::Xml => Some("application/xml"),
             BodyKind::Yaml => Some("application/yaml"),
             BodyKind::Text => Some("text/plain"),
+            BodyKind::File => Some("application/octet-stream"),
         }
     }
     pub fn language(self) -> &'static str {

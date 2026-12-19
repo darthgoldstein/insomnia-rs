@@ -175,4 +175,18 @@ pub(crate) mod curl_import_tests {
         assert_eq!(header(&back, "x-a").as_deref(), Some("1"));
         assert_eq!(back.body_text, "{\"a\":1}");
     }
+
+    #[test]
+    fn a_file_body_exports_as_a_binary_upload() {
+        let p = Prepared {
+            method: "PUT".into(),
+            url: "https://h.test/up".into(),
+            headers: vec![],
+            body: PreparedBody::File("/data/it's.bin".into()),
+            digest: None,
+            oauth: None,
+        };
+        let cmd = to_curl(&p);
+        assert!(cmd.contains("--data-binary '@/data/it'\\''s.bin'"), "{cmd}");
+    }
 }

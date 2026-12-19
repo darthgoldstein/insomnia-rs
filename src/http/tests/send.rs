@@ -464,3 +464,42 @@ fn oauth_failures_are_reported() {
     let _ = server.join();
     assert!(res.error.unwrap_or_default().contains("no access_token"));
 }
+
+#[test]
+fn a_file_body_is_streamed_from_disk_and_a_missing_file_is_an_error() {
+    let path = std::env::temp_dir().join(format!("insomnia-file-body-{}.bin", std::process::id()));
+    std::fs::write(&path, b"\x00\x01bytes").expect("write fixture");
+    let file = path.display().to_string();
+    let (base, server) = serve(vec![ok("")]);
+    let mut p = prepared(format!("{base}/up"));
+    p.method = "PUT".into();
+    p.body = PreparedBody::File(file.clone());
+    let res = send(
+        p,
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &crate::platform::testing::Recorder::default(),
+    );
+    let seen = server.join().expect("server");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(res.error, None);
+    assert!(seen[0].starts_with("PUT /up"));
+    assert!(seen[0].contains("Content-Length: 7") || seen[0].contains("content-length: 7"));
+    assert!(seen[0].ends_with("\x00\x01bytes"));
+    assert!(timeline_has(&res, &format!("<file {file}>")));
+
+    let mut gone = prepared(format!("{base}/up"));
+    gone.body = PreparedBody::File(file.clone());
+    let res = send(
+        gone,
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &crate::platform::testing::Recorder::default(),
+    );
+    let err = res.error.expect("missing file");
+    assert!(err.starts_with(&format!("Could not read file {file}")), "{err}");
+}

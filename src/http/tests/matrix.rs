@@ -183,6 +183,7 @@ fn each_body_kind_sets_its_content_type_unless_one_is_already_set() {
         (BodyKind::Xml, Some("application/xml")),
         (BodyKind::Yaml, Some("application/yaml")),
         (BodyKind::Text, Some("text/plain")),
+        (BodyKind::File, Some("application/octet-stream")),
         (BodyKind::None, None),
         // a multipart boundary is only known once the body is built, so prepare leaves it alone
         (BodyKind::Multipart, None),

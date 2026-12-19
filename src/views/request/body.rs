@@ -98,6 +98,35 @@ impl Insomnia {
                 )
                 .child(div().h(px(140.)).child(Editor::new(&self.gql_vars).h(relative(1.))))
                 .into_any_element(),
+            BodyKind::File => v_flex()
+                .size_full()
+                .gap(sp(2.))
+                .p(pad_sm())
+                .text_size(fs_xs())
+                .text_color(p.muted)
+                .child(div().child("The request sends the bytes of this file as its body."))
+                .child(
+                    h_flex()
+                        .gap(sp(2.))
+                        .child(div().flex_1().min_w_0().child(Editor::new(&self.body).h(lh_sm())))
+                        .child(
+                            div()
+                                .id("body-file-pick")
+                                .debug_selector(|| "body-file-pick".into())
+                                .px(sp(3.))
+                                .h(lh_sm())
+                                .flex()
+                                .items_center()
+                                .rounded(px(4.))
+                                .border_1()
+                                .border_color(p.hl_md)
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(p.hl_xs))
+                                .child("Choose file…")
+                                .on_click(cx.listener(|this, _, w, cx| this.pick_body_file(w, cx))),
+                        ),
+                )
+                .into_any_element(),
             _ => div()
                 .size_full()
                 .child(Editor::new(&self.body).h(relative(1.)))
@@ -108,5 +137,27 @@ impl Insomnia {
             .child(bar)
             .child(div().flex_1().min_h_0().child(body))
             .when(kind == BodyKind::Json, |d| d.child(beautify))
+    }
+
+    /// Asks for a file and puts its path in the body editor; the send reads the file then.
+    pub(crate) fn pick_body_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(p) = paths.first()
+            {
+                let v = p.display().to_string();
+                let _ = this.update_in(cx, |this, w, cx| {
+                    this.body.update(cx, |s, cx| s.set_value(v, w, cx));
+                    this.on_edit(cx);
+                });
+            }
+        })
+        .detach();
     }
 }

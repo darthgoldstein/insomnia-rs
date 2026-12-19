@@ -19,6 +19,8 @@ pub enum PreparedBody {
     Raw(String),
     Form(Vec<(String, String)>),
     Multipart(Vec<(String, String)>),
+    /// The bytes of this file, read when the request is sent.
+    File(String),
 }
 
 /// TLS material for one request: optional extra CA bundle and a matching client certificate (cert PEM path, key PEM path).

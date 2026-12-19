@@ -239,7 +239,7 @@ gpui needs macOS runners (Metal). Use `macos-15` (Apple Silicon) and `macos-15-i
 - [ ] URL/variable UX: pill click-to-edit and hover to preview the resolved value; autocomplete for `{% tag %}` and for header values, body,
       auth and environment editors; popup positioning/overlap with tabs; keyboard-test with real input.
 - [~] Environments: colours (a dot in the list and six swatches in the manager) and private environments (a switch that keeps them out of git sync; local files keep them) are done. Still open: sub-environments of sub-environments, secret masking, import/export of private flags, per-folder environments.
-- [~] Request features to audit against the importers' output: GraphQL schema introspection + autocomplete, binary/file body, per-request
+- [~] Request features to audit against the importers' output: GraphQL schema introspection + autocomplete, binary/file body (done: a "Binary File" body kind whose path is chosen with "Choose file…"; the send streams the file from disk, a missing file is reported before sending, curl export uses `--data-binary @path`, and codegen embeds the text only when the file is UTF-8), per-request
   settings (done: send cookies, store cookies and follow redirects, in the request's sidebar menu under Settings, imported and exported as
   Insomnia's `settingSendCookies`/`settingStoreCookies`/`settingFollowRedirects`; timeout and SSL validation stay app-wide, as in Insomnia), per-request proxy, cookie editor per jar.
 - [ ] Response: save/copy as, search-in-response, large-body streaming, HTML/XML/image/PDF preview, timeline with full request/response bytes.

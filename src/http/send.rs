@@ -208,6 +208,16 @@ pub fn send(
             tl.push(('|', s.clone()));
             rb = rb.body(s);
         }
+        PreparedBody::File(path) => match std::fs::File::open(&path) {
+            Ok(file) => {
+                tl.push(('|', format!("<file {path}>")));
+                rb = rb.body(file);
+            }
+            Err(e) => {
+                res.error = Some(format!("Could not read file {path}: {e}"));
+                return res;
+            }
+        },
         PreparedBody::Multipart(f) => {
             let mut form = reqwest::blocking::multipart::Form::new();
             for (k, v) in f {

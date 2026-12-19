@@ -28,6 +28,7 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
                 .map(|p| (interpolate(&p.name, env), interpolate(&p.value, env)))
                 .collect(),
         ),
+        BodyKind::File => PreparedBody::File(interpolate(&r.body_text, env)),
         BodyKind::Graphql => {
             let vars: serde_json::Value =
                 serde_json::from_str(&interpolate(&r.body_vars, env)).unwrap_or(serde_json::Value::Null);
@@ -113,7 +114,7 @@ pub fn prepare(r: &RequestData, env: &serde_json::Value) -> Prepared {
 /// Body of a prepared request as text (multipart is not representable and yields "").
 pub fn body_text(b: &PreparedBody) -> String {
     match b {
-        PreparedBody::None | PreparedBody::Multipart(_) => String::new(),
+        PreparedBody::None | PreparedBody::Multipart(_) | PreparedBody::File(_) => String::new(),
         PreparedBody::Raw(s) => s.clone(),
         PreparedBody::Form(f) => f
             .iter()

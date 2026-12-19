@@ -98,3 +98,40 @@ fn save_response_writes_each_kind_of_body_to_the_downloads_folder(cx: &mut TestA
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[gpui::test]
+fn choose_file_puts_the_picked_path_in_a_file_body(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Upload", ReqProto::Http);
+    open_body_tab(window, &mut vcx);
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| r.body_kind = BodyKind::File)
+    });
+    frame(window, &mut vcx);
+    click(window, &mut vcx, "body-file-pick");
+    vcx.simulate_path_prompt_response(|_| Some(vec![std::path::PathBuf::from("/data/upload.bin")]));
+    frame(window, &mut vcx);
+    let body = act(window, &mut vcx, |app, _, cx| app.body.read(cx).value().to_string());
+    assert_eq!(body, "/data/upload.bin");
+    let saved = act(window, &mut vcx, |app, _, _| {
+        app.active_req().map(|r| r.body_text.clone())
+    });
+    assert_eq!(saved.as_deref(), Some("/data/upload.bin"));
+}
+
+#[gpui::test]
+fn cancelling_the_file_picker_keeps_the_body(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Upload", ReqProto::Http);
+    open_body_tab(window, &mut vcx);
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| r.body_kind = BodyKind::File)
+    });
+    frame(window, &mut vcx);
+    set_body(window, &mut vcx, "/keep/me.bin");
+    click(window, &mut vcx, "body-file-pick");
+    vcx.simulate_path_prompt_response(|_| None);
+    frame(window, &mut vcx);
+    let body = act(window, &mut vcx, |app, _, cx| app.body.read(cx).value().to_string());
+    assert_eq!(body, "/keep/me.bin");
+}

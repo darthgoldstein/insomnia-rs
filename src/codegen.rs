@@ -45,6 +45,8 @@ fn body_str(p: &Prepared) -> Option<String> {
                 .join("&"),
         ),
         PreparedBody::Multipart(_) => None,
+        // A file can only be written into generated code when it is text.
+        PreparedBody::File(path) => std::fs::read_to_string(path).ok(),
     }
 }
 
@@ -63,6 +65,12 @@ fn python(p: &Prepared) -> String {
         args.push("headers=headers".into());
     }
     match &p.body {
+        PreparedBody::File(_) => {
+            if let Some(b) = body_str(p) {
+                s += &format!("payload = {}\n", q(&b));
+                args.push("data=payload".into());
+            }
+        }
         PreparedBody::Raw(b) => {
             s += &format!("payload = {}\n", q(b));
             args.push("data=payload".into());

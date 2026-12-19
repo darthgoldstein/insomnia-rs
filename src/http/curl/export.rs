@@ -28,6 +28,7 @@ pub fn to_curl(p: &Prepared) -> String {
                 parts.push(format!("--form {}", shell_quote(&format!("{k}={v}"))));
             }
         }
+        PreparedBody::File(path) => parts.push(format!("--data-binary {}", shell_quote(&format!("@{path}")))),
     }
     parts.join(" \\\n  ")
 }
