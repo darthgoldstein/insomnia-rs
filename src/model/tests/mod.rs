@@ -46,6 +46,12 @@ mod tree;
 mod folders;
 
 #[cfg(test)]
+mod environments;
+
+#[cfg(test)]
+mod collections;
+
+#[cfg(test)]
 mod persistence;
 
 #[cfg(test)]

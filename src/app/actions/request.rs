@@ -90,22 +90,30 @@ impl Insomnia {
             }
             MenuAction::SaveResponse => {
                 if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
-                    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)])
-                        .trim_start()
-                        .to_string();
-                    let ext = if head.starts_with(['{', '[']) {
-                        "json"
-                    } else if head.starts_with('<') {
-                        "html"
-                    } else {
-                        "txt"
-                    };
                     let dir = crate::model::downloads_dir();
-                    let path = dir.join(format!("response-{}.{ext}", r.at));
+                    let path = dir.join(format!("response-{}.{}", r.at, response_ext(r)));
                     match std::fs::write(&path, &r.body) {
                         Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),
                         Err(e) => self.toast(format!("Save failed: {e}"), cx),
                     }
+                }
+            }
+            MenuAction::SaveResponseAs => {
+                let r = self.active_id().and_then(|id| self.responses.get(&id)).cloned()?;
+                let name = format!("response-{}.{}", r.at, response_ext(&r));
+                let rx = cx.prompt_for_new_path(&crate::model::downloads_dir(), Some(&name));
+                cx.spawn_in(window, async move |this, cx| {
+                    if let Ok(Ok(Some(path))) = rx.await {
+                        let _ = this.update_in(cx, |this, _w, cx| this.write_response_to(&path, &r.body, cx));
+                    }
+                })
+                .detach();
+            }
+            MenuAction::CopyResponseHeaders => {
+                if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
+                    let text: String = r.headers.iter().map(|(k, v)| format!("{k}: {v}\n")).collect();
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    self.toast("Headers copied", cx);
                 }
             }
             MenuAction::CopyCurl => {
@@ -116,5 +124,29 @@ impl Insomnia {
             other => return Some(other),
         }
         None
+    }
+}
+
+impl Insomnia {
+    /// Write a response body to the path the user chose, and say where it went or why it failed.
+    pub(crate) fn write_response_to(&mut self, path: &std::path::Path, body: &[u8], cx: &mut Context<Self>) {
+        let msg = match std::fs::write(path, body) {
+            Ok(_) => format!("Saved to {}", path.display()),
+            Err(e) => format!("Save failed: {e}"),
+        };
+        self.toast(msg, cx);
+    }
+}
+
+/// File extension for a saved response, from the first bytes: JSON, HTML/XML or plain text.
+pub(crate) fn response_ext(r: &crate::http::Response) -> &'static str {
+    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)]);
+    let head = head.trim_start();
+    if head.starts_with(['{', '[']) {
+        "json"
+    } else if head.starts_with('<') {
+        "html"
+    } else {
+        "txt"
     }
 }

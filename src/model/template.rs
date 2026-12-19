@@ -24,8 +24,13 @@ pub(crate) fn lookup(v: &serde_json::Value, path: &str) -> Option<String> {
 
 /// Merge base environment with the sub environment (sub wins, shallow merge like Insomnia).
 pub fn merged_env(base: &str, sub: Option<&str>) -> serde_json::Value {
+    merged_layers([Some(base), sub].into_iter().flatten())
+}
+
+/// The values of several environment layers, merged in order: a later layer's keys win.
+pub fn merged_layers<'a>(layers: impl IntoIterator<Item = &'a str>) -> serde_json::Value {
     let mut out = serde_json::Map::new();
-    for src in [Some(base), sub].into_iter().flatten() {
+    for src in layers {
         if let Ok(serde_json::Value::Object(m)) = serde_json::from_str::<serde_json::Value>(src) {
             for (k, v) in m {
                 out.insert(k, v);
@@ -33,6 +38,44 @@ pub fn merged_env(base: &str, sub: Option<&str>) -> serde_json::Value {
         }
     }
     serde_json::Value::Object(out)
+}
+
+/// Names that mark a value as a secret, matched case-insensitively against the key.
+const SECRET_KEY_MARKERS: [&str; 9] = [
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "apikey",
+    "api_key",
+    "api-key",
+    "credential",
+    "private",
+];
+
+/// The values of an environment whose keys look like secrets (`token`, `password`, `api_key`, …). Short values
+/// are skipped: masking "1" would blank every digit in the console.
+pub fn secret_values(env: &serde_json::Value) -> Vec<String> {
+    let Some(map) = env.as_object() else { return vec![] };
+    map.iter()
+        .filter(|(k, _)| {
+            let k = k.to_lowercase();
+            SECRET_KEY_MARKERS.iter().any(|m| k.contains(m))
+        })
+        .filter_map(|(_, v)| match v {
+            serde_json::Value::String(s) => Some(s.clone()),
+            serde_json::Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+        .filter(|s| s.chars().count() >= 4)
+        .collect()
+}
+
+/// Replace each secret in `text` with a mask.
+pub fn mask_secrets(text: &str, secrets: &[String]) -> String {
+    secrets
+        .iter()
+        .fold(text.to_string(), |t, s| t.replace(s.as_str(), "••••"))
 }
 
 /// Replace `{{ _.name }}`, `{{ name }}` and a small set of `{% tag %}`s.

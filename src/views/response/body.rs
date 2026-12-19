@@ -24,7 +24,9 @@ impl Insomnia {
                                     MenuItemDef::new("Preview", MenuAction::SetPreview(false)).checked(!this.resp_raw),
                                     MenuItemDef::new("Raw Data", MenuAction::SetPreview(true)).checked(this.resp_raw),
                                     MenuItemDef::new("Copy Body to Clipboard", MenuAction::CopyResponse).sep(),
+                                    MenuItemDef::new("Copy Response Headers", MenuAction::CopyResponseHeaders),
                                     MenuItemDef::new("Save Response to Downloads", MenuAction::SaveResponse),
+                                    MenuItemDef::new("Save Response As…", MenuAction::SaveResponseAs),
                                 ];
                                 this.open_menu(
                                     point(ev.position().x - px(20.), ev.position().y + px(14.)),
@@ -36,6 +38,20 @@ impl Insomnia {
                     ),
             )
             .child(match (self.resp_raw, res.image_format()) {
+                (false, None) if res.content_type().contains("application/pdf") => v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .justify_center()
+                    .gap(pad_md())
+                    .text_color(p.muted)
+                    .child("PDF responses are not rendered in the app.")
+                    .child(
+                        header_button("resp-pdf-save", "Save Response As…", &p)
+                            .debug_selector(|| "resp-pdf-save".into())
+                            .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::SaveResponseAs, w, cx))),
+                    )
+                    .into_any_element(),
                 (false, Some(fmt)) => div()
                     .id("resp-image")
                     .debug_selector(|| "resp-image".into())
@@ -170,8 +186,48 @@ pub(super) fn cookies_view(p: Pal, res: &Response) -> AnyElement {
     }
 }
 
-/// Console tab: the request timeline, one line per event, coloured by kind.
-pub(super) fn timeline_view(p: Pal, res: &Response) -> AnyElement {
+/// Longest run of bytes shown for one body in the console's full view; the rest is in the saved file.
+const CONSOLE_BODY_SHOWN: usize = 64 * 1024;
+/// Lines shown for one body in the console's full view.
+const CONSOLE_BODY_LINES: usize = 200;
+
+/// One body in the console's full view: its size, then its first lines.
+fn console_body(p: Pal, title: &str, bytes: &[u8]) -> AnyElement {
+    let shown = &bytes[..bytes.len().min(CONSOLE_BODY_SHOWN)];
+    let text = String::from_utf8_lossy(shown).into_owned();
+    let mut lines: Vec<String> = text.lines().take(CONSOLE_BODY_LINES).map(str::to_string).collect();
+    if bytes.is_empty() {
+        lines.push("(empty)".into());
+    } else if bytes.len() > CONSOLE_BODY_SHOWN || text.lines().count() > CONSOLE_BODY_LINES {
+        lines.push(format!(
+            "… {} bytes in all; save the response to see the rest",
+            bytes.len()
+        ));
+    }
+    v_flex()
+        .px(pad_md())
+        .py(sp(2.))
+        .gap(sp(1.))
+        .border_t_1()
+        .border_color(p.hl_sm)
+        .child(
+            div()
+                .text_size(fs_xs())
+                .text_color(p.muted)
+                .child(format!("{title} · {} bytes", bytes.len())),
+        )
+        .children(lines.into_iter().map(|l| {
+            div()
+                .font_family(MONO)
+                .text_size(fs_sm())
+                .child(if l.is_empty() { " ".to_string() } else { l })
+        }))
+        .into_any_element()
+}
+
+/// Console tab: the request timeline, one line per event, coloured by kind. With `full`, the request body as
+/// sent and the response body follow it.
+pub(super) fn timeline_view(p: Pal, res: &Response, full: bool) -> AnyElement {
     let rows: Vec<AnyElement> = res
         .timeline
         .iter()
@@ -200,5 +256,47 @@ pub(super) fn timeline_view(p: Pal, res: &Response) -> AnyElement {
         .overflow_y_scroll()
         .py(pad_sm())
         .children(rows)
+        .when(full, |d| {
+            d.child(console_body(p, "Request body", &res.sent_body))
+                .child(console_body(p, "Response body", &res.body))
+        })
         .into_any_element()
+}
+
+impl Insomnia {
+    /// Console tab: the full-bytes switch above the timeline.
+    pub(super) fn console_view(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> AnyElement {
+        let full = self.console_full;
+        v_flex()
+            .size_full()
+            .child(
+                h_flex()
+                    .h(lh_sm())
+                    .flex_none()
+                    .items_center()
+                    .px(pad_sm())
+                    .border_b_1()
+                    .border_color(p.hl_md)
+                    .child(
+                        div()
+                            .id("console-full")
+                            .debug_selector(|| "console-full".into())
+                            .flex()
+                            .items_center()
+                            .h(lh_xs())
+                            .px(sp(3.))
+                            .text_size(fs_xs())
+                            .cursor_pointer()
+                            .bg(if full { p.accent } else { p.hl_sm })
+                            .text_color(if full { p.accent_text } else { p.text })
+                            .child("Full bytes")
+                            .on_click(cx.listener(|this, _, _w, cx| {
+                                this.console_full = !this.console_full;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(div().flex_1().min_h_0().child(timeline_view(p, res, full)))
+            .into_any_element()
+    }
 }

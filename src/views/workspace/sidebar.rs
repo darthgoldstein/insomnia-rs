@@ -246,7 +246,9 @@ impl Insomnia {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, ev: &MouseDownEvent, _w, cx| {
-                    this.open_menu(ev.position, item_menu(&id_menu, is_folder, is_http), 180.0, cx);
+                    let mut items = item_menu(&id_menu, is_folder, is_http);
+                    items.extend(this.move_menu_items(&id_menu));
+                    this.open_menu(ev.position, items, 180.0, cx);
                 }),
             )
             // active border (absolute left-0 w-0.5 bg-surprise)
@@ -293,7 +295,9 @@ impl Insomnia {
                     .child(icon(Ic::Ellipsis, fs_sm()))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                         cx.stop_propagation();
-                        this.open_menu(ev.position(), item_menu(&id_more, is_folder, is_http), 180.0, cx);
+                        let mut items = item_menu(&id_more, is_folder, is_http);
+                        items.extend(this.move_menu_items(&id_more));
+                        this.open_menu(ev.position(), items, 180.0, cx);
                     })),
             );
         row.into_any_element()

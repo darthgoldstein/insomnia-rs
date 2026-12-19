@@ -98,6 +98,7 @@ fn the_environment_menu_lists_each_environment_and_picks_one(cx: &mut TestAppCon
             data: "{}".into(),
             color: 0,
             private: false,
+            parent: None,
         });
     });
     frame(window, &mut vcx);

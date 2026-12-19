@@ -28,6 +28,7 @@ actions!(
         DuplicateRequest,
         CloseOverlay,
         GoDashboard,
+        QuickOpen,
         Quit
     ]
 );
@@ -87,6 +88,8 @@ pub enum MenuAction {
     GenerateCode,
     SetPreview(bool),
     SaveResponse,
+    SaveResponseAs,
+    CopyResponseHeaders,
     ShowHistory(usize),
     AddCert,
     MockToggle,
@@ -122,6 +125,10 @@ pub enum MenuAction {
     ClearCookies,
     DeleteCookie(usize),
     DeleteEnv(String),
+    /// Nest an environment in another one (`None` puts it directly under the base environment).
+    SetEnvParent(String, Option<String>),
+    /// Move an item and its children into another collection (item id, collection id).
+    MoveToWorkspace(String, String),
     CollapseAll,
     ExpandAll,
 }
@@ -182,6 +189,8 @@ pub enum NameKind {
 pub enum Modal {
     Name(NameKind),
     Env,
+    /// ⌘P: find a request in the open collection by name or URL.
+    QuickOpen,
     Cookies,
     Settings,
     /// Settings for the folder with this id.
@@ -235,6 +244,8 @@ pub struct Insomnia {
     pub dash_filter: Entity<InputState>,
 
     pub filter: Entity<InputState>,
+    /// The Quick Open box (⌘P).
+    pub quick_input: Entity<InputState>,
     pub sidebar_visible: bool,
     pub tabs: Vec<String>,
     pub blanks: Vec<KvRow>,
@@ -265,6 +276,8 @@ pub struct Insomnia {
     pub req_tab: ReqTab,
     pub resp_tab: RespTab,
     pub resp_raw: bool,
+    /// Console tab: also show the sent request body and the response body.
+    pub console_full: bool,
     pub resp_view: Entity<EditorState>,
 
     pub responses: HashMap<String, Response>,
@@ -283,6 +296,8 @@ pub struct Insomnia {
     pub folder_headers: Entity<EditorState>,
     pub folder_pre: Entity<EditorState>,
     pub folder_post: Entity<EditorState>,
+    /// The folder's environment, as JSON text.
+    pub folder_env: Entity<EditorState>,
     pub folder_auth_a: Entity<InputState>,
     pub folder_auth_b: Entity<InputState>,
     pub folder_auth_kind: AuthKind,

@@ -54,6 +54,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
         None
     };
 
+    let mut folder_envs: Vec<(usize, String, String)> = vec![];
     for r in resources {
         let ty = s(r, "_type");
         let pid = s(r, "parentId");
@@ -175,19 +176,39 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                     .get("data")
                     .map(|d| serde_json::to_string_pretty(d).unwrap_or_default())
                     .unwrap_or_else(|| "{}".into());
+                let parent_is_folder = resources
+                    .iter()
+                    .any(|x| s(x, "_id") == pid && s(x, "_type") == "request_group");
                 if is_ws_parent || s(r, "name") == "Base Environment" {
                     workspaces[wi].base_env = data;
+                } else if parent_is_folder {
+                    folder_envs.push((wi, pid.clone(), data));
                 } else {
                     workspaces[wi].environments.push(Environment {
                         id: s(r, "_id"),
                         name: s(r, "name"),
                         data,
                         color: 0x7d69cb,
-                        private: false,
+                        private: r.get("isPrivate").and_then(Value::as_bool).unwrap_or(false),
+                        // Nested under another sub-environment; checked against the imported set below.
+                        parent: Some(pid.clone()),
                     });
                 }
             }
             _ => {}
+        }
+    }
+    // A folder's environment belongs to that folder; a sub-environment's parent must be another imported
+    // environment, otherwise it sits directly under the base environment.
+    for (wi, folder, data) in folder_envs {
+        workspaces[wi].folders.entry(folder).or_default().environment = data;
+    }
+    for w in &mut workspaces {
+        let ids: std::collections::HashSet<String> = w.environments.iter().map(|e| e.id.clone()).collect();
+        for e in &mut w.environments {
+            if e.parent.as_ref().is_some_and(|p| !ids.contains(p)) {
+                e.parent = None;
+            }
         }
     }
     // Fresh ids avoid collisions with already-imported copies.

@@ -7,6 +7,7 @@ use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 mod auth_ui;
 mod body_actions;
 mod code_modal;
+mod collections;
 mod dashboard_ui;
 mod e2e;
 mod env_flow;
@@ -24,6 +25,7 @@ mod mock_ui;
 mod modal_edges;
 mod modal_flows;
 mod modals;
+mod nested_envs;
 mod pane_ui;
 mod realtime;
 mod render;
@@ -130,6 +132,7 @@ fn sample_response(url: &str) -> crate::http::Response {
     use crate::model::Cookie;
     Response {
         status: 200,
+        sent_body: vec![],
         status_text: "OK".into(),
         headers: vec![
             ("content-type".into(), "application/json".into()),

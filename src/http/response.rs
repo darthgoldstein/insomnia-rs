@@ -15,6 +15,8 @@ pub struct Response {
     pub url: String,
     pub error: Option<String>,
     pub at: u64,
+    /// The request body as it was sent (a file body is shown as its path). Shown by the console's full-bytes view.
+    pub sent_body: Vec<u8>,
 }
 
 impl Response {

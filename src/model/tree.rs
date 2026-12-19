@@ -22,6 +22,9 @@ pub struct Workspace {
     pub description: String,
     #[serde(default)]
     pub items: Vec<Item>,
+    /// The request tabs that were open, restored when the collection is opened again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_tabs: Vec<String>,
     #[serde(default)]
     pub base_env: String,
     #[serde(default)]
@@ -58,6 +61,96 @@ impl Workspace {
     /// The settings of a folder, or empty ones when it has none.
     pub fn folder_settings(&self, id: &str) -> FolderSettings {
         self.folders.get(id).cloned().unwrap_or_default()
+    }
+
+    /// Remove an item and everything under it, with the folder settings of those folders, for a move to
+    /// another collection. Returns nothing when there is no such item.
+    pub fn take_subtree(&mut self, id: &str) -> (Vec<Item>, Vec<(String, FolderSettings)>) {
+        if self.item(id).is_none() {
+            return (vec![], vec![]);
+        }
+        let mut ids: Vec<String> = vec![id.to_string()];
+        let mut next = 0;
+        while next < ids.len() {
+            let cur = ids[next].clone();
+            for it in &self.items {
+                if it.parent.as_deref() == Some(cur.as_str()) && !ids.contains(&it.id) {
+                    ids.push(it.id.clone());
+                }
+            }
+            next += 1;
+        }
+        let (mut items, mut rest) = (vec![], vec![]);
+        for it in std::mem::take(&mut self.items) {
+            if ids.contains(&it.id) {
+                items.push(it);
+            } else {
+                rest.push(it);
+            }
+        }
+        self.items = rest;
+        let folders = ids
+            .iter()
+            .filter_map(|fid| self.folders.remove(fid).map(|f| (fid.clone(), f)))
+            .collect();
+        (items, folders)
+    }
+
+    /// The environments an environment is nested in, nearest first. A loop in the data stops the walk.
+    pub fn env_ancestors(&self, id: &str) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        let mut cur = self
+            .environments
+            .iter()
+            .find(|e| e.id == id)
+            .and_then(|e| e.parent.clone());
+        while let Some(p) = cur {
+            if out.len() > 32 || out.contains(&p) || p == id {
+                break;
+            }
+            cur = self
+                .environments
+                .iter()
+                .find(|e| e.id == p)
+                .and_then(|e| e.parent.clone());
+            out.push(p);
+        }
+        out
+    }
+
+    /// The environment layers that apply to a request, in merge order (later wins): the base environment, then
+    /// the environments of the request's parent folders (outermost first), then the active environment and the
+    /// environments it is nested in (outermost first). A nesting loop stops where it would repeat.
+    pub fn env_layers(&self, request: Option<&str>) -> Vec<&str> {
+        let mut out = vec![self.base_env.as_str()];
+        if let Some(id) = request {
+            let parent = self.item(id).and_then(|i| i.parent.clone());
+            for folder in self.folder_chain(parent.as_deref()) {
+                match self.folders.get(&folder).map(|f| f.environment.as_str()) {
+                    Some(e) if !e.is_empty() => out.push(e),
+                    _ => {}
+                }
+            }
+        }
+        let mut chain: Vec<&str> = vec![];
+        let mut seen: Vec<String> = vec![];
+        let mut cur = self.active_env.clone();
+        while let Some(id) = cur {
+            if chain.len() > 32 {
+                break;
+            }
+            let Some(e) = self.environments.iter().find(|e| e.id == id) else {
+                break;
+            };
+            if seen.contains(&e.id) {
+                break;
+            }
+            seen.push(e.id.clone());
+            chain.push(e.data.as_str());
+            cur = e.parent.clone();
+        }
+        out.extend(chain.into_iter().rev());
+        out
     }
 
     /// The request as it is sent: headers, auth and scripts from its parent folders applied.
@@ -123,6 +216,7 @@ impl Workspace {
             client_certs: vec![],
             mock_routes: vec![],
             folders: BTreeMap::new(),
+            open_tabs: vec![],
             id: new_id("wrk"),
             name: name.into(),
             description: String::new(),

@@ -143,6 +143,7 @@ mod tests {
     fn response(body: &str, headers: Vec<(&str, &str)>) -> Response {
         Response {
             status: 200,
+            sent_body: vec![],
             status_text: "OK".into(),
             headers: headers.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
             body: body.as_bytes().to_vec(),

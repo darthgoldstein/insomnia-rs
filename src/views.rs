@@ -61,8 +61,9 @@ impl Render for Insomnia {
                     )
                     .child(self.status_bar(p, cx)),
             )
-            .children(self.render_menu(window, cx))
+            // The menu goes after the modal so that a menu opened from inside a dialog is not under its backdrop.
             .children(self.render_modal(window, cx))
+            .children(self.render_menu(window, cx))
             .children(self.toast.clone().map(|t| toast_view(p, t)))
     }
 }
@@ -176,6 +177,7 @@ impl Insomnia {
     /// Keyboard actions for the whole window. Each one is a thin forward to a method on `Insomnia`.
     fn bind_root_actions(&mut self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &SendRequest, w, cx| this.send(w, cx)))
+            .on_action(cx.listener(|this, _: &QuickOpen, w, cx| this.open_quick_open(w, cx)))
             .on_action(cx.listener(|this, _: &NewRequest, w, cx| {
                 if this.cur_ws.is_some() {
                     this.open_name_modal(NameKind::NewRequest(None, ReqProto::Http), "New Request", w, cx)

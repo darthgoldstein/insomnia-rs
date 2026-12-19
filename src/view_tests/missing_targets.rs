@@ -210,6 +210,7 @@ fn deleting_the_active_environment_clears_the_selection(cx: &mut TestAppContext)
             data: "{}".into(),
             color: 0,
             private: false,
+            parent: None,
         });
         w.active_env = Some("live".into());
         app.run_action(MenuAction::DeleteEnv("live".into()), window, cx);

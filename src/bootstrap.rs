@@ -4,24 +4,61 @@
 use crate::app::*;
 use crate::{icons, model};
 use gpui::*;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const WINDOW_SIZE: (f32, f32) = (1360., 860.);
 pub const TITLE: &str = "insomnia-rs";
 
-pub fn key_bindings() -> Vec<KeyBinding> {
+/// The keystroke an action uses: the saved override when it parses, otherwise the default. The override is
+/// leaked once so that gpui can hold it for the life of the app; a few short strings at startup.
+pub fn shortcut(name: &str, default: &'static str, overrides: &BTreeMap<String, String>) -> &'static str {
+    let Some(key) = overrides.get(name) else { return default };
+    if key.trim().is_empty() || Keystroke::parse_with_os(key.trim(), host_os()).is_err() {
+        return default;
+    }
+    Box::leak(key.trim().to_string().into_boxed_str())
+}
+
+fn host_os() -> OperatingSystem {
+    if cfg!(target_os = "macos") {
+        OperatingSystem::Mac
+    } else if cfg!(target_os = "windows") {
+        OperatingSystem::Windows
+    } else {
+        OperatingSystem::Linux
+    }
+}
+
+/// The app's key bindings, with the saved shortcut overrides applied.
+pub fn key_bindings(overrides: &BTreeMap<String, String>) -> Vec<KeyBinding> {
+    let app = Some("InsomniaApp");
     vec![
-        KeyBinding::new("cmd-enter", SendRequest, Some("InsomniaApp")),
-        KeyBinding::new("cmd-n", NewRequest, Some("InsomniaApp")),
-        KeyBinding::new("cmd-shift-n", NewFolder, Some("InsomniaApp")),
-        KeyBinding::new("cmd-l", FocusUrl, Some("InsomniaApp")),
-        KeyBinding::new("cmd-,", OpenSettings, Some("InsomniaApp")),
-        KeyBinding::new("cmd-\\", ToggleSidebar, Some("InsomniaApp")),
-        KeyBinding::new("cmd-d", DuplicateRequest, Some("InsomniaApp")),
-        KeyBinding::new("escape", CloseOverlay, Some("InsomniaApp")),
-        KeyBinding::new("cmd-shift-d", GoDashboard, Some("InsomniaApp")),
-        KeyBinding::new("cmd-q", Quit, None),
+        KeyBinding::new(shortcut("SendRequest", "cmd-enter", overrides), SendRequest, app),
+        KeyBinding::new(shortcut("NewRequest", "cmd-n", overrides), NewRequest, app),
+        KeyBinding::new(shortcut("NewFolder", "cmd-shift-n", overrides), NewFolder, app),
+        KeyBinding::new(shortcut("FocusUrl", "cmd-l", overrides), FocusUrl, app),
+        KeyBinding::new(shortcut("OpenSettings", "cmd-,", overrides), OpenSettings, app),
+        KeyBinding::new(shortcut("ToggleSidebar", "cmd-\\", overrides), ToggleSidebar, app),
+        KeyBinding::new(shortcut("DuplicateRequest", "cmd-d", overrides), DuplicateRequest, app),
+        KeyBinding::new(shortcut("CloseOverlay", "escape", overrides), CloseOverlay, app),
+        KeyBinding::new(shortcut("GoDashboard", "cmd-shift-d", overrides), GoDashboard, app),
+        KeyBinding::new(shortcut("QuickOpen", "cmd-p", overrides), QuickOpen, app),
+        KeyBinding::new(shortcut("Quit", "cmd-q", overrides), Quit, None),
     ]
+}
+
+/// The shortcut overrides in the saved data, read without touching the file otherwise: `start` binds the keys
+/// before the window (and its own load) exists. A missing or unreadable file means no overrides.
+fn saved_shortcuts() -> BTreeMap<String, String> {
+    shortcuts_in(&model::data_path())
+}
+
+fn shortcuts_in(path: &Path) -> BTreeMap<String, String> {
+    match model::load_from(path) {
+        model::LoadResult::Loaded(d) => d.settings.shortcuts,
+        _ => BTreeMap::new(),
+    }
 }
 
 pub fn menus() -> Vec<Menu> {
@@ -41,6 +78,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("New Request", NewRequest),
                 MenuItem::action("New Folder", NewFolder),
                 MenuItem::action("Duplicate Request", DuplicateRequest),
+                MenuItem::action("Quick Open…", QuickOpen),
                 MenuItem::separator(),
                 MenuItem::action("Go to Dashboard", GoDashboard),
             ],
@@ -83,7 +121,7 @@ pub fn start(cx: &mut App) {
         &cx.text_system().all_font_names(),
         std::env::var_os("INSOMNIA_DEBUG_FONTS").is_some(),
     );
-    cx.bind_keys(key_bindings());
+    cx.bind_keys(key_bindings(&saved_shortcuts()));
     cx.set_menus(menus());
 
     let (w, h) = WINDOW_SIZE;
@@ -244,8 +282,38 @@ mod tests {
     use gpui::TestAppContext;
 
     #[test]
-    fn ten_key_bindings_are_registered() {
-        assert_eq!(key_bindings().len(), 10);
+    fn eleven_key_bindings_are_registered() {
+        use std::collections::BTreeMap;
+        assert_eq!(key_bindings(&BTreeMap::new()).len(), 11);
+    }
+
+    #[test]
+    fn shortcuts_are_read_from_the_data_file_given() {
+        let dir = std::env::temp_dir().join("insomnia-rs-shortcut-read-test");
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("data.json");
+        std::fs::write(
+            &path,
+            r#"{"workspaces":[],"settings":{"shortcuts":{"SendRequest":"cmd-shift-s"}}}"#,
+        )
+        .expect("write");
+        let found = super::shortcuts_in(&path);
+        assert_eq!(found.get("SendRequest").map(String::as_str), Some("cmd-shift-s"));
+        assert!(super::shortcuts_in(&dir.join("missing.json")).is_empty());
+    }
+
+    #[test]
+    fn a_valid_shortcut_override_replaces_the_default_and_a_bad_one_is_ignored() {
+        use std::collections::BTreeMap;
+        let mut o = BTreeMap::new();
+        o.insert("SendRequest".to_string(), "cmd-shift-s".to_string());
+        o.insert("NewRequest".to_string(), "cmd-x-y".to_string());
+        o.insert("NewFolder".to_string(), "   ".to_string());
+        assert_eq!(super::shortcut("SendRequest", "cmd-enter", &o), "cmd-shift-s");
+        assert_eq!(super::shortcut("NewRequest", "cmd-n", &o), "cmd-n");
+        assert_eq!(super::shortcut("NewFolder", "cmd-shift-n", &o), "cmd-shift-n");
+        assert_eq!(super::shortcut("FocusUrl", "cmd-l", &o), "cmd-l");
+        assert_eq!(key_bindings(&o).len(), 11);
     }
 
     #[test]

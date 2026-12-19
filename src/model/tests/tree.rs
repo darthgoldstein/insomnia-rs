@@ -199,6 +199,7 @@ fn the_shared_copy_of_a_collection_leaves_out_private_environments() {
             data: "{}".into(),
             color: 0,
             private,
+            parent: None,
         });
     }
     let shared = ws.shared_copy();

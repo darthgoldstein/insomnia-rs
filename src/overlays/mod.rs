@@ -103,6 +103,7 @@ impl Insomnia {
             Modal::RequestSettings(id) => self.modal_request_settings(p, &id, cx),
             Modal::FolderSettings(id) => self.modal_folder_settings(p, &id, cx),
             Modal::Env => self.render_env_modal(cx),
+            Modal::QuickOpen => self.modal_quick_open(p, cx),
         })
     }
 }

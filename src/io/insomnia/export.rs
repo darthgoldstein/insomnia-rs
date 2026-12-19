@@ -12,9 +12,20 @@ pub fn export_workspace(w: &Workspace) -> String {
     }));
     for e in &w.environments {
         res.push(json!({
-            "_id": e.id, "_type": "environment", "parentId": base_id, "name": e.name,
+            "_id": e.id, "_type": "environment", "parentId": e.parent.clone().unwrap_or_else(|| base_id.clone()),
+            "name": e.name, "isPrivate": e.private,
             "data": serde_json::from_str::<Value>(&e.data).unwrap_or(json!({})),
         }));
+    }
+    // A folder's environment is an environment whose parent is the folder, as Insomnia writes it.
+    for it in w.items.iter().filter(|i| i.is_folder()) {
+        let env = w.folder_settings(&it.id).environment;
+        if !env.is_empty() {
+            res.push(json!({
+                "_id": format!("env_fld_{}", it.id), "_type": "environment", "parentId": it.id, "name": it.name,
+                "data": serde_json::from_str::<Value>(&env).unwrap_or(json!({})),
+            }));
+        }
     }
     for it in &w.items {
         let parent = it.parent.clone().unwrap_or_else(|| w.id.clone());

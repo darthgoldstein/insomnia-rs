@@ -32,12 +32,13 @@ impl Insomnia {
             return;
         };
         let plugin_list = plugins::load_from(&self.plugin_dir);
-        self.resolve_tags(&mut r, &plugin_list, &self.env_value());
+        let env_here = self.env_value_for(Some(&id));
+        self.resolve_tags(&mut r, &plugin_list, &env_here);
         if r.url.trim().is_empty() {
             self.toast("Enter a URL first", cx);
             return;
         }
-        let env = self.env_value();
+        let env = env_here;
         let mut prepared = http::prepare(&r, &env);
         let mut pre_log: Vec<(char, String)> = vec![];
         self.run_request_plugins(&plugin_list, &mut prepared, &env, &mut pre_log);
@@ -47,7 +48,7 @@ impl Insomnia {
             self.on_response(id, res, window, cx);
             return;
         }
-        let env_after_pre = self.env_value();
+        let env_after_pre = self.env_value_for(Some(&id));
         let post_code = r.post_script.clone();
         let req_snapshot = request_snapshot(&prepared);
         let mut settings = self.data.settings.clone();

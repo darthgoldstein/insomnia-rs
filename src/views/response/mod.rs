@@ -3,7 +3,7 @@ mod body;
 mod ws;
 
 use super::*;
-use body::{cookies_view, headers_view, timeline_view};
+use body::{cookies_view, headers_view};
 
 impl Insomnia {
     pub(super) fn render_response_pane(
@@ -182,7 +182,7 @@ impl Insomnia {
             RespTab::Preview => self.preview_view(p, res, cx),
             RespTab::Headers => headers_view(p, res),
             RespTab::Cookies => cookies_view(p, res),
-            RespTab::Timeline => timeline_view(p, res),
+            RespTab::Timeline => self.console_view(p, res, cx),
         }
     }
 }

@@ -208,4 +208,57 @@ pub(crate) mod insomnia_breadth_tests {
                 .any(|i| i.req().is_some_and(|r| r.auth.kind == AuthKind::Inherit))
         );
     }
+
+    #[test]
+    fn nested_environments_private_flags_and_folder_environments_survive_an_export_and_import() {
+        let text = export(
+            r#"{"_id":"wrk_1","_type":"workspace","name":"Main","description":"d"},
+            {"_id":"env_base","_type":"environment","parentId":"wrk_1","name":"Base Environment","data":{"host":"base"}},
+            {"_id":"env_dev","_type":"environment","parentId":"env_base","name":"dev","isPrivate":true,"data":{"host":"dev"}},
+            {"_id":"env_staging","_type":"environment","parentId":"env_dev","name":"staging","data":{"host":"staging"}},
+            {"_id":"fld_1","_type":"request_group","parentId":"wrk_1","name":"G"},
+            {"_id":"env_fld_1","_type":"environment","parentId":"fld_1","name":"G","data":{"folder":"yes"}},
+            {"_id":"req_1","_type":"request","parentId":"fld_1","name":"r","method":"GET","url":"https://a.io/r"}"#,
+        );
+        let w = import(&text).unwrap().pop().unwrap();
+        let dev = w.environments.iter().find(|e| e.name == "dev").unwrap();
+        let staging = w.environments.iter().find(|e| e.name == "staging").unwrap();
+        assert!(dev.private, "isPrivate is read");
+        assert_eq!(
+            dev.parent, None,
+            "a sub-environment directly under the base has no parent"
+        );
+        assert_eq!(
+            staging.parent.as_deref(),
+            Some(dev.id.as_str()),
+            "nesting follows parentId"
+        );
+        let g = w.items.iter().find(|i| i.name == "G").unwrap();
+        assert!(w.folder_settings(&g.id).environment.contains("\"folder\": \"yes\""));
+
+        let back = import(&export_workspace(&w)).unwrap().pop().unwrap();
+        let dev = back.environments.iter().find(|e| e.name == "dev").unwrap();
+        let staging = back.environments.iter().find(|e| e.name == "staging").unwrap();
+        assert!(dev.private);
+        assert_eq!(staging.parent.as_deref(), Some(dev.id.as_str()));
+        let g = back.items.iter().find(|i| i.name == "G").unwrap();
+        assert!(back.folder_settings(&g.id).environment.contains("folder"));
+    }
+
+    #[test]
+    fn a_sub_environment_whose_parent_is_not_an_environment_sits_under_the_base() {
+        // Its parent is a request in the same workspace, so the environment is kept but has no parent to nest in.
+        let text = export(
+            r#"{"_id":"wrk_1","_type":"workspace","name":"Main","description":"d"},
+            {"_id":"req_1","_type":"request","parentId":"wrk_1","name":"R","url":"https://x.test","method":"GET"},
+            {"_id":"env_orphan","_type":"environment","parentId":"req_1","name":"orphan","data":{"k":1}}"#,
+        );
+        let w = import(&text).unwrap().pop().unwrap();
+        let orphan = w
+            .environments
+            .iter()
+            .find(|e| e.name == "orphan")
+            .expect("the orphan is imported");
+        assert_eq!(orphan.parent, None, "a parent that is not an environment is dropped");
+    }
 }

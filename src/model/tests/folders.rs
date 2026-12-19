@@ -27,6 +27,7 @@ fn settings(headers: Vec<Pair>, auth: Auth, pre: &str, post: &str) -> FolderSett
         auth,
         pre_script: pre.into(),
         post_script: post.into(),
+        environment: String::new(),
     }
 }
 

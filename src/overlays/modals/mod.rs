@@ -132,7 +132,11 @@ impl Insomnia {
             .child(label("PRE-REQUEST SCRIPT · runs before each request's own script"))
             .child(Editor::new(&self.folder_pre).h(px(120.)))
             .child(label("AFTER-RESPONSE SCRIPT · runs after each request's own script"))
-            .child(Editor::new(&self.folder_post).h(px(120.)));
+            .child(Editor::new(&self.folder_post).h(px(120.)))
+            .child(label(
+                "ENVIRONMENT · JSON variables for the requests in this folder; they override the base environment",
+            ))
+            .child(Editor::new(&self.folder_env).h(px(96.)));
         let footer = h_flex()
             .gap_2()
             .child(
@@ -145,6 +149,49 @@ impl Insomnia {
             )
             .into_any_element();
         self.modal_shell("Folder settings", 640.0, body, Some(footer), cx)
+    }
+
+    /// Quick Open: a search box over the collection's requests; a click or Enter opens one.
+    pub(super) fn modal_quick_open(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
+        let matches = self.quick_open_matches(cx);
+        let empty = matches.is_empty();
+        let rows: Vec<AnyElement> = matches
+            .into_iter()
+            .enumerate()
+            .map(|(i, (id, name, badge))| {
+                h_flex()
+                    .id(("qo", i))
+                    .debug_selector(move || format!("qo-{i}"))
+                    .px_3()
+                    .h(px(30.))
+                    .gap_2()
+                    .items_center()
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(p.hover))
+                    .child(div().w(px(56.)).flex_none().text_xs().text_color(p.muted).child(badge))
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .on_click(cx.listener(move |this, _, w, cx| this.quick_open_pick(&id, w, cx)))
+                    .into_any_element()
+            })
+            .collect();
+        let list = if empty {
+            div()
+                .px_3()
+                .py_2()
+                .text_sm()
+                .text_color(p.muted)
+                .child("No requests match")
+                .into_any_element()
+        } else {
+            div()
+                .id("qo-list")
+                .max_h(px(320.))
+                .overflow_y_scroll()
+                .children(rows)
+                .into_any_element()
+        };
+        let body = v_flex().p_3().gap_2().child(Input::new(&self.quick_input)).child(list);
+        self.modal_shell("Quick Open", 560.0, body, None, cx)
     }
 
     /// Per-request settings: the three switches that Insomnia keeps on each request.

@@ -28,22 +28,22 @@ impl Insomnia {
     }
 
     pub(crate) fn save(&mut self) {
+        self.persist_tabs();
         self.with_ws(|w| {
             w.updated = now_secs();
         });
         self.data.save();
     }
 
+    /// The variables for the workspace as a whole: the base environment and the active environment chain.
     pub(crate) fn env_value(&self) -> serde_json::Value {
+        self.env_value_for(None)
+    }
+
+    /// The variables a request sees: the base environment, its folders' environments, then the active chain.
+    pub(crate) fn env_value_for(&self, request: Option<&str>) -> serde_json::Value {
         match self.ws() {
-            Some(w) => {
-                let sub = w
-                    .active_env
-                    .as_ref()
-                    .and_then(|id| w.environments.iter().find(|e| &e.id == id))
-                    .map(|e| e.data.as_str());
-                merged_env(&w.base_env, sub)
-            }
+            Some(w) => merged_layers(w.env_layers(request)),
             None => serde_json::json!({}),
         }
     }
@@ -66,8 +66,20 @@ impl Insomnia {
     }
 
     pub(crate) fn open_workspace(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        // Keep this collection's tabs before the switch, so they come back when it is opened again.
+        self.persist_tabs();
         self.cur_ws = Some(id.to_string());
-        self.tabs.clear();
+        // The tabs that were open in this collection, minus any request that no longer exists.
+        self.tabs = self
+            .ws()
+            .map(|w| {
+                w.open_tabs
+                    .iter()
+                    .filter(|t| w.item(t).is_some_and(|i| !i.is_folder()))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
         self.loaded_req = None;
         self.menu = None;
         self.modal = None;
@@ -118,9 +130,16 @@ impl Insomnia {
         if !self.tabs.iter().any(|t| t == id) {
             self.tabs.push(id.to_string());
         }
+        self.persist_tabs();
         self.load_request(window, cx);
         self.data.save();
         cx.notify();
+    }
+
+    /// Store the open tabs in the collection, so they come back with it.
+    pub(crate) fn persist_tabs(&mut self) {
+        let tabs = self.tabs.clone();
+        self.with_ws(|w| w.open_tabs = tabs);
     }
 
     pub(crate) fn close_tab(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {

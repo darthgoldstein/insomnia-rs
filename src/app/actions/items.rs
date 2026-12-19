@@ -97,9 +97,28 @@ impl Insomnia {
                 ));
             }
             MenuAction::NewWorkspace => self.open_name_modal(NameKind::NewWorkspace, "My Collection", window, cx),
+            MenuAction::MoveToWorkspace(id, target) => self.move_item_to_workspace(&id, &target, window, cx),
+            MenuAction::SetEnvParent(id, parent) => {
+                self.with_ws(|w| {
+                    // Refuse a parent that is the environment itself or one nested inside it.
+                    let invalid = parent
+                        .as_ref()
+                        .is_some_and(|p| p == &id || w.env_ancestors(p).contains(&id));
+                    if !invalid && let Some(e) = w.environments.iter_mut().find(|e| e.id == id) {
+                        e.parent = parent;
+                    }
+                });
+                self.data.save();
+                cx.notify();
+            }
             MenuAction::DeleteEnv(id) => {
                 self.with_ws(|w| {
                     w.environments.retain(|e| e.id != id);
+                    for e in &mut w.environments {
+                        if e.parent.as_deref() == Some(id.as_str()) {
+                            e.parent = None;
+                        }
+                    }
                     if w.active_env.as_deref() == Some(id.as_str()) {
                         w.active_env = None;
                     }

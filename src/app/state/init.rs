@@ -7,6 +7,7 @@ struct Inputs {
     dash_filter: Entity<InputState>,
     resp_filter: Entity<InputState>,
     filter: Entity<InputState>,
+    quick_input: Entity<InputState>,
     url: Entity<InputState>,
     auth_a: Entity<InputState>,
     auth_b: Entity<InputState>,
@@ -32,6 +33,7 @@ struct Inputs {
     folder_headers: Entity<EditorState>,
     folder_pre: Entity<EditorState>,
     folder_post: Entity<EditorState>,
+    folder_env: Entity<EditorState>,
     folder_auth_a: Entity<InputState>,
     folder_auth_b: Entity<InputState>,
 }
@@ -55,6 +57,7 @@ impl Inputs {
             dash_filter: input(cx, window, "Filter collections…"),
             resp_filter: input(cx, window, "$.store.books[*].author"),
             filter: input(cx, window, "Filter"),
+            quick_input: input(cx, window, "Find a request by name or URL…"),
             url: input(cx, window, "https://api.example.com/path"),
             auth_a: input(cx, window, ""),
             auth_b: input(cx, window, ""),
@@ -96,6 +99,7 @@ impl Inputs {
             folder_headers: editor(cx, window, "plaintext", false),
             folder_pre: editor(cx, window, "javascript", false),
             folder_post: editor(cx, window, "javascript", false),
+            folder_env: editor(cx, window, "json", false),
             folder_auth_a: input(cx, window, "Username"),
             folder_auth_b: input(cx, window, "Password or token"),
         }
@@ -129,6 +133,7 @@ impl Insomnia {
             dash_filter,
             resp_filter,
             filter,
+            quick_input,
             url,
             auth_a,
             auth_b,
@@ -154,6 +159,7 @@ impl Insomnia {
             folder_headers,
             folder_pre,
             folder_post,
+            folder_env,
             folder_auth_a,
             folder_auth_b,
         } = Inputs::new(window, cx);
@@ -165,6 +171,7 @@ impl Insomnia {
             cur_ws: None,
             dash_filter,
             filter,
+            quick_input,
             sidebar_visible: true,
             tabs: vec![],
             blanks: vec![],
@@ -194,6 +201,7 @@ impl Insomnia {
             req_tab: ReqTab::Body,
             resp_tab: RespTab::Preview,
             resp_raw: false,
+            console_full: false,
             resp_view,
             responses: HashMap::new(),
             sending: HashSet::new(),
@@ -230,6 +238,7 @@ impl Insomnia {
             folder_headers,
             folder_pre,
             folder_post,
+            folder_env,
             folder_auth_a,
             folder_auth_b,
             folder_auth_kind: AuthKind::None,
@@ -335,6 +344,21 @@ impl Insomnia {
                 this.on_bulk_change(cx);
             }
         });
+        self.subs.push(s);
+        // Quick Open refreshes as its text changes, and Enter opens the first match.
+        let s = cx.subscribe_in(
+            &self.quick_input,
+            window,
+            |this, _, ev: &InputEvent, window, cx| match ev {
+                InputEvent::Change => cx.notify(),
+                InputEvent::PressEnter { .. } => {
+                    if let Some(id) = this.quick_open_matches(cx).first().map(|m| m.0.clone()) {
+                        this.quick_open_pick(&id, window, cx);
+                    }
+                }
+                _ => {}
+            },
+        );
         self.subs.push(s);
         let s = cx.subscribe_in(&self.resp_filter, window, |this, _, ev: &InputEvent, window, cx| {
             if matches!(ev, InputEvent::Change) {

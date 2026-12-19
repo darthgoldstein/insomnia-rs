@@ -31,7 +31,7 @@ impl Insomnia {
             self.toast("Enter a ws:// or wss:// URL", cx);
             return;
         }
-        let env = self.env_value();
+        let env = self.env_value_for(Some(&id));
         let url = interpolate(r.url.trim(), &env);
         let headers: Vec<(String, String)> = r
             .headers
@@ -76,7 +76,7 @@ impl Insomnia {
             self.toast("Type a message first", cx);
             return;
         }
-        let text = interpolate(&raw, &self.env_value());
+        let text = interpolate(&raw, &self.env_value_for(Some(&id)));
         let binary = self.ws_binary.contains(&id);
         let bytes = if binary {
             match crate::ws::parse_hex(&text) {
@@ -300,7 +300,7 @@ impl Insomnia {
             self.toast("Enter the server address first", cx);
             return;
         }
-        let env = self.env_value();
+        let env = self.env_value_for(Some(&id));
         let json = interpolate(&r.body_text, &env);
         let addr = interpolate(r.url.trim(), &env);
         let meta: Vec<(String, String)> = r

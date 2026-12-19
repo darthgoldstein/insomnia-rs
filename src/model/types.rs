@@ -167,6 +167,9 @@ pub struct FolderSettings {
     pub pre_script: String,
     #[serde(default)]
     pub post_script: String,
+    /// JSON environment that applies to the requests in this folder. Empty when the folder has none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub environment: String,
 }
 
 impl FolderSettings {
@@ -176,6 +179,7 @@ impl FolderSettings {
             && self.auth.kind == AuthKind::None
             && self.pre_script.is_empty()
             && self.post_script.is_empty()
+            && self.environment.is_empty()
     }
 }
 
@@ -309,6 +313,10 @@ pub struct Environment {
     /// Private environments stay out of git sync: the shared copy of a collection leaves them out.
     #[serde(default)]
     pub private: bool,
+    /// The environment this one is nested in (a sub-environment of a sub-environment). `None` puts it directly
+    /// under the base environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -342,6 +350,9 @@ pub struct Cookie {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// Keyboard shortcut overrides: action name (such as `SendRequest`) to keystroke (such as `cmd-shift-s`).
+    /// An override that does not parse is ignored and the default stays.
+    pub shortcuts: std::collections::BTreeMap<String, String>,
     pub git_dir: String,
     pub mock_port: u16,
     pub theme: String,
@@ -369,6 +380,7 @@ impl Default for Settings {
         Settings {
             git_dir: String::new(),
             mock_port: 4010,
+            shortcuts: Default::default(),
             theme: String::new(),
             auto_theme: false,
             light_theme: "studio-light".into(),

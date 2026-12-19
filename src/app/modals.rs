@@ -63,6 +63,7 @@ impl Insomnia {
                             data: "{\n  \n}".into(),
                             color: 0x7d69cb,
                             private: false,
+                            parent: None,
                         };
                         let id = env.id.clone();
                         self.with_ws(|w| {
@@ -218,6 +219,8 @@ impl Insomnia {
             .update(cx, |e, cx| e.set_value(s.pre_script.clone(), window, cx));
         self.folder_post
             .update(cx, |e, cx| e.set_value(s.post_script.clone(), window, cx));
+        self.folder_env
+            .update(cx, |e, cx| e.set_value(s.environment.clone(), window, cx));
         self.folder_auth_kind = match s.auth.kind {
             AuthKind::Basic | AuthKind::Bearer => s.auth.kind,
             _ => AuthKind::None,
@@ -264,13 +267,24 @@ impl Insomnia {
             },
             _ => Auth::default(),
         };
-        let settings = FolderSettings {
-            headers,
-            auth,
-            pre_script,
-            post_script,
-        };
+        let environment = self.folder_env.read(cx).value().trim().to_string();
+        if !environment.is_empty()
+            && !matches!(
+                serde_json::from_str::<serde_json::Value>(&environment),
+                Ok(serde_json::Value::Object(_))
+            )
+        {
+            self.toast("The folder environment must be a JSON object", cx);
+            return;
+        }
         self.with_ws(|w| {
+            let settings = FolderSettings {
+                headers,
+                auth,
+                pre_script,
+                post_script,
+                environment,
+            };
             if settings.is_empty() {
                 w.folders.remove(&id);
             } else {
@@ -278,6 +292,102 @@ impl Insomnia {
             }
         });
         self.modal = None;
+        self.data.save();
+        cx.notify();
+    }
+
+    /// Open Quick Open (⌘P) with an empty search.
+    pub(crate) fn open_quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.ws().is_none() {
+            return;
+        }
+        self.quick_input.update(cx, |s, cx| s.set_value("", window, cx));
+        self.modal = Some(Modal::QuickOpen);
+        cx.notify();
+    }
+
+    /// Requests whose name or URL contains the Quick Open text, as (id, name, badge), in sidebar order.
+    pub(crate) fn quick_open_matches(&self, cx: &App) -> Vec<(String, String, String)> {
+        let q = self.quick_input.read(cx).value().trim().to_lowercase();
+        let Some(w) = self.ws() else { return vec![] };
+        w.items
+            .iter()
+            .filter_map(|i| i.req().map(|r| (i, r)))
+            .filter(|(i, r)| q.is_empty() || i.name.to_lowercase().contains(&q) || r.url.to_lowercase().contains(&q))
+            .take(30)
+            .map(|(i, r)| (i.id.clone(), i.name.clone(), r.badge()))
+            .collect()
+    }
+
+    /// Open a request picked in Quick Open.
+    pub(crate) fn quick_open_pick(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.modal = None;
+        self.select_request(id, window, cx);
+        cx.notify();
+    }
+
+    /// "Move to <collection>" entries for an item's menu: one per other collection.
+    pub(crate) fn move_menu_items(&self, id: &str) -> Vec<MenuItemDef> {
+        let current = self.cur_ws.clone();
+        self.data
+            .workspaces
+            .iter()
+            .filter(|w| Some(&w.id) != current.as_ref())
+            .map(|w| {
+                MenuItemDef::new(
+                    format!("Move to {}", w.name),
+                    MenuAction::MoveToWorkspace(id.into(), w.id.clone()),
+                )
+            })
+            .collect()
+    }
+
+    /// Move an item and everything under it into another collection, at its top level.
+    pub(crate) fn move_item_to_workspace(
+        &mut self,
+        id: &str,
+        target: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(src) = self.cur_ws.clone() else { return };
+        if src == target {
+            return;
+        }
+        // Check the target first: items are taken out of this collection before they are put in the other.
+        if !self.data.workspaces.iter().any(|w| w.id == target) {
+            self.toast("That collection no longer exists", cx);
+            return;
+        }
+        let Some((mut items, folders)) = self
+            .data
+            .workspaces
+            .iter_mut()
+            .find(|w| w.id == src)
+            .map(|w| w.take_subtree(id))
+        else {
+            return;
+        };
+        if items.is_empty() {
+            return;
+        }
+        let moved: Vec<String> = items.iter().map(|i| i.id.clone()).collect();
+        for it in &mut items {
+            if it.id == id {
+                it.parent = None;
+            }
+        }
+        if let Some(dst) = self.data.workspaces.iter_mut().find(|w| w.id == target) {
+            dst.items.extend(items);
+            dst.folders.extend(folders);
+        }
+        self.tabs.retain(|t| !moved.contains(t));
+        if self.active_id().is_some_and(|a| moved.contains(&a)) {
+            self.with_ws(|w| w.active_request = None);
+            self.loaded_req = None;
+            self.clear_editors(window, cx);
+        }
+        self.persist_tabs();
         self.data.save();
         cx.notify();
     }

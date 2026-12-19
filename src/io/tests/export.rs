@@ -22,6 +22,7 @@ fn every_body_auth_and_protocol_round_trips() {
         data: r#"{"host":"dev"}"#.into(),
         color: 0,
         private: false,
+        parent: None,
     });
     w.environments.push(Environment {
         id: new_id("env"),
@@ -29,6 +30,7 @@ fn every_body_auth_and_protocol_round_trips() {
         data: "not json".into(),
         color: 0,
         private: false,
+        parent: None,
     });
     let folder = new_id("fld");
     w.items.push(Item {

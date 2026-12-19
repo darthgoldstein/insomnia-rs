@@ -36,6 +36,7 @@ fn environment_changes_from_a_pre_request_script_go_to_the_active_environment(cx
             data: "{\"keep\": 1}".into(),
             color: 0,
             private: false,
+            parent: None,
         });
         w.active_env = Some("env_dev".into());
     });
@@ -110,6 +111,7 @@ fn add_environment(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, 
             data: "{}".into(),
             color: 0,
             private: false,
+            parent: None,
         });
     });
 }
@@ -273,6 +275,7 @@ fn the_environment_manager_sets_a_colour_and_privacy_for_a_sub_environment(cx: &
             data: "{}".into(),
             color: 0,
             private: false,
+            parent: None,
         });
     });
     act(window, &mut vcx, |app, window, cx| {

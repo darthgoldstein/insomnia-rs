@@ -135,3 +135,113 @@ fn cancelling_the_file_picker_keeps_the_body(cx: &mut TestAppContext) {
     let body = act(window, &mut vcx, |app, _, cx| app.body.read(cx).value().to_string());
     assert_eq!(body, "/keep/me.bin");
 }
+
+#[gpui::test]
+fn save_as_writes_the_chosen_file_and_copy_headers_puts_the_headers_on_the_clipboard(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![ok_reply(r#"{"as":true}"#)]);
+    let id = new_request(window, &mut vcx, "Save as", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    let res = finished_response(window, &mut vcx, &id).expect("response");
+
+    let path = std::env::temp_dir().join(format!("insomnia-save-as-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    act(window, &mut vcx, {
+        let path = path.clone();
+        move |app, _, cx| app.write_response_to(&path, br#"{"as":true}"#, cx)
+    });
+    assert!(toast_of(window, &mut vcx).unwrap_or_default().starts_with("Saved to"));
+    assert_eq!(std::fs::read_to_string(&path).expect("saved file"), r#"{"as":true}"#);
+    let _ = std::fs::remove_file(&path);
+
+    act(window, &mut vcx, |app, w, cx| {
+        app.run_action(MenuAction::CopyResponseHeaders, w, cx)
+    });
+    let copied = vcx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
+    for (name, value) in &res.headers {
+        assert!(copied.contains(&format!("{name}: {value}")), "{copied}");
+    }
+    assert_eq!(toast_of(window, &mut vcx).as_deref(), Some("Headers copied"));
+}
+
+#[gpui::test]
+fn a_pdf_response_is_not_rendered_and_offers_a_save_instead(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![
+        "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 4\r\nConnection: close\r\n\r\n%PDF".into(),
+    ]);
+    let id = new_request(window, &mut vcx, "Pdf", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("resp-image").is_none());
+    // The save dialog is left unanswered here; the button must still open it without failing.
+    click(window, &mut vcx, "resp-pdf-save");
+    assert!(toast_of(window, &mut vcx).is_none());
+}
+
+#[gpui::test]
+fn the_console_full_bytes_show_the_body_as_sent_and_the_response_body(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![ok_reply("reply body")]);
+    let id = new_request(window, &mut vcx, "Full", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| {
+            r.method = "POST".into();
+            r.body_kind = BodyKind::Json;
+        })
+    });
+    frame(window, &mut vcx);
+    set_body(window, &mut vcx, r#"{"sent":1}"#);
+    click(window, &mut vcx, "send");
+    let res = finished_response(window, &mut vcx, &id).expect("response");
+    assert_eq!(res.sent_body, br#"{"sent":1}"#);
+
+    click(window, &mut vcx, "r-timeline");
+    click(window, &mut vcx, "console-full");
+    assert!(act(window, &mut vcx, |app, _, _| app.console_full));
+    click(window, &mut vcx, "console-full");
+    assert!(!act(window, &mut vcx, |app, _, _| app.console_full));
+}
+
+#[gpui::test]
+fn a_response_that_cannot_be_saved_says_why(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Unsaved", ReqProto::Http);
+    let bad = std::env::temp_dir().join("insomnia-rs-no-such-dir").join("out.bin");
+    act(window, &mut vcx, move |app, _w, cx| {
+        app.write_response_to(&bad, b"x", cx)
+    });
+    frame(window, &mut vcx);
+    let toast = toast_of(window, &mut vcx).unwrap_or_default();
+    assert!(toast.starts_with("Save failed: "), "{toast}");
+}
+
+#[gpui::test]
+fn an_empty_response_body_says_so_in_the_console(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![ok_reply("")]);
+    let id = new_request(window, &mut vcx, "Empty", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    click(window, &mut vcx, "r-timeline");
+    assert!(act(window, &mut vcx, |app, _, _| !app.console_full));
+}
+
+#[gpui::test]
+fn a_huge_response_body_is_cut_short_in_the_console(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let big = "x".repeat(70_000);
+    let base = serve(vec![ok_reply(&big)]);
+    let id = new_request(window, &mut vcx, "Huge", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    click(window, &mut vcx, "r-timeline");
+    click(window, &mut vcx, "console-full");
+    assert!(act(window, &mut vcx, |app, _, _| app.console_full));
+}

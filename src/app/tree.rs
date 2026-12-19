@@ -48,6 +48,7 @@ impl Insomnia {
         if !self.tabs.iter().any(|t| t == id) {
             self.tabs.push(id.to_string());
         }
+        self.persist_tabs();
         self.load_request(window, cx);
         self.data.save();
         cx.notify();

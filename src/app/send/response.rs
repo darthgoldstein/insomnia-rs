@@ -3,8 +3,17 @@
 use super::*;
 
 impl Insomnia {
-    pub(crate) fn on_response(&mut self, id: String, res: Response, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_response(&mut self, id: String, mut res: Response, window: &mut Window, cx: &mut Context<Self>) {
         self.sending.remove(&id);
+        // The console keeps what was sent and said, but never the values of secret-looking variables.
+        let secrets = crate::model::secret_values(&self.env_value_for(Some(&id)));
+        if !secrets.is_empty() {
+            for (_, line) in &mut res.timeline {
+                *line = crate::model::mask_secrets(line, &secrets);
+            }
+            let sent = String::from_utf8_lossy(&res.sent_body).into_owned();
+            res.sent_body = crate::model::mask_secrets(&sent, &secrets).into_bytes();
+        }
         let request_stores = self
             .ws()
             .and_then(|w| w.item(&id))

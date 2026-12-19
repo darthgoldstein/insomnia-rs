@@ -13,6 +13,10 @@ pub fn send(
     let mut res = Response {
         url: p.url.clone(),
         at: crate::model::now_secs(),
+        sent_body: match &p.body {
+            PreparedBody::File(path) => format!("<file {path}>").into_bytes(),
+            other => crate::http::body_text(other).into_bytes(),
+        },
         ..Default::default()
     };
     let tl = &mut res.timeline;

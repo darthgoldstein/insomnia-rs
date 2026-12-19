@@ -150,6 +150,57 @@ impl Insomnia {
 
     /// Colour swatches and the private switch for the selected sub environment.
     fn env_options(&self, p: &Pal, id: String, color: u32, private: bool, cx: &mut Context<Self>) -> AnyElement {
+        let (parent_name, candidates) = match self.ws() {
+            Some(w) => {
+                let parent = w
+                    .environments
+                    .iter()
+                    .find(|e| e.id == id)
+                    .and_then(|e| e.parent.clone());
+                let name = parent
+                    .as_ref()
+                    .and_then(|p| w.environments.iter().find(|e| &e.id == p))
+                    .map(|e| e.name.clone())
+                    .unwrap_or_else(|| "Base Environment".to_string());
+                // Every other environment that does not sit inside this one, so no loop can be chosen.
+                let candidates: Vec<(String, String)> = w
+                    .environments
+                    .iter()
+                    .filter(|e| e.id != id && !w.env_ancestors(&e.id).contains(&id))
+                    .map(|e| (e.id.clone(), e.name.clone()))
+                    .collect();
+                (name, candidates)
+            }
+            None => ("Base Environment".to_string(), vec![]),
+        };
+        let nest_id = id.clone();
+        let nest = div()
+            .id("env-parent")
+            .debug_selector(|| "env-parent".into())
+            .flex()
+            .items_center()
+            .h(px(24.))
+            .px_2()
+            .gap_1()
+            .rounded(px(4.))
+            .border_1()
+            .border_color(p.border)
+            .text_xs()
+            .cursor_pointer()
+            .child(format!("Nested in: {parent_name} ▾"))
+            .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
+                let mut items = vec![MenuItemDef::new(
+                    "Base Environment",
+                    MenuAction::SetEnvParent(nest_id.clone(), None),
+                )];
+                for (cid, name) in &candidates {
+                    items.push(MenuItemDef::new(
+                        name.clone(),
+                        MenuAction::SetEnvParent(nest_id.clone(), Some(cid.clone())),
+                    ));
+                }
+                this.open_menu(ev.position(), items, 220.0, cx);
+            }));
         let mut swatches = h_flex().gap_1();
         for (i, c) in crate::model::ENV_COLORS.into_iter().enumerate() {
             let target = id.clone();
@@ -167,9 +218,11 @@ impl Insomnia {
             );
         }
         h_flex()
-            .h(px(36.))
+            .flex_wrap()
+            .py_1()
             .px_3()
-            .gap_4()
+            .gap_x_4()
+            .gap_y_1()
             .items_center()
             .border_b_1()
             .border_color(p.border)
@@ -180,6 +233,7 @@ impl Insomnia {
                     .child(div().text_xs().text_color(p.muted).child("Colour"))
                     .child(swatches),
             )
+            .child(nest)
             .child(
                 h_flex()
                     .gap_2()
