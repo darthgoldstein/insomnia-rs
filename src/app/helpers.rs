@@ -26,11 +26,19 @@ pub(super) fn pillify(text: &str, env: &serde_json::Value) -> gpui_component::in
         let start = at + rel;
         let close = if is_tag { "%}" } else { "}}" };
         let Some(end_rel) = text[start + 2..].find(close) else {
-            break;
+            // Never closed: skip this opener so a complete variable after it still becomes a pill.
+            at = start + 2;
+            continue;
         };
+        let raw_inner = &text[start + 2..start + 2 + end_rel];
+        if raw_inner.contains("{{") || raw_inner.contains("{%") {
+            // Another opener comes before the close, so this one is not a complete variable.
+            at = start + 2;
+            continue;
+        }
         let end = start + 2 + end_rel + 2;
         let src = &text[start..end];
-        let inner = text[start + 2..start + 2 + end_rel].trim();
+        let inner = raw_inner.trim();
         if !inner.is_empty() && !src.chars().any(|c| c.is_control()) {
             let defined = is_tag || interpolate(src, env) != src;
             let label = if is_tag {
@@ -168,6 +176,126 @@ mod pill_tests {
         env_paths(&serde_json::json!({"a": {"b": 1}, "c": 2}), "", 0, &mut out);
         out.sort();
         assert_eq!(out, vec!["_.a", "_.a.b", "_.c"]);
+    }
+
+    fn labels(text: &str, env: &serde_json::Value) -> Vec<(String, String)> {
+        pillify(text, env)
+            .tokens()
+            .iter()
+            .map(|t| (t.token().id().to_string(), t.token().label().to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn an_unterminated_opener_does_not_hide_later_pills() {
+        let env = serde_json::json!({"host": "h"});
+        // `{%` never closes; the complete variable after it must still become a pill.
+        let c = pillify("{% uuid {{ _.host }}", &env);
+        assert_eq!(labels("{% uuid {{ _.host }}", &env), vec![("ok".into(), "host".into())]);
+        assert_eq!(c.text().as_ref(), "{% uuid {{ _.host }}");
+        assert_eq!(
+            labels("{{ a {{ _.host }} {{ nope", &env),
+            vec![("ok".into(), "host".into())]
+        );
+    }
+
+    #[test]
+    fn empty_or_blank_braces_are_plain_text() {
+        let env = serde_json::json!({});
+        assert!(labels("{{ }} {%  %} {{   }}", &env).is_empty());
+        assert!(labels("{{}}{%%}", &env).is_empty());
+    }
+
+    #[test]
+    fn a_variable_with_no_name_after_the_prefix_is_plain_text() {
+        let env = serde_json::json!({});
+        assert!(labels("{{ _. }} {{ _.  }}", &env).is_empty());
+    }
+
+    #[test]
+    fn braces_split_across_a_newline_are_not_pills() {
+        let env = serde_json::json!({"c": 1});
+        let text = "{{ a\nb }} {{ _.c }}";
+        assert_eq!(labels(text, &env), vec![("ok".into(), "c".into())]);
+    }
+
+    #[test]
+    fn multibyte_text_around_pills_keeps_every_character() {
+        let env = serde_json::json!({"x": "1"});
+        let text = "héllo 🙂 {{ _.x }} ünï {% uuid %} ✓{{nope}}ß";
+        let c = pillify(text, &env);
+        assert_eq!(c.text().as_ref(), text);
+        assert_eq!(
+            labels(text, &env),
+            vec![
+                ("ok".into(), "x".into()),
+                ("ok".into(), "uuid".into()),
+                ("missing".into(), "nope".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_tag_keeps_its_full_name_and_a_variable_drops_the_prefix() {
+        let env = serde_json::json!({"x": "1"});
+        assert_eq!(labels("{% _.x %}", &env), vec![("ok".into(), "_.x".into())]);
+        assert_eq!(labels("{{_.x}}", &env), vec![("ok".into(), "x".into())]);
+        assert_eq!(labels("{{x}}", &env), vec![("ok".into(), "x".into())]);
+    }
+
+    #[test]
+    fn mismatched_closers_do_not_pill() {
+        let env = serde_json::json!({"x": "1"});
+        assert!(labels("{{ x %}", &env).is_empty());
+        assert!(labels("{% x }}", &env).is_empty());
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn pillify_never_changes_the_text_or_panics(
+            text in "[{}%_ a\\né🙂\n]{0,40}"
+        ) {
+            let env = serde_json::json!({"a": "1"});
+            let c = pillify(&text, &env);
+            proptest::prop_assert_eq!(c.text().as_ref(), text.as_str());
+        }
+    }
+}
+
+#[cfg(test)]
+mod env_path_tests {
+    use super::env_paths;
+
+    fn paths(v: &serde_json::Value, prefix: &str) -> Vec<String> {
+        let mut out = vec![];
+        env_paths(v, prefix, 0, &mut out);
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn arrays_and_scalars_are_leaves_not_branches() {
+        assert_eq!(paths(&serde_json::json!({"a": [{"b": 1}]}), ""), vec!["_.a"]);
+        assert_eq!(paths(&serde_json::json!({"a": "text", "n": 3}), ""), vec!["_.a", "_.n"]);
+    }
+
+    #[test]
+    fn an_empty_object_has_no_paths() {
+        assert!(paths(&serde_json::json!({}), "").is_empty());
+        assert!(paths(&serde_json::json!({"a": {}}), "").len() == 1);
+    }
+
+    #[test]
+    fn a_prefix_is_joined_without_the_underscore_root() {
+        assert_eq!(paths(&serde_json::json!({"b": {"c": 1}}), "x"), vec!["x.b", "x.b.c"]);
+    }
+
+    #[test]
+    fn keys_with_dots_or_spaces_are_kept_verbatim() {
+        assert_eq!(
+            paths(&serde_json::json!({"a.b": 1, "c d": {"e": 2}}), ""),
+            vec!["_.a.b", "_.c d", "_.c d.e"]
+        );
     }
 }
 
