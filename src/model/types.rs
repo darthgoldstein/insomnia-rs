@@ -86,6 +86,8 @@ impl BodyKind {
 pub enum AuthKind {
     #[default]
     None,
+    /// Use the nearest folder's auth (Insomnia's "Inherit").
+    Inherit,
     Basic,
     Bearer,
     ApiKey,
@@ -94,8 +96,9 @@ pub enum AuthKind {
 }
 
 impl AuthKind {
-    pub const ALL: [AuthKind; 6] = [
+    pub const ALL: [AuthKind; 7] = [
         AuthKind::None,
+        AuthKind::Inherit,
         AuthKind::Basic,
         AuthKind::Digest,
         AuthKind::Bearer,
@@ -105,6 +108,7 @@ impl AuthKind {
     pub fn label(self) -> &'static str {
         match self {
             AuthKind::None => "No Authentication",
+            AuthKind::Inherit => "Inherit from Folder",
             AuthKind::Basic => "Basic Auth",
             AuthKind::Bearer => "Bearer Token",
             AuthKind::ApiKey => "API Key",
@@ -145,6 +149,29 @@ pub enum ReqProto {
     Http,
     Ws,
     Grpc,
+}
+
+/// Settings shared by the requests inside a folder: Insomnia's folder headers, auth and pre/post scripts.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FolderSettings {
+    #[serde(default)]
+    pub headers: Vec<Pair>,
+    #[serde(default)]
+    pub auth: Auth,
+    #[serde(default)]
+    pub pre_script: String,
+    #[serde(default)]
+    pub post_script: String,
+}
+
+impl FolderSettings {
+    /// Whether nothing is set, so there is nothing to save for the folder.
+    pub fn is_empty(&self) -> bool {
+        self.headers.is_empty()
+            && self.auth.kind == AuthKind::None
+            && self.pre_script.is_empty()
+            && self.post_script.is_empty()
+    }
 }
 
 /// Serde default for switches that are on unless a saved file turns them off.

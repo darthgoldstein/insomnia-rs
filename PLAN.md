@@ -240,11 +240,11 @@ gpui needs macOS runners (Metal). Use `macos-15` (Apple Silicon) and `macos-15-i
       auth and environment editors; popup positioning/overlap with tabs; keyboard-test with real input.
 - [ ] Environments: sub-environments of sub-environments, colours, private environments, secret masking, import/export, per-folder environments.
 - [~] Request features to audit against the importers' output: GraphQL schema introspection + autocomplete, binary/file body, per-request
-      settings (done: send cookies, store cookies and follow redirects, in the request's sidebar menu under Settings, imported and exported as
-      Insomnia's `settingSendCookies`/`settingStoreCookies`/`settingFollowRedirects`; timeout and SSL validation stay app-wide, as in Insomnia), per-request proxy, cookie editor per jar, auth inheritance from folders.
+  settings (done: send cookies, store cookies and follow redirects, in the request's sidebar menu under Settings, imported and exported as
+  Insomnia's `settingSendCookies`/`settingStoreCookies`/`settingFollowRedirects`; timeout and SSL validation stay app-wide, as in Insomnia), per-request proxy, cookie editor per jar.
 - [ ] Response: save/copy as, search-in-response, large-body streaming, HTML/XML/image/PDF preview, timeline with full request/response bytes.
-- [ ] Collection features: folder-level headers/auth/scripts, request ordering persisted, duplicate/move across collections, global search (⌘P),
-      keyboard shortcut customization, tabs persistence, unsaved-changes handling.
+- [~] Collection features: folder-level headers, auth and pre/post scripts are done (the folder's Settings menu entry; requests inherit them, with request headers overriding folder headers of the same name, Inherit auth taking the nearest folder that sets auth, and scripts running outermost first before the request and innermost first after; imported and exported as Insomnia's request_group fields). Still open: request ordering persisted, duplicate/move across collections, global search (⌘P),
+  keyboard shortcut customization, tabs persistence, unsaved-changes handling.
 - [ ] Plugins: a documented plugin spec, plugin manager UI (enable/disable/reload), better error surfacing, optional `require` shim
       (`path`, `crypto`, `fs` read-only) — decide whether to embed Node (large) or stay sandboxed.
 - [ ] Git sync: real conflict handling, branches, diff view, credentials via system keychain; tested against a bare remote.

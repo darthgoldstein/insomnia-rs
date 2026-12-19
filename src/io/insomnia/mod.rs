@@ -183,4 +183,29 @@ pub(crate) mod insomnia_breadth_tests {
         let r = back.items.iter().find_map(|i| i.req()).unwrap();
         assert!(!r.send_cookies && !r.store_cookies);
     }
+
+    #[test]
+    fn folder_settings_and_inherited_auth_survive_an_export_and_import() {
+        let text = export(
+            r#"{"_id":"wrk_1","_type":"workspace","name":"Main","description":"d"},
+            {"_id":"fld_1","_type":"request_group","parentId":"wrk_1","name":"G","headers":[{"name":"X-A","value":"1"}],
+             "authentication":{"type":"bearer","token":"t","prefix":"Bearer"},"preRequestScript":"pre();","afterResponseScript":"post();"},
+            {"_id":"req_1","_type":"request","parentId":"fld_1","name":"r","method":"GET","url":"https://a.io/r","authentication":{"type":"inherit"}}"#,
+        );
+        let w = import(&text).unwrap().pop().unwrap();
+        let g = w.items.iter().find(|i| i.name == "G").unwrap();
+        let f = w.folder_settings(&g.id);
+        assert_eq!(f.headers[0].name, "X-A");
+        assert_eq!((f.auth.kind, f.auth.b.as_str()), (AuthKind::Bearer, "t"));
+        assert_eq!(f.pre_script, "pre();");
+        let back = import(&export_workspace(&w)).unwrap().pop().unwrap();
+        let g = back.items.iter().find(|i| i.name == "G").unwrap();
+        assert_eq!(back.folder_settings(&g.id).post_script, "post();");
+        assert_eq!(back.folder_settings(&g.id).auth.b, "t");
+        assert!(
+            back.items
+                .iter()
+                .any(|i| i.req().is_some_and(|r| r.auth.kind == AuthKind::Inherit))
+        );
+    }
 }

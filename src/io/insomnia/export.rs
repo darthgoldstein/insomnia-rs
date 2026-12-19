@@ -20,7 +20,13 @@ pub fn export_workspace(w: &Workspace) -> String {
         let parent = it.parent.clone().unwrap_or_else(|| w.id.clone());
         match &it.kind {
             ItemKind::Folder => {
-                res.push(json!({"_id": it.id, "_type": "request_group", "parentId": parent, "name": it.name}))
+                let f = w.folder_settings(&it.id);
+                res.push(json!({
+                    "_id": it.id, "_type": "request_group", "parentId": parent, "name": it.name,
+                    "headers": f.headers.iter().map(|p| json!({"name": p.name, "value": p.value, "description": p.description, "disabled": !p.enabled})).collect::<Vec<_>>(),
+                    "authentication": auth_to_insomnia(&f.auth),
+                    "preRequestScript": f.pre_script, "afterResponseScript": f.post_script,
+                }))
             }
             ItemKind::Request(r) => {
                 let plist = |v: &Vec<Pair>| -> Vec<Value> {
@@ -43,24 +49,7 @@ pub fn export_workspace(w: &Workspace) -> String {
                     }
                     k => json!({"mimeType": k.content_type().unwrap_or("text/plain"), "text": r.body_text}),
                 };
-                let auth = match r.auth.kind {
-                    AuthKind::None => json!({}),
-                    AuthKind::OAuth2 => {
-                        json!({"type": "oauth2", "grantType": r.auth.g, "accessTokenUrl": r.auth.a, "clientId": r.auth.b, "clientSecret": r.auth.c, "scope": r.auth.d, "username": r.auth.e, "password": r.auth.f, "disabled": r.auth.disabled})
-                    }
-                    AuthKind::Digest => {
-                        json!({"type": "digest", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled})
-                    }
-                    AuthKind::Basic => {
-                        json!({"type": "basic", "username": r.auth.a, "password": r.auth.b, "disabled": r.auth.disabled})
-                    }
-                    AuthKind::Bearer => {
-                        json!({"type": "bearer", "token": r.auth.b, "prefix": r.auth.c, "disabled": r.auth.disabled})
-                    }
-                    AuthKind::ApiKey => {
-                        json!({"type": "apikey", "key": r.auth.a, "value": r.auth.b, "addTo": if r.auth.c == "query" {"queryParams"} else {"header"}, "disabled": r.auth.disabled})
-                    }
-                };
+                let auth = auth_to_insomnia(&r.auth);
                 if r.proto == ReqProto::Ws {
                     res.push(json!({"_id": it.id, "_type": "websocket_request", "parentId": parent, "name": it.name, "url": r.url, "description": r.description, "headers": plist(&r.headers), "message": r.body_text}));
                     continue;
@@ -88,4 +77,27 @@ pub fn export_workspace(w: &Workspace) -> String {
         "resources": res,
     }))
     .unwrap_or_default()
+}
+
+/// The `authentication` object Insomnia writes for an auth setting.
+fn auth_to_insomnia(a: &Auth) -> Value {
+    match a.kind {
+        AuthKind::None => json!({}),
+        AuthKind::Inherit => json!({"type": "inherit"}),
+        AuthKind::OAuth2 => {
+            json!({"type": "oauth2", "grantType": a.g, "accessTokenUrl": a.a, "clientId": a.b, "clientSecret": a.c, "scope": a.d, "username": a.e, "password": a.f, "disabled": a.disabled})
+        }
+        AuthKind::Digest => {
+            json!({"type": "digest", "username": a.a, "password": a.b, "disabled": a.disabled})
+        }
+        AuthKind::Basic => {
+            json!({"type": "basic", "username": a.a, "password": a.b, "disabled": a.disabled})
+        }
+        AuthKind::Bearer => {
+            json!({"type": "bearer", "token": a.b, "prefix": a.c, "disabled": a.disabled})
+        }
+        AuthKind::ApiKey => {
+            json!({"type": "apikey", "key": a.a, "value": a.b, "addTo": if a.c == "query" {"queryParams"} else {"header"}, "disabled": a.disabled})
+        }
+    }
 }

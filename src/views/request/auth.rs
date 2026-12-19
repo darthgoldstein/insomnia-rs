@@ -121,6 +121,11 @@ impl Insomnia {
                     .text_color(p.muted)
                     .child("No authentication will be sent with this request."),
             ),
+            AuthKind::Inherit => d.child(
+                div()
+                    .text_color(p.muted)
+                    .child("The auth of the nearest folder that sets one is used."),
+            ),
             AuthKind::Basic | AuthKind::Digest => {
                 d.child(auth_field(p, "Username", &self.auth_a))
                     .child(auth_field(p, "Password", &self.auth_b))

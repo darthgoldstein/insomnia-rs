@@ -28,6 +28,7 @@ pub fn item_menu(id: &str, folder: bool, http: bool) -> Vec<MenuItemDef> {
     if folder {
         v.extend(new_request_items(Some(id.to_string())));
         v.push(MenuItemDef::new("New Folder", MenuAction::NewFolderIn(Some(id.into()))));
+        v.push(MenuItemDef::new("Settings", MenuAction::FolderSettings(id.into())));
     }
     v.push(MenuItemDef::new("Duplicate", MenuAction::ItemDuplicate(id.into())).sep());
     if !folder && http {
@@ -60,7 +61,7 @@ mod tests {
 
     #[test]
     fn folder_menus_add_request_and_folder_entries() {
-        assert_eq!(item_menu("f", true, false).len(), 7);
+        assert_eq!(item_menu("f", true, false).len(), 8);
     }
 
     #[test]

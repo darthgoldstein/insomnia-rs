@@ -2,6 +2,7 @@
 
 use super::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Workspace {
@@ -11,6 +12,9 @@ pub struct Workspace {
     pub client_certs: Vec<ClientCert>,
     #[serde(default)]
     pub mock_routes: Vec<MockRoute>,
+    /// Folder settings by folder id: headers, auth and scripts shared by the requests inside.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folders: BTreeMap<String, FolderSettings>,
     pub id: String,
     pub name: String,
     // Files from older builds may lack any of these; they load with empty values rather than being moved aside.
@@ -29,11 +33,89 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// The folders that contain `parent`, outermost first; `parent` itself is the last one.
+    fn folder_chain(&self, parent: Option<&str>) -> Vec<String> {
+        let mut chain: Vec<String> = vec![];
+        let mut cur = parent.map(str::to_string);
+        while let Some(id) = cur {
+            if chain.contains(&id) {
+                break;
+            }
+            cur = self.item(&id).and_then(|i| i.parent.clone());
+            chain.push(id);
+        }
+        chain.reverse();
+        chain
+    }
+
+    /// The settings of a folder, or empty ones when it has none.
+    pub fn folder_settings(&self, id: &str) -> FolderSettings {
+        self.folders.get(id).cloned().unwrap_or_default()
+    }
+
+    /// The request as it is sent: headers, auth and scripts from its parent folders applied.
+    /// A request header overrides a folder header of the same name, and an inner folder overrides an outer one.
+    /// Inherited auth comes from the nearest folder that sets auth. Pre-request scripts run outermost first,
+    /// post-response scripts innermost first.
+    pub fn effective_request(&self, id: &str) -> Option<RequestData> {
+        let item = self.item(id)?;
+        let mut r = item.req()?.clone();
+        let folders: Vec<FolderSettings> = self
+            .folder_chain(item.parent.as_deref())
+            .iter()
+            .filter_map(|f| self.folders.get(f).cloned())
+            .collect();
+
+        let layers: Vec<&[Pair]> = folders
+            .iter()
+            .map(|f| f.headers.as_slice())
+            .chain(std::iter::once(r.headers.as_slice()))
+            .collect();
+        let mut headers = vec![];
+        for (i, layer) in layers.iter().enumerate() {
+            for h in layer.iter() {
+                let overridden = layers[i + 1..].iter().any(|later| {
+                    later
+                        .iter()
+                        .any(|l| l.enabled && !l.name.is_empty() && l.name.eq_ignore_ascii_case(&h.name))
+                });
+                if !overridden {
+                    headers.push(h.clone());
+                }
+            }
+        }
+        r.headers = headers;
+
+        if r.auth.kind == AuthKind::Inherit {
+            r.auth = folders
+                .iter()
+                .rev()
+                .find(|f| !matches!(f.auth.kind, AuthKind::None | AuthKind::Inherit))
+                .map(|f| f.auth.clone())
+                .unwrap_or_default();
+        }
+
+        let pre: Vec<String> = folders
+            .iter()
+            .map(|f| f.pre_script.clone())
+            .chain(std::iter::once(r.pre_script.clone()))
+            .filter(|s| !s.trim().is_empty())
+            .collect();
+        r.pre_script = pre.join("\n");
+        let post: Vec<String> = std::iter::once(r.post_script.clone())
+            .chain(folders.iter().rev().map(|f| f.post_script.clone()))
+            .filter(|s| !s.trim().is_empty())
+            .collect();
+        r.post_script = post.join("\n");
+        Some(r)
+    }
+
     pub fn new(name: &str) -> Self {
         Workspace {
             ca_cert: String::new(),
             client_certs: vec![],
             mock_routes: vec![],
+            folders: BTreeMap::new(),
             id: new_id("wrk"),
             name: name.into(),
             description: String::new(),
@@ -110,6 +192,7 @@ impl Workspace {
             self.remove_item(&c);
         }
         self.items.retain(|i| i.id != id);
+        self.folders.remove(id);
         if self.active_request.as_deref() == Some(id) {
             self.active_request = None;
         }
@@ -119,6 +202,9 @@ impl Workspace {
         let src = self.item(id)?.clone();
         let mut copy = src.clone();
         copy.id = new_id(if src.is_folder() { "fld" } else { "req" });
+        if let Some(settings) = self.folders.get(id).cloned() {
+            self.folders.insert(copy.id.clone(), settings);
+        }
         let top = new_parent.is_none();
         if top {
             copy.name = format!("{} (Copy)", src.name);

@@ -61,13 +61,30 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
         let is_ws_parent = workspaces[wi].id == pid;
         let parent = if is_ws_parent { None } else { Some(pid.clone()) };
         match ty.as_str() {
-            "request_group" => workspaces[wi].items.push(Item {
-                id: s(r, "_id"),
-                parent,
-                name: s(r, "name"),
-                expanded: true,
-                kind: ItemKind::Folder,
-            }),
+            "request_group" => {
+                let id = s(r, "_id");
+                let mut f = FolderSettings {
+                    headers: pairs(r, "headers"),
+                    pre_script: s(r, "preRequestScript"),
+                    post_script: s(r, "afterResponseScript"),
+                    ..Default::default()
+                };
+                if let Some(a) = r.get("authentication") {
+                    let mut tmp = RequestData::default();
+                    apply_auth(&mut tmp, a);
+                    f.auth = tmp.auth;
+                }
+                if !f.is_empty() {
+                    workspaces[wi].folders.insert(id.clone(), f);
+                }
+                workspaces[wi].items.push(Item {
+                    id,
+                    parent,
+                    name: s(r, "name"),
+                    expanded: true,
+                    kind: ItemKind::Folder,
+                });
+            }
             "websocket_request" | "grpc_request" => {
                 let mut rd = RequestData::default();
                 rd.url = s(r, "url");
@@ -143,75 +160,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                     }
                 }
                 if let Some(a) = r.get("authentication") {
-                    let off = a.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false);
-                    match s(a, "type").as_str() {
-                        "basic" => {
-                            rd.auth = Auth {
-                                kind: AuthKind::Basic,
-                                a: s(a, "username"),
-                                b: s(a, "password"),
-                                c: "Bearer".into(),
-                                disabled: off,
-                                ..Default::default()
-                            }
-                        }
-                        "oauth2" => {
-                            rd.auth = Auth {
-                                kind: AuthKind::OAuth2,
-                                a: s(a, "accessTokenUrl"),
-                                b: s(a, "clientId"),
-                                c: s(a, "clientSecret"),
-                                d: s(a, "scope"),
-                                e: s(a, "username"),
-                                f: s(a, "password"),
-                                g: if s(a, "grantType").is_empty() {
-                                    "client_credentials".into()
-                                } else {
-                                    s(a, "grantType")
-                                },
-                                disabled: off,
-                            }
-                        }
-                        "digest" => {
-                            rd.auth = Auth {
-                                kind: AuthKind::Digest,
-                                a: s(a, "username"),
-                                b: s(a, "password"),
-                                c: "Bearer".into(),
-                                disabled: off,
-                                ..Default::default()
-                            }
-                        }
-                        "bearer" => {
-                            rd.auth = Auth {
-                                kind: AuthKind::Bearer,
-                                a: String::new(),
-                                b: s(a, "token"),
-                                c: if s(a, "prefix").is_empty() {
-                                    "Bearer".into()
-                                } else {
-                                    s(a, "prefix")
-                                },
-                                disabled: off,
-                                ..Default::default()
-                            }
-                        }
-                        "apikey" => {
-                            rd.auth = Auth {
-                                kind: AuthKind::ApiKey,
-                                a: s(a, "key"),
-                                b: s(a, "value"),
-                                c: if s(a, "addTo") == "queryParams" {
-                                    "query".into()
-                                } else {
-                                    "header".into()
-                                },
-                                disabled: off,
-                                ..Default::default()
-                            }
-                        }
-                        _ => {}
-                    }
+                    apply_auth(&mut rd, a);
                 }
                 workspaces[wi].items.push(Item {
                     id: s(r, "_id"),
@@ -252,7 +201,91 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                 it.parent = map.get(p).cloned();
             }
         }
+        // Folder settings follow their folders to the new ids.
+        w.folders = std::mem::take(&mut w.folders)
+            .into_iter()
+            .filter_map(|(old_id, settings)| map.get(&old_id).map(|new_id| (new_id.clone(), settings)))
+            .collect();
         w.id = new_id("wrk");
     }
     Ok(workspaces)
+}
+
+/// Set a request's auth from an Insomnia `authentication` object. Unknown types leave the auth as it is.
+fn apply_auth(rd: &mut RequestData, a: &Value) {
+    let off = a.get("disabled").and_then(|d| d.as_bool()).unwrap_or(false);
+    match s(a, "type").as_str() {
+        "basic" => {
+            rd.auth = Auth {
+                kind: AuthKind::Basic,
+                a: s(a, "username"),
+                b: s(a, "password"),
+                c: "Bearer".into(),
+                disabled: off,
+                ..Default::default()
+            }
+        }
+        "oauth2" => {
+            rd.auth = Auth {
+                kind: AuthKind::OAuth2,
+                a: s(a, "accessTokenUrl"),
+                b: s(a, "clientId"),
+                c: s(a, "clientSecret"),
+                d: s(a, "scope"),
+                e: s(a, "username"),
+                f: s(a, "password"),
+                g: if s(a, "grantType").is_empty() {
+                    "client_credentials".into()
+                } else {
+                    s(a, "grantType")
+                },
+                disabled: off,
+            }
+        }
+        "digest" => {
+            rd.auth = Auth {
+                kind: AuthKind::Digest,
+                a: s(a, "username"),
+                b: s(a, "password"),
+                c: "Bearer".into(),
+                disabled: off,
+                ..Default::default()
+            }
+        }
+        "bearer" => {
+            rd.auth = Auth {
+                kind: AuthKind::Bearer,
+                a: String::new(),
+                b: s(a, "token"),
+                c: if s(a, "prefix").is_empty() {
+                    "Bearer".into()
+                } else {
+                    s(a, "prefix")
+                },
+                disabled: off,
+                ..Default::default()
+            }
+        }
+        "apikey" => {
+            rd.auth = Auth {
+                kind: AuthKind::ApiKey,
+                a: s(a, "key"),
+                b: s(a, "value"),
+                c: if s(a, "addTo") == "queryParams" {
+                    "query".into()
+                } else {
+                    "header".into()
+                },
+                disabled: off,
+                ..Default::default()
+            }
+        }
+        "inherit" => {
+            rd.auth = Auth {
+                kind: AuthKind::Inherit,
+                ..Default::default()
+            }
+        }
+        _ => {}
+    }
 }

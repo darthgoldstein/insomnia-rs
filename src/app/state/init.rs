@@ -29,6 +29,11 @@ struct Inputs {
     resp_view: Entity<EditorState>,
     modal_editor: Entity<EditorState>,
     bulk_editor: Entity<EditorState>,
+    folder_headers: Entity<EditorState>,
+    folder_pre: Entity<EditorState>,
+    folder_post: Entity<EditorState>,
+    folder_auth_a: Entity<InputState>,
+    folder_auth_b: Entity<InputState>,
 }
 
 impl Inputs {
@@ -88,6 +93,11 @@ impl Inputs {
             resp_view: editor(cx, window, "json", true),
             modal_editor: editor(cx, window, "json", false),
             bulk_editor: editor(cx, window, "plaintext", false),
+            folder_headers: editor(cx, window, "plaintext", false),
+            folder_pre: editor(cx, window, "javascript", false),
+            folder_post: editor(cx, window, "javascript", false),
+            folder_auth_a: input(cx, window, "Username"),
+            folder_auth_b: input(cx, window, "Password or token"),
         }
     }
 }
@@ -141,6 +151,11 @@ impl Insomnia {
             resp_view,
             modal_editor,
             bulk_editor,
+            folder_headers,
+            folder_pre,
+            folder_post,
+            folder_auth_a,
+            folder_auth_b,
         } = Inputs::new(window, cx);
 
         let mut app = Insomnia {
@@ -208,6 +223,12 @@ impl Insomnia {
             git_log: String::new(),
             noproxy_input,
             modal_editor,
+            folder_headers,
+            folder_pre,
+            folder_post,
+            folder_auth_a,
+            folder_auth_b,
+            folder_auth_kind: AuthKind::None,
             code_lang: 0,
             env_sel: None,
             env_error: None,

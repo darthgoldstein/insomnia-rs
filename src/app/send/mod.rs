@@ -28,7 +28,7 @@ impl Insomnia {
         if self.sending.contains(&id) {
             return;
         }
-        let Some(mut r) = self.active_req().cloned() else {
+        let Some(mut r) = self.ws().and_then(|w| w.effective_request(&id)) else {
             return;
         };
         let plugin_list = plugins::load_from(&self.plugin_dir);

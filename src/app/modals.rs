@@ -160,3 +160,102 @@ impl Insomnia {
         cx.notify();
     }
 }
+
+/// One line of the folder headers editor: `Name: value`. A line without a colon is a name with an empty value.
+fn header_from_line(line: &str) -> Option<Pair> {
+    let line = line.trim();
+    if line.is_empty() {
+        return None;
+    }
+    Some(match line.split_once(':') {
+        Some((name, value)) => Pair::new(name.trim(), value.trim()),
+        None => Pair::new(line, ""),
+    })
+}
+
+impl Insomnia {
+    /// Load a folder's settings into the folder dialog and open it.
+    pub(crate) fn open_folder_settings(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let s = self.ws().map(|w| w.folder_settings(id)).unwrap_or_default();
+        let headers = s
+            .headers
+            .iter()
+            .filter(|h| !h.name.is_empty())
+            .map(|h| {
+                if h.value.is_empty() {
+                    h.name.clone()
+                } else {
+                    format!("{}: {}", h.name, h.value)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.folder_headers.update(cx, |e, cx| e.set_value(headers, window, cx));
+        self.folder_pre
+            .update(cx, |e, cx| e.set_value(s.pre_script.clone(), window, cx));
+        self.folder_post
+            .update(cx, |e, cx| e.set_value(s.post_script.clone(), window, cx));
+        self.folder_auth_kind = match s.auth.kind {
+            AuthKind::Basic | AuthKind::Bearer => s.auth.kind,
+            _ => AuthKind::None,
+        };
+        self.folder_auth_a
+            .update(cx, |e, cx| e.set_value(s.auth.a.clone(), window, cx));
+        self.folder_auth_b
+            .update(cx, |e, cx| e.set_value(s.auth.b.clone(), window, cx));
+        self.modal = Some(Modal::FolderSettings(id.to_string()));
+        cx.notify();
+    }
+
+    /// Save the folder dialog into the folder. A folder with nothing set is left without settings.
+    pub(crate) fn save_folder_settings(&mut self, cx: &mut Context<Self>) {
+        let Some(Modal::FolderSettings(id)) = self.modal.clone() else {
+            return;
+        };
+        let headers = self
+            .folder_headers
+            .read(cx)
+            .value()
+            .lines()
+            .filter_map(header_from_line)
+            .collect();
+        let pre_script = self.folder_pre.read(cx).value().to_string();
+        let post_script = self.folder_post.read(cx).value().to_string();
+        let (a, b) = (
+            self.folder_auth_a.read(cx).value().to_string(),
+            self.folder_auth_b.read(cx).value().to_string(),
+        );
+        let auth = match self.folder_auth_kind {
+            AuthKind::Basic => Auth {
+                kind: AuthKind::Basic,
+                a,
+                b,
+                c: "Bearer".into(),
+                ..Default::default()
+            },
+            AuthKind::Bearer => Auth {
+                kind: AuthKind::Bearer,
+                b,
+                c: "Bearer".into(),
+                ..Default::default()
+            },
+            _ => Auth::default(),
+        };
+        let settings = FolderSettings {
+            headers,
+            auth,
+            pre_script,
+            post_script,
+        };
+        self.with_ws(|w| {
+            if settings.is_empty() {
+                w.folders.remove(&id);
+            } else {
+                w.folders.insert(id, settings);
+            }
+        });
+        self.modal = None;
+        self.data.save();
+        cx.notify();
+    }
+}

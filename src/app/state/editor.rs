@@ -136,7 +136,7 @@ impl Insomnia {
         }
         r.body_form = form;
         match r.auth.kind {
-            AuthKind::None => {}
+            AuthKind::None | AuthKind::Inherit => {}
             AuthKind::Basic | AuthKind::Digest => {
                 r.auth.a = a;
                 r.auth.b = b;

@@ -101,6 +101,7 @@ impl Insomnia {
             Modal::Cookies => self.modal_cookies(p, cx),
             Modal::Settings => self.render_settings(_window, cx),
             Modal::RequestSettings(id) => self.modal_request_settings(p, &id, cx),
+            Modal::FolderSettings(id) => self.modal_folder_settings(p, &id, cx),
             Modal::Env => self.render_env_modal(cx),
         })
     }

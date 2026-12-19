@@ -17,6 +17,7 @@ impl Insomnia {
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
             MenuAction::ItemSettings(id) => self.modal = Some(Modal::RequestSettings(id)),
+            MenuAction::FolderSettings(id) => self.open_folder_settings(&id, window, cx),
             MenuAction::ItemRename(id) => {
                 let name = self
                     .ws()

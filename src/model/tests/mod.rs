@@ -43,6 +43,9 @@ mod path;
 mod tree;
 
 #[cfg(test)]
+mod folders;
+
+#[cfg(test)]
 mod persistence;
 
 #[cfg(test)]

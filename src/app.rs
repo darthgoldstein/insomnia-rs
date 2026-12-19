@@ -78,6 +78,7 @@ pub enum MenuAction {
     EditEnvs,
     ItemRename(String),
     ItemSettings(String),
+    FolderSettings(String),
     ItemDuplicate(String),
     ItemDelete(String),
     ItemCopyCurl(String),
@@ -183,6 +184,8 @@ pub enum Modal {
     Env,
     Cookies,
     Settings,
+    /// Settings for the folder with this id.
+    FolderSettings(String),
     /// Per-request settings for the request with this id.
     RequestSettings(String),
     Import,
@@ -276,6 +279,13 @@ pub struct Insomnia {
     pub menu: Option<MenuState>,
     pub modal: Option<Modal>,
     pub modal_input: Entity<InputState>,
+    /// Folder settings dialog: headers as `Name: value` lines, the two scripts, and the auth fields.
+    pub folder_headers: Entity<EditorState>,
+    pub folder_pre: Entity<EditorState>,
+    pub folder_post: Entity<EditorState>,
+    pub folder_auth_a: Entity<InputState>,
+    pub folder_auth_b: Entity<InputState>,
+    pub folder_auth_kind: AuthKind,
     pub proxy_input: Entity<InputState>,
     pub cert_inputs: Vec<Entity<InputState>>,
     pub mock_inputs: Vec<Entity<InputState>>,

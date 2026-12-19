@@ -171,7 +171,7 @@ impl Insomnia {
             return;
         };
         let env = self.env_value();
-        let Some(r) = self.ws().and_then(|w| w.item(&id)).and_then(|i| i.req()).cloned() else {
+        let Some(r) = self.ws().and_then(|w| w.effective_request(&id)) else {
             return;
         };
         let out = crate::codegen::generate(self.code_lang, &http::prepare(&r, &env));
@@ -193,7 +193,7 @@ impl Insomnia {
     pub fn copy_curl(&mut self, id: &str, cx: &mut Context<Self>) {
         self.commit(cx);
         let env = self.env_value();
-        let Some(r) = self.ws().and_then(|w| w.item(id)).and_then(|i| i.req()).cloned() else {
+        let Some(r) = self.ws().and_then(|w| w.effective_request(id)) else {
             return;
         };
         let curl = http::to_curl(&http::prepare(&r, &env));

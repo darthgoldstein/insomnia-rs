@@ -8,7 +8,7 @@ mod runner;
 
 use super::settings;
 use crate::app::*;
-use crate::model::RequestData;
+use crate::model::{AuthKind, RequestData};
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
@@ -87,6 +87,64 @@ impl Insomnia {
                     .child("A native API client modelled on Insomnia."),
             );
         self.modal_shell("About", 380.0, body, None, cx)
+    }
+
+    /// Folder settings: the headers, auth and scripts that the requests inside inherit.
+    pub(super) fn modal_folder_settings(&mut self, p: Pal, _id: &str, cx: &mut Context<Self>) -> AnyElement {
+        let auth_kinds = [
+            (AuthKind::None, "Inherit from parent"),
+            (AuthKind::Basic, "Basic"),
+            (AuthKind::Bearer, "Bearer"),
+        ];
+        let mut picker = h_flex().gap_2();
+        for (i, (kind, label)) in auth_kinds.into_iter().enumerate() {
+            let active = self.folder_auth_kind == kind;
+            let b = if active {
+                primary_button(("fs-auth", i), label, &p)
+            } else {
+                outline_button(("fs-auth", i), label, &p)
+            };
+            picker = picker.child(b.on_click(cx.listener(move |this, _, _w, cx| {
+                this.folder_auth_kind = kind;
+                cx.notify();
+            })));
+        }
+        let mut auth = v_flex().gap_2().child(picker);
+        match self.folder_auth_kind {
+            AuthKind::Basic => {
+                auth = auth
+                    .child(Input::new(&self.folder_auth_a))
+                    .child(Input::new(&self.folder_auth_b));
+            }
+            AuthKind::Bearer => auth = auth.child(Input::new(&self.folder_auth_b)),
+            _ => {}
+        }
+        let label = |t: &str| div().text_xs().text_color(p.muted).child(t.to_string());
+        let body = v_flex()
+            .p_4()
+            .gap_3()
+            .child(label(
+                "HEADERS · one per line as Name: value, sent with every request in the folder",
+            ))
+            .child(Editor::new(&self.folder_headers).h(px(96.)))
+            .child(label("AUTH · requests set to Inherit use this"))
+            .child(auth)
+            .child(label("PRE-REQUEST SCRIPT · runs before each request's own script"))
+            .child(Editor::new(&self.folder_pre).h(px(120.)))
+            .child(label("AFTER-RESPONSE SCRIPT · runs after each request's own script"))
+            .child(Editor::new(&self.folder_post).h(px(120.)));
+        let footer = h_flex()
+            .gap_2()
+            .child(
+                outline_button("fs-cancel", "Cancel", &p).on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx))),
+            )
+            .child(
+                primary_button("fs-save", "Save", &p)
+                    .debug_selector(|| "fs-save".into())
+                    .on_click(cx.listener(|this, _, _w, cx| this.save_folder_settings(cx))),
+            )
+            .into_any_element();
+        self.modal_shell("Folder settings", 640.0, body, Some(footer), cx)
     }
 
     /// Per-request settings: the three switches that Insomnia keeps on each request.
