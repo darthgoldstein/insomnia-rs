@@ -388,3 +388,14 @@ pub(crate) mod authcode_tests {
         assert_eq!(pct_decode("100%"), "100%");
     }
 }
+
+#[cfg(test)]
+mod qop_tests {
+    use super::*;
+
+    #[test]
+    fn a_challenge_without_qop_is_answered_without_one() {
+        let h = digest_header(r#"Digest realm="r", nonce="n""#, "u", "p", "GET", "http://h/x").expect("answered");
+        assert!(!h.contains("qop="), "{h}");
+    }
+}

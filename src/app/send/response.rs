@@ -140,34 +140,7 @@ impl Insomnia {
                     {
                         return;
                     }
-                    let row = match this.responses.get(&id) {
-                        Some(r) => RunRow {
-                            name: name.clone(),
-                            method: method.clone(),
-                            status: r.status,
-                            ms: r.elapsed_ms,
-                            pass: r
-                                .timeline
-                                .iter()
-                                .filter(|(c, l)| *c == '+' && l.starts_with('✓'))
-                                .count(),
-                            fail: r
-                                .timeline
-                                .iter()
-                                .filter(|(c, l)| *c == '!' && l.starts_with('✗'))
-                                .count(),
-                            error: r.error.clone(),
-                        },
-                        None => RunRow {
-                            name: name.clone(),
-                            method: method.clone(),
-                            status: 0,
-                            ms: 0,
-                            pass: 0,
-                            fail: 0,
-                            error: Some("no response".into()),
-                        },
-                    };
+                    let row = runner_row(&name, &method, this.responses.get(&id));
                     this.runner.push(row);
                     cx.notify();
                 });
@@ -178,5 +151,69 @@ impl Insomnia {
             });
         })
         .detach();
+    }
+}
+
+/// One runner line for a finished request: its status and test counts, or "no response" when nothing came back.
+pub(crate) fn runner_row(name: &str, method: &str, res: Option<&Response>) -> RunRow {
+    match res {
+        Some(r) => RunRow {
+            name: name.to_string(),
+            method: method.to_string(),
+            status: r.status,
+            ms: r.elapsed_ms,
+            pass: r
+                .timeline
+                .iter()
+                .filter(|(c, l)| *c == '+' && l.starts_with('✓'))
+                .count(),
+            fail: r
+                .timeline
+                .iter()
+                .filter(|(c, l)| *c == '!' && l.starts_with('✗'))
+                .count(),
+            error: r.error.clone(),
+        },
+        None => RunRow {
+            name: name.to_string(),
+            method: method.to_string(),
+            status: 0,
+            ms: 0,
+            pass: 0,
+            fail: 0,
+            error: Some("no response".into()),
+        },
+    }
+}
+
+#[cfg(test)]
+mod runner_row_tests {
+    use super::*;
+
+    #[core::prelude::v1::test]
+    fn a_missing_response_is_reported_as_such() {
+        let row = runner_row("Ping", "GET", None);
+        assert_eq!(row.error.as_deref(), Some("no response"));
+        assert_eq!((row.status, row.pass, row.fail), (0, 0, 0));
+    }
+
+    #[core::prelude::v1::test]
+    fn a_response_is_counted_by_its_test_lines() {
+        let res = Response {
+            status: 201,
+            elapsed_ms: 7,
+            timeline: vec![
+                ('+', "✓ one".into()),
+                ('+', "✓ two".into()),
+                ('!', "✗ three".into()),
+                ('<', "✓ not a test line".into()),
+            ],
+            error: Some("boom".into()),
+            ..Response::default()
+        };
+        let row = runner_row("Ping", "POST", Some(&res));
+        assert_eq!((row.status, row.ms, row.pass, row.fail), (201, 7, 2, 1));
+        assert_eq!(row.error.as_deref(), Some("boom"));
+        assert_eq!(row.method, "POST");
     }
 }

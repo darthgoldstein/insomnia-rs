@@ -31,6 +31,11 @@ const OPENER: &str = "open";
 #[cfg(not(target_os = "macos"))]
 const OPENER: &str = "xdg-open";
 
+/// Start `program` with one argument and leave it running.
+fn launch(program: &str, arg: &std::ffi::OsStr) -> io::Result<()> {
+    std::process::Command::new(program).arg(arg).spawn().map(|_| ())
+}
+
 impl Host for System {
     fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output> {
         let out = std::process::Command::new(program)
@@ -45,11 +50,11 @@ impl Host for System {
     }
 
     fn open(&self, path: &Path) -> io::Result<()> {
-        std::process::Command::new(OPENER).arg(path).spawn().map(|_| ())
+        launch(OPENER, path.as_os_str())
     }
 
     fn browse(&self, url: &str) -> io::Result<()> {
-        std::process::Command::new(OPENER).arg(url).spawn().map(|_| ())
+        launch(OPENER, url.as_ref())
     }
 }
 
@@ -125,5 +130,11 @@ pub mod testing {
         assert!(out.stdout.contains("system_runs_a_program"));
         let missing = System.run("/definitely/not/a/program", &[], Path::new("."));
         assert!(missing.is_err());
+    }
+
+    #[test]
+    fn launching_runs_a_program_without_waiting_for_it() {
+        assert!(launch("true", std::ffi::OsStr::new("x")).is_ok());
+        assert!(launch("/definitely/not/a/program", std::ffi::OsStr::new("x")).is_err());
     }
 }

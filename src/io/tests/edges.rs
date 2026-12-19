@@ -165,3 +165,31 @@ fn openapi_one_of_with_no_members_falls_back_to_the_type() {
     let schema = serde_json::json!({"oneOf": [], "type": "boolean"});
     assert_eq!(schema_example(&root, &schema, 0), serde_json::json!(true));
 }
+
+#[test]
+fn openapi_objects_without_properties_are_empty() {
+    let root = serde_json::json!({});
+    assert_eq!(
+        schema_example(&root, &serde_json::json!({"type": "object"}), 0),
+        serde_json::json!({})
+    );
+}
+
+#[test]
+fn an_openapi_form_body_whose_schema_is_not_an_object_has_no_fields() {
+    let v = serde_json::json!({
+        "openapi": "3.0.0",
+        "info": {"title": "t"},
+        "paths": {"/f": {"post": {
+            "requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": {"type": "string"}}}},
+            "responses": {}
+        }}}
+    });
+    let ws = import_openapi(&v).expect("openapi import");
+    let req = ws
+        .iter()
+        .flat_map(|w| w.items.iter())
+        .find_map(|i| i.req())
+        .expect("the POST request");
+    assert!(req.body_form.is_empty(), "{:?}", req.body_form);
+}

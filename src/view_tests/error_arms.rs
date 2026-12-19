@@ -96,3 +96,84 @@ fn a_response_tag_falls_back_to_the_history_when_the_latest_response_is_gone(cx:
         res.timeline
     );
 }
+
+/// A loopback server that waits `delay` before every reply, so a test can act while a send is in flight.
+fn slow_serve(delay: std::time::Duration) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let addr = listener.local_addr().expect("addr");
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten().take(10) {
+            let mut head = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut chunk).unwrap_or(0) {
+                    0 => break,
+                    n => head.extend_from_slice(&chunk[..n]),
+                }
+            }
+            std::thread::sleep(delay);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+            );
+        }
+    });
+    format!("http://{addr}")
+}
+
+#[gpui::test]
+fn running_the_collection_with_no_workspace_does_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    no_workspace(window, &mut vcx);
+    act(window, &mut vcx, |app, window, cx| app.run_all(window, cx));
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.runner.is_empty()));
+}
+
+#[gpui::test]
+fn starting_the_runner_again_stops_the_run_that_was_already_going(cx: &mut TestAppContext) {
+    let base = slow_serve(std::time::Duration::from_millis(0));
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "One", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, window, cx| {
+        app.run_all(window, cx);
+        app.runner_running = false;
+        app.run_all(window, cx);
+    });
+    let one_row = wait_for(window, &mut vcx, |app| app.runner.len() == 1 && !app.runner_running);
+    assert!(
+        one_row,
+        "only the newer run reports rows: {:?}",
+        act(window, &mut vcx, |app, _, _| app.runner.len())
+    );
+}
+
+#[gpui::test]
+fn a_response_for_a_request_that_is_no_longer_selected_is_still_kept(cx: &mut TestAppContext) {
+    let base = slow_serve(std::time::Duration::from_millis(300));
+    let (window, mut vcx) = open_app(cx);
+    let a = new_request(window, &mut vcx, "First", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    // Selecting another request while the first one is in flight.
+    let _ = new_request(window, &mut vcx, "Second", ReqProto::Http);
+    let kept = {
+        let a = a.clone();
+        wait_for(window, &mut vcx, move |app| app.responses.contains_key(&a))
+    };
+    assert!(kept, "the response was stored for the first request");
+}
+
+#[gpui::test]
+fn asking_for_a_run_while_one_is_going_does_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, window, cx| {
+        app.runner_running = true;
+        app.run_all(window, cx);
+    });
+    assert!(act(window, &mut vcx, |app, _, _| app.runner.is_empty()
+        && app.runner_gen == 0));
+}

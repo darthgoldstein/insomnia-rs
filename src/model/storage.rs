@@ -13,18 +13,23 @@ pub fn now_secs() -> u64 {
 
 /// The app's own directory (data file, crash logs). Created on first use.
 pub fn app_dir() -> PathBuf {
-    #[cfg(test)]
-    let mut p = TEST_APP_DIR.with(Clone::clone);
-    #[cfg(not(test))]
-    let mut p = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    let mut p = if cfg!(test) {
+        TEST_APP_DIR.with(Clone::clone)
+    } else {
+        config_base(dirs::config_dir)
+    };
     p.push("insomnia-rs");
     let _ = std::fs::create_dir_all(&p);
     p
 }
 
+/// The configuration folder, or the working folder when the system has none.
+fn config_base(config: fn() -> Option<PathBuf>) -> PathBuf {
+    config().unwrap_or_else(|| PathBuf::from("."))
+}
+
 // Each test runs on its own thread, so each gets its own configuration directory and never
 // reads or overwrites another test's `data.json`.
-#[cfg(test)]
 thread_local! {
     static TEST_APP_DIR: PathBuf = {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -36,13 +41,18 @@ thread_local! {
 /// Where "Save Response" writes files. Tests get a scratch directory of their own, which does
 /// not exist until a test creates it, so a save into it fails unless the test asks for it.
 pub fn downloads_dir() -> PathBuf {
-    #[cfg(test)]
-    return TEST_DOWNLOADS_DIR.with(Clone::clone);
-    #[cfg(not(test))]
-    dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default()
+    if cfg!(test) {
+        TEST_DOWNLOADS_DIR.with(Clone::clone)
+    } else {
+        downloads_base(dirs::download_dir, dirs::home_dir)
+    }
 }
 
-#[cfg(test)]
+/// The downloads folder, else the home folder, else nothing.
+fn downloads_base(download: fn() -> Option<PathBuf>, home: fn() -> Option<PathBuf>) -> PathBuf {
+    download().or_else(home).unwrap_or_default()
+}
+
 thread_local! {
     static TEST_DOWNLOADS_DIR: PathBuf = {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -181,4 +191,40 @@ pub fn iso8601(secs: u64) -> String {
     let mth = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if mth <= 2 { y + 1 } else { y };
     format!("{y:04}-{mth:02}-{d:02}T{h:02}:{m:02}:{s:02}.000Z")
+}
+
+#[cfg(test)]
+mod os_dir_tests {
+    use super::*;
+
+    #[test]
+    fn the_config_folder_falls_back_to_the_working_folder() {
+        assert_eq!(config_base(|| None), PathBuf::from("."));
+        assert_eq!(config_base(|| Some(PathBuf::from("/cfg"))), PathBuf::from("/cfg"));
+    }
+
+    #[test]
+    fn the_downloads_folder_falls_back_to_home_then_to_nothing() {
+        assert_eq!(
+            downloads_base(|| Some(PathBuf::from("/dl")), || None),
+            PathBuf::from("/dl")
+        );
+        assert_eq!(
+            downloads_base(|| None, || Some(PathBuf::from("/h"))),
+            PathBuf::from("/h")
+        );
+        assert_eq!(downloads_base(|| None, || None), PathBuf::new());
+    }
+
+    #[test]
+    fn a_saved_file_that_is_not_an_object_is_left_as_it_is() {
+        assert_eq!(migrate(serde_json::json!(3), 0), serde_json::json!(3));
+    }
+
+    #[test]
+    fn the_app_and_download_folders_are_the_test_ones_under_tests() {
+        assert!(app_dir().ends_with("insomnia-rs"));
+        assert!(app_dir().starts_with(std::env::temp_dir()));
+        assert!(downloads_dir().starts_with(std::env::temp_dir()));
+    }
 }
