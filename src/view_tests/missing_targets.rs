@@ -275,3 +275,12 @@ fn the_workspace_helper_runs_only_when_a_workspace_is_open(cx: &mut TestAppConte
     assert_eq!(open, Some(1));
     assert_eq!(closed, None);
 }
+
+#[gpui::test]
+fn a_current_workspace_id_that_no_longer_exists_shows_the_dashboard(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, w, cx| app.open_workspace("gone", w, cx));
+    frame(window, &mut vcx);
+    let showing_dashboard = act(window, &mut vcx, |app, _, _| app.ws().is_none());
+    assert!(showing_dashboard);
+}

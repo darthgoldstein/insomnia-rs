@@ -1,5 +1,10 @@
 //! WebSocket message log shown in the response pane for WebSocket requests.
 use super::*;
+use crate::ws::Dir;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, PoisonError};
+
+type Log = Arc<Mutex<Vec<(Dir, String)>>>;
 
 impl Insomnia {
     pub(super) fn render_ws_log(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -16,28 +21,55 @@ impl Insomnia {
         } else {
             ("Not connected", p.muted)
         };
+        let log = self.ws_conns.get(&id).map(|c| c.log.clone());
+        self.message_log(
+            (label, color),
+            log,
+            "Connect to a WebSocket server to see messages",
+            "ws-clear",
+            cx,
+        )
+    }
+
+    /// The log of a live gRPC call (client-streaming or bidirectional), with the call's state in the header.
+    pub(super) fn render_grpc_stream_log(&mut self, id: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let p = self.pal;
+        let (label, color) = match self.grpc_streams.get(id) {
+            Some(s) if s.done.load(Ordering::SeqCst) => ("Closed", p.muted),
+            Some(s) if s.open.load(Ordering::SeqCst) && !s.accepting() => ("Waiting for the reply", p.warning),
+            Some(s) if s.open.load(Ordering::SeqCst) => ("Open", p.success),
+            _ => ("Connecting…", p.warning),
+        };
+        let log = self.grpc_streams.get(id).map(|s| s.log.clone());
+        self.message_log((label, color), log, "Send a message to open the call", "grpc-clear", cx)
+    }
+
+    /// A status tag, the message count and the rows of a message log, with a Clear button.
+    fn message_log(
+        &mut self,
+        (label, color): (&str, gpui::Hsla),
+        log: Option<Log>,
+        empty: &str,
+        clear_id: &'static str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let p = self.pal;
         let mut rows: Vec<AnyElement> = vec![];
         let mut count = 0;
-        if let Some(c) = self.ws_conns.get(&id) {
-            for (i, (d, m)) in c
-                .log
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .iter()
-                .enumerate()
-            {
+        if let Some(log) = &log {
+            for (i, (d, m)) in log.lock().unwrap_or_else(PoisonError::into_inner).iter().enumerate() {
                 let (glyph, col) = match d {
-                    crate::ws::Dir::In => ("↓", p.accent),
-                    crate::ws::Dir::Out => ("↑", p.success),
-                    crate::ws::Dir::Info => ("•", p.muted),
-                    crate::ws::Dir::Err => ("!", p.danger),
+                    Dir::In => ("↓", p.accent),
+                    Dir::Out => ("↑", p.success),
+                    Dir::Info => ("•", p.muted),
+                    Dir::Err => ("!", p.danger),
                 };
-                if matches!(d, crate::ws::Dir::In | crate::ws::Dir::Out) {
+                if matches!(d, Dir::In | Dir::Out) {
                     count += 1;
                 }
                 rows.push(
                     h_flex()
-                        .id(("wsl", i))
+                        .id((clear_id, i))
                         .px(pad_md())
                         .py(sp(1.))
                         .gap(sp(2.))
@@ -71,13 +103,11 @@ impl Insomnia {
                     )),
             )
             .child(
-                header_button("ws-clear", "Clear", &p)
-                    .debug_selector(|| "ws-clear".into())
-                    .on_click(cx.listener(|this, _, _w, cx| {
-                        if let Some(id) = this.active_id()
-                            && let Some(c) = this.ws_conns.get(&id)
-                        {
-                            c.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+                header_button(clear_id, "Clear", &p)
+                    .debug_selector(move || clear_id.into())
+                    .on_click(cx.listener(move |_this, _, _w, cx| {
+                        if let Some(log) = &log {
+                            log.lock().unwrap_or_else(PoisonError::into_inner).clear();
                         }
                         cx.notify();
                     })),
@@ -90,15 +120,11 @@ impl Insomnia {
                 .gap(pad_md())
                 .text_color(p.muted)
                 .child(logo(&p))
-                .child(
-                    div()
-                        .text_size(fs_sm())
-                        .child("Connect to a WebSocket server to see messages"),
-                )
+                .child(div().text_size(fs_sm()).child(empty.to_string()))
                 .into_any_element()
         } else {
             div()
-                .id("ws-log")
+                .id(clear_id)
                 .size_full()
                 .overflow_y_scroll()
                 .children(rows)

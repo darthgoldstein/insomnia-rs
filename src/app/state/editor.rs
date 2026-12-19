@@ -32,15 +32,7 @@ impl Insomnia {
             self.grpc_ensure(&r.grpc_proto);
         }
         // keep the selected tab valid for this request type
-        let ok = match r.proto {
-            ReqProto::Http => self.req_tab != ReqTab::Proto,
-            ReqProto::Ws => matches!(self.req_tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs),
-            ReqProto::Grpc => matches!(
-                self.req_tab,
-                ReqTab::Body | ReqTab::Headers | ReqTab::Docs | ReqTab::Proto
-            ),
-        };
-        if !ok {
+        if !tab_shown_for(r.proto, self.req_tab) {
             self.req_tab = if r.proto == ReqProto::Grpc && r.grpc_method.is_empty() {
                 ReqTab::Proto
             } else {
@@ -169,4 +161,56 @@ impl Insomnia {
     }
 
     pub(crate) fn commit_noop(&mut self) {}
+}
+
+/// Whether a request tab is shown for a request kind. Mirrors the tab strip in
+/// `views/request/tabs/mod.rs`: HTTP has Params, Body, Auth, Headers, Scripts and Docs;
+/// WebSocket and gRPC have Message (Body), Headers (Metadata for gRPC), Docs, and gRPC
+/// also has Proto.
+pub(crate) fn tab_shown_for(proto: ReqProto, tab: ReqTab) -> bool {
+    match proto {
+        ReqProto::Http => !matches!(tab, ReqTab::Proto),
+        ReqProto::Ws => matches!(tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs),
+        ReqProto::Grpc => matches!(tab, ReqTab::Body | ReqTab::Headers | ReqTab::Docs | ReqTab::Proto),
+    }
+}
+
+#[cfg(test)]
+mod tab_rule_tests {
+    use super::*;
+
+    #[core::prelude::v1::test]
+    fn each_request_kind_shows_only_its_own_tabs() {
+        let all = [
+            ReqTab::Query,
+            ReqTab::Body,
+            ReqTab::Auth,
+            ReqTab::Headers,
+            ReqTab::Scripts,
+            ReqTab::Docs,
+            ReqTab::Proto,
+        ];
+        let shown = |proto| {
+            all.iter()
+                .copied()
+                .filter(|t| tab_shown_for(proto, *t))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            shown(ReqProto::Http),
+            vec![
+                ReqTab::Query,
+                ReqTab::Body,
+                ReqTab::Auth,
+                ReqTab::Headers,
+                ReqTab::Scripts,
+                ReqTab::Docs
+            ]
+        );
+        assert_eq!(shown(ReqProto::Ws), vec![ReqTab::Body, ReqTab::Headers, ReqTab::Docs]);
+        assert_eq!(
+            shown(ReqProto::Grpc),
+            vec![ReqTab::Body, ReqTab::Headers, ReqTab::Docs, ReqTab::Proto]
+        );
+    }
 }

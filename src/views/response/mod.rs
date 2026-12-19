@@ -18,7 +18,12 @@ impl Insomnia {
 
         match self.active_req().map(|r| r.proto) {
             Some(ReqProto::Ws) => return self.render_ws_log(cx).into_any_element(),
-            Some(ReqProto::Grpc) => return self.render_grpc_response(id, p).into_any_element(),
+            Some(ReqProto::Grpc) => {
+                if let Some(call) = id.clone().filter(|i| self.grpc_streams.contains_key(i)) {
+                    return self.render_grpc_stream_log(&call, cx).into_any_element();
+                }
+                return self.render_grpc_response(id, p).into_any_element();
+            }
             _ => {}
         }
 

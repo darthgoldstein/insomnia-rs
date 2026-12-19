@@ -195,6 +195,7 @@ impl Insomnia {
             mock_inputs,
             mock: None,
             ws_conns: HashMap::new(),
+            grpc_streams: HashMap::new(),
             grpc_input,
             ac: None,
             grpc_cache: HashMap::new(),

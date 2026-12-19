@@ -22,7 +22,7 @@ pub use menus::{item_menu, new_request_items, ws_menu};
 impl Render for Insomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.pal;
-        let content = if self.cur_ws.is_some() {
+        let content = if self.ws().is_some() {
             self.render_workspace(window, cx).into_any_element()
         } else {
             self.render_dashboard(window, cx).into_any_element()

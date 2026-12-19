@@ -279,6 +279,8 @@ pub struct Insomnia {
     pub mock: Option<crate::mock::MockServer>,
     /// live WebSocket connections, by request id
     pub ws_conns: HashMap<String, crate::ws::WsConn>,
+    /// Live client-streaming and bidirectional gRPC calls, one per request.
+    pub grpc_streams: HashMap<String, crate::grpc::GrpcStream>,
     /// gRPC: `.proto` path input of the active request
     pub grpc_input: Entity<InputState>,
     pub ac: Option<Autocomplete>,

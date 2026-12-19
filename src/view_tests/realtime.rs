@@ -108,7 +108,7 @@ fn a_proto_file_is_compiled_and_its_first_method_picked(cx: &mut TestAppContext)
     act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
     frame(window, &mut vcx);
     let methods = act(window, &mut vcx, |app, _, _| app.grpc_methods());
-    assert_eq!(methods.len(), 8);
+    assert_eq!(methods.len(), 9);
     let picked = act(window, &mut vcx, |app, _, _| {
         app.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default()
     });
@@ -325,4 +325,60 @@ fn a_grpc_error_status_shows_its_detail_and_a_bad_method_pick_is_ignored(cx: &mu
             .is_some_and(|r| r.0.contains("no entry"))
     });
     assert!(done, "the status detail is shown");
+}
+
+/// Whether a live call's log has a received (`↓`) message containing `text`.
+fn received(app: &Insomnia, id: &str, text: &str) -> bool {
+    app.grpc_streams.get(id).is_some_and(|s| {
+        s.log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|(d, t)| matches!(d, crate::ws::Dir::In) && t.contains(text))
+    })
+}
+
+#[gpui::test]
+fn a_bidirectional_call_stays_open_until_its_sending_side_is_ended(cx: &mut TestAppContext) {
+    let port = start_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Chat", ReqProto::Grpc);
+    let path = proto_file("chat", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    // Chat is the ninth method of the test proto.
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(8, window, cx));
+    assert!(act(window, &mut vcx, |app, _, _| app.grpc_active_streams()));
+    set_url(window, &mut vcx, &format!("127.0.0.1:{port}"));
+    set_body(window, &mut vcx, "{\"a\": \"one\"}");
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.grpc_stream_live(&id)));
+
+    set_body(window, &mut vcx, "{\"a\": \"two\"}");
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let echoed = {
+        let id = id.clone();
+        wait_for(window, &mut vcx, move |app| received(app, &id, "two"))
+    };
+    assert!(echoed, "the server echoes the second message while the call is open");
+    frame(window, &mut vcx);
+
+    act(window, &mut vcx, |app, _, cx| app.grpc_stream_end(cx));
+    let finished = {
+        let id = id.clone();
+        wait_for(window, &mut vcx, move |app| !app.grpc_stream_live(&id))
+    };
+    assert!(
+        finished,
+        "the call ends once the server has replied to the end of the stream"
+    );
+    frame(window, &mut vcx);
+    // Ending again, or ending a request with no call, does nothing.
+    act(window, &mut vcx, |app, _, cx| app.grpc_stream_end(cx));
+    let other = new_request(window, &mut vcx, "Idle", ReqProto::Grpc);
+    act(window, &mut vcx, |app, _, cx| app.grpc_stream_end(cx));
+    assert!(!act(window, &mut vcx, |app, _, _| app
+        .grpc_streams
+        .contains_key(&other)));
 }

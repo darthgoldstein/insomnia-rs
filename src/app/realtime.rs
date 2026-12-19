@@ -84,6 +84,49 @@ impl Insomnia {
         }
     }
 
+    /// Whether the call for a request is open: connected and not yet finished.
+    pub fn grpc_stream_live(&self, id: &str) -> bool {
+        self.grpc_streams
+            .get(id)
+            .is_some_and(|s| !s.done.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    /// Whether the active request's method is client-streaming (bidirectional included).
+    pub fn grpc_active_streams(&self) -> bool {
+        let Some(r) = self.active_req() else { return false };
+        self.grpc_methods()
+            .iter()
+            .any(|m| m.path == r.grpc_method && m.client_streaming)
+    }
+
+    /// Close the sending side of the active request's call; the server then sends its reply and the call ends.
+    pub fn grpc_stream_end(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
+        if let Some(s) = self.grpc_streams.get_mut(&id) {
+            s.end();
+        }
+        cx.notify();
+    }
+
+    /// Repaint the stream log every 100 ms until the call ends.
+    fn grpc_stream_tick(&self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(100))
+                    .await;
+                let alive = this.update_in(cx, |this, _w, cx| {
+                    cx.notify();
+                    this.grpc_stream_live(&id)
+                });
+                if !matches!(alive, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
     /// Compile (and cache) a `.proto` file.
     pub fn grpc_ensure(&mut self, path: &str) {
         if path.is_empty() || self.grpc_cache.contains_key(path) {
@@ -192,6 +235,21 @@ impl Insomnia {
             .filter(|h| h.enabled && !h.name.is_empty())
             .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
             .collect();
+        if m.client_streaming {
+            // Client-streaming and bidirectional calls stay open: Send queues a message into the live call,
+            // opening the call first when it is not live.
+            let stream = match self.grpc_streams.remove(&id) {
+                Some(s) if self.grpc_stream_live(&id) && s.accepting() => s,
+                _ => {
+                    self.grpc_stream_tick(id.clone(), window, cx);
+                    crate::grpc::GrpcStream::open(pool, m.path.clone(), addr, meta)
+                }
+            };
+            stream.send(json);
+            self.grpc_streams.insert(id, stream);
+            cx.notify();
+            return;
+        }
         self.grpc_busy.insert(id.clone());
         self.grpc_results
             .insert(id.clone(), (format!("Calling {}…", m.label), String::new(), false));

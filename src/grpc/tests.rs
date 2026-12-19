@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); rpc Junk(M) returns (M); rpc JunkStream(M) returns (stream M); rpc BoomStream(M) returns (stream M); rpc FailStream(M) returns (stream M); }\n";
+pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); rpc Junk(M) returns (M); rpc JunkStream(M) returns (stream M); rpc BoomStream(M) returns (stream M); rpc FailStream(M) returns (stream M); rpc Chat(stream M) returns (stream M); }\n";
 
 /// A `Wk` whose `payload` names a message type that no pool knows about.
 fn alien_reply() -> Vec<u8> {
@@ -41,6 +41,31 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
         let alien = path.ends_with("Alien");
         Box::pin(async move {
             let mut grpc = tonic::server::Grpc::new(RawCodec);
+            if path.ends_with("Chat") {
+                // Bidirectional echo: every message is sent straight back as it arrives.
+                struct Chat;
+                impl tonic::server::StreamingService<Vec<u8>> for Chat {
+                    type Response = Vec<u8>;
+                    type ResponseStream = tokio_stream::wrappers::ReceiverStream<Result<Vec<u8>, Status>>;
+                    type Future =
+                        Pin<Box<dyn Future<Output = Result<tonic::Response<Self::ResponseStream>, Status>> + Send>>;
+                    fn call(&mut self, req: tonic::Request<tonic::Streaming<Vec<u8>>>) -> Self::Future {
+                        let mut inbound = req.into_inner();
+                        Box::pin(async move {
+                            let (tx, rx) = tokio::sync::mpsc::channel(16);
+                            tokio::spawn(async move {
+                                while let Ok(Some(m)) = inbound.message().await {
+                                    if tx.send(Ok(m)).await.is_err() {
+                                        break;
+                                    }
+                                }
+                            });
+                            Ok(tonic::Response::new(tokio_stream::wrappers::ReceiverStream::new(rx)))
+                        })
+                    }
+                }
+                return Ok(grpc.streaming(Chat, req).await);
+            }
             if many {
                 struct S {
                     cut: bool,
@@ -126,7 +151,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
     let (pool, methods) = load_proto(file.to_str().unwrap()).unwrap();
-    assert_eq!(methods.len(), 8);
+    assert_eq!(methods.len(), 9);
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Say" && !m.server_streaming));
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Many" && m.server_streaming));
     assert!(request_template(&pool, "/t.Echo/Say").contains("\"tags\""));
@@ -303,7 +328,7 @@ pub(crate) fn start_echo_server() -> u16 {
     port
 }
 
-fn pool_for(name: &str, text: &str) -> DescriptorPool {
+pub(crate) fn pool_for(name: &str, text: &str) -> DescriptorPool {
     let file = proto_file(name, text);
     load_proto(file.to_str().unwrap()).unwrap().0
 }

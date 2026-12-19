@@ -2,7 +2,10 @@
 //! `prost-reflect`, and calls go through tonic using a raw-bytes codec. Unary and server-streaming calls.
 
 mod codec;
+mod stream;
 use codec::*;
+
+pub use stream::GrpcStream;
 
 use bytes::{Buf, BufMut};
 use prost::Message;
@@ -123,51 +126,18 @@ async fn call_async(
     if m.is_client_streaming() {
         return Err("client-streaming calls are not supported (unary and server-streaming only)".into());
     }
-    let req_msg = {
-        let mut de = serde_json::Deserializer::from_str(if json.trim().is_empty() { "{}" } else { &json });
-        let msg = DynamicMessage::deserialize(m.input(), &mut de)
-            .map_err(|e| format!("request JSON does not match {}: {e}", m.input().name()))?;
-        de.end().map_err(|e| format!("request JSON: {e}"))?;
-        msg
-    };
-    let bytes = req_msg.encode_to_vec();
+    let req_msg = message_from_json(m.input(), &json)?;
+    let mut request = tonic::Request::new(req_msg.encode_to_vec());
+    apply_metadata(&mut request, &metadata)?;
 
-    let mut request = tonic::Request::new(bytes);
-    for (k, v) in &metadata {
-        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes())
-            .map_err(|e| format!("bad metadata key {k}: {e}"))?;
-        let val = tonic::metadata::MetadataValue::try_from(v.as_str())
-            .map_err(|e| format!("bad metadata value for {k}: {e}"))?;
-        request.metadata_mut().insert(key, val);
-    }
-
-    let addr = address.trim();
-    let tls = addr.starts_with("https://") || addr.starts_with("grpcs://");
-    let uri = if addr.contains("://") {
-        addr.replace("grpcs://", "https://").replace("grpc://", "http://")
-    } else {
-        format!("http://{addr}")
-    };
-    let mut ep = tonic::transport::Endpoint::from_shared(uri.clone())
-        .map_err(|e| format!("bad address: {e}"))?
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(60));
-    if tls {
-        ep = ep
-            .tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())
-            .map_err(|e| e.to_string())?;
-    }
+    let (uri, ep) = endpoint(&address)?;
+    let ep = ep.timeout(std::time::Duration::from_secs(60));
     let mut res = GrpcResult::default();
     res.log.push(format!("Connecting to {uri}"));
-    let channel = ep.connect().await.map_err(|e| {
-        let mut msg = format!("connection failed: {e}");
-        let mut src = std::error::Error::source(&e);
-        while let Some(s) = src {
-            msg += &format!(": {s}");
-            src = s.source();
-        }
-        msg
-    })?;
+    let channel = ep
+        .connect()
+        .await
+        .map_err(|e| format!("connection failed: {}", explain(&e)))?;
     let mut client = tonic::client::Grpc::new(channel);
     client.ready().await.map_err(|e| format!("connection not ready: {e}"))?;
 
@@ -219,6 +189,59 @@ async fn call_async(
     }
     res.elapsed_ms = start.elapsed().as_millis();
     Ok(res)
+}
+
+/// Parse a JSON message against a message type. An empty body is an empty message.
+fn message_from_json(desc: prost_reflect::MessageDescriptor, json: &str) -> Result<DynamicMessage, String> {
+    let mut de = serde_json::Deserializer::from_str(if json.trim().is_empty() { "{}" } else { json });
+    let msg = DynamicMessage::deserialize(desc.clone(), &mut de)
+        .map_err(|e| format!("request JSON does not match {}: {e}", desc.name()))?;
+    de.end().map_err(|e| format!("request JSON: {e}"))?;
+    Ok(msg)
+}
+
+/// Add the request's metadata (name/value pairs) to an outgoing request.
+fn apply_metadata<T>(request: &mut tonic::Request<T>, metadata: &[(String, String)]) -> Result<(), String> {
+    for (k, v) in metadata {
+        let key = tonic::metadata::MetadataKey::from_bytes(k.to_lowercase().as_bytes())
+            .map_err(|e| format!("bad metadata key {k}: {e}"))?;
+        let val = tonic::metadata::MetadataValue::try_from(v.as_str())
+            .map_err(|e| format!("bad metadata value for {k}: {e}"))?;
+        request.metadata_mut().insert(key, val);
+    }
+    Ok(())
+}
+
+/// The URI and channel endpoint for an address. `https://` and `grpcs://` use TLS with the webpki roots;
+/// an address without a scheme is plain HTTP.
+fn endpoint(address: &str) -> Result<(String, tonic::transport::Endpoint), String> {
+    let addr = address.trim();
+    let tls = addr.starts_with("https://") || addr.starts_with("grpcs://");
+    let uri = if addr.contains("://") {
+        addr.replace("grpcs://", "https://").replace("grpc://", "http://")
+    } else {
+        format!("http://{addr}")
+    };
+    let mut ep = tonic::transport::Endpoint::from_shared(uri.clone())
+        .map_err(|e| format!("bad address: {e}"))?
+        .connect_timeout(std::time::Duration::from_secs(10));
+    if tls {
+        ep = ep
+            .tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())
+            .map_err(|e| e.to_string())?;
+    }
+    Ok((uri, ep))
+}
+
+/// An error with its whole chain of sources, joined with ": ".
+fn explain(e: &(dyn std::error::Error + 'static)) -> String {
+    let mut msg = e.to_string();
+    let mut src = e.source();
+    while let Some(s) = src {
+        msg += &format!(": {s}");
+        src = s.source();
+    }
+    msg
 }
 
 #[cfg(test)]

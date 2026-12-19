@@ -266,8 +266,14 @@ pub(crate) mod authcode_tests {
         use std::io::{Read, Write};
         let target = target.to_string();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            let mut c = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            // The listener may not be bound yet (slow builds under coverage), so retry instead of sleeping a fixed time.
+            let connected = (0..200).find_map(|_| {
+                std::net::TcpStream::connect(("127.0.0.1", port)).ok().or_else(|| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    None
+                })
+            });
+            let Some(mut c) = connected else { return String::new() };
             write!(c, "GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
             let mut out = String::new();
             c.read_to_string(&mut out).ok();
