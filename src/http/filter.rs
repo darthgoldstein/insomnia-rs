@@ -115,6 +115,11 @@ pub(crate) mod jp {
 mod filter_tests {
     use super::json_filter;
 
+    #[test]
+    fn a_wildcard_over_a_scalar_yields_nothing_to_collect() {
+        assert!(json_filter("5", "$[*]").is_ok());
+    }
+
     fn compact(text: &str) -> String {
         text.replace(['\n', ' '], "")
     }

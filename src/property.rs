@@ -185,6 +185,27 @@ mod round_trip {
     use crate::io::export_workspace;
     use crate::model::{BodyKind, Item, ItemKind, Workspace, new_id};
 
+    #[test]
+    fn a_folder_ahead_of_the_request_is_skipped_when_reading_the_export_back() {
+        let mut w = workspace_with(RequestData::default());
+        w.items.insert(
+            0,
+            Item {
+                id: new_id("fld"),
+                parent: None,
+                name: "Folder".into(),
+                expanded: true,
+                kind: ItemKind::Folder,
+            },
+        );
+        let imported = import_any(&export_workspace(&w)).expect("own export imports");
+        let found = imported[0].items.iter().find_map(|i| match &i.kind {
+            ItemKind::Request(_) => Some(i.name.clone()),
+            ItemKind::Folder => None,
+        });
+        assert_eq!(found.as_deref(), Some("Generated request"));
+    }
+
     fn workspace_with(req: RequestData) -> Workspace {
         let mut w = Workspace::new("Generated");
         w.items.push(Item {

@@ -43,6 +43,13 @@ pub(crate) mod curl_import_tests {
     }
 
     #[test]
+    fn an_explicit_method_is_kept_for_a_multipart_body() {
+        let r = from_curl("curl -X PUT -F a=1 https://a.test/up").expect("curl");
+        assert_eq!(r.method, "PUT");
+        assert_eq!(r.body_kind, BodyKind::Multipart);
+    }
+
+    #[test]
     fn only_curl_commands_are_imported() {
         assert!(from_curl("wget https://a.test").is_none());
         assert!(from_curl("").is_none());

@@ -135,6 +135,11 @@ pub(crate) mod chain_tests {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_filtered_string_loses_its_quotes() {
+        assert_eq!(unwrap_filtered("\"hi\""), "hi");
+    }
+
     fn response(body: &str, headers: Vec<(&str, &str)>) -> Response {
         Response {
             status: 200,
