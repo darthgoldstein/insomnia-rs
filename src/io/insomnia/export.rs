@@ -75,6 +75,7 @@ pub fn export_workspace(w: &Workspace) -> String {
                     "parameters": plist(&r.params), "pathParameters": plist(&r.path_params), "headers": plist(&r.headers),
                     "body": body, "authentication": auth,
                     "settingFollowRedirects": if r.follow_redirects { "global" } else { "off" },
+                    "settingSendCookies": r.send_cookies, "settingStoreCookies": r.store_cookies,
                 }));
             }
         }

@@ -100,6 +100,7 @@ impl Insomnia {
             Modal::Import => self.modal_import(p, &cancel, cx),
             Modal::Cookies => self.modal_cookies(p, cx),
             Modal::Settings => self.render_settings(_window, cx),
+            Modal::RequestSettings(id) => self.modal_request_settings(p, &id, cx),
             Modal::Env => self.render_env_modal(cx),
         })
     }

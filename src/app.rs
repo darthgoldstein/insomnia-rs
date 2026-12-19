@@ -77,6 +77,7 @@ pub enum MenuAction {
     SelectEnv(Option<String>),
     EditEnvs,
     ItemRename(String),
+    ItemSettings(String),
     ItemDuplicate(String),
     ItemDelete(String),
     ItemCopyCurl(String),
@@ -182,6 +183,8 @@ pub enum Modal {
     Env,
     Cookies,
     Settings,
+    /// Per-request settings for the request with this id.
+    RequestSettings(String),
     Import,
     Text(String),
     Code(String),

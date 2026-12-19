@@ -50,7 +50,9 @@ impl Insomnia {
         let env_after_pre = self.env_value();
         let post_code = r.post_script.clone();
         let req_snapshot = request_snapshot(&prepared);
-        let settings = self.data.settings.clone();
+        let mut settings = self.data.settings.clone();
+        settings.send_cookies &= r.send_cookies;
+        settings.store_cookies &= r.store_cookies;
         let jar = self.data.cookies.clone();
         let follow = r.follow_redirects;
         let tls = tls_for(self.ws(), &prepared.url);

@@ -61,7 +61,7 @@ pub(crate) mod insomnia_breadth_tests {
             {"_id":"req_json","_type":"request","parentId":"fld_2","name":"json","method":"","url":"https://a.io/j",
               "body":{"mimeType":"application/json","text":"{}"},"parameters":[{"name":"q","value":"1"}],
               "pathParameters":[{"name":"id","value":"3"}],"headers":[{"name":"A","value":"b"}],
-              "settingFollowRedirects":"off","preRequestScript":"a","afterResponseScript":"b","description":"x",
+              "settingFollowRedirects":"off","settingSendCookies":false,"settingStoreCookies":false,"preRequestScript":"a","afterResponseScript":"b","description":"x",
               "authentication":{"type":"basic","username":"u","password":"p"}},
             {"_id":"req_gql","_type":"request","parentId":"wrk_1","name":"gql","method":"POST","url":"https://a.io/g",
               "body":{"mimeType":"application/graphql","text":"{\"query\":\"{a}\",\"variables\":{\"x\":1}}"},
@@ -133,6 +133,7 @@ pub(crate) mod insomnia_breadth_tests {
         let j = reqs.iter().find(|r| r.url == "https://a.io/j").unwrap();
         assert_eq!(j.method, "GET");
         assert!(!j.follow_redirects);
+        assert!(!j.send_cookies && !j.store_cookies);
         assert_eq!(j.path_params[0].name, "id");
         assert!(w.items.iter().any(|i| i.is_folder() && i.name == "Nested"));
     }
@@ -166,5 +167,20 @@ pub(crate) mod insomnia_breadth_tests {
                 .contains("no workspace")
         );
         assert!(import("{").unwrap_err().contains("Not valid JSON"));
+    }
+
+    #[test]
+    fn per_request_cookie_switches_survive_an_export_and_import() {
+        let text = export(
+            r#"{"_id":"wrk_1","_type":"workspace","name":"Main","description":"d"},
+            {"_id":"req_1","_type":"request","parentId":"wrk_1","name":"r","method":"GET","url":"https://a.io/r"}"#,
+        );
+        let mut w = import(&text).unwrap().pop().unwrap();
+        let r = w.items.iter_mut().find_map(|i| i.req_mut()).unwrap();
+        r.send_cookies = false;
+        r.store_cookies = false;
+        let back = import(&export_workspace(&w)).unwrap().pop().unwrap();
+        let r = back.items.iter().find_map(|i| i.req()).unwrap();
+        assert!(!r.send_cookies && !r.store_cookies);
     }
 }

@@ -106,6 +106,8 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                 rd.path_params = pairs(r, "pathParameters");
                 rd.headers = pairs(r, "headers");
                 rd.follow_redirects = s(r, "settingFollowRedirects") != "off";
+                rd.send_cookies = r.get("settingSendCookies").and_then(|v| v.as_bool()).unwrap_or(true);
+                rd.store_cookies = r.get("settingStoreCookies").and_then(|v| v.as_bool()).unwrap_or(true);
                 if let Some(b) = r.get("body") {
                     let mime = s(b, "mimeType");
                     let text = s(b, "text");

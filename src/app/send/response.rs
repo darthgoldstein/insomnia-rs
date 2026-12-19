@@ -5,7 +5,12 @@ use super::*;
 impl Insomnia {
     pub(crate) fn on_response(&mut self, id: String, res: Response, window: &mut Window, cx: &mut Context<Self>) {
         self.sending.remove(&id);
-        if self.data.settings.store_cookies {
+        let request_stores = self
+            .ws()
+            .and_then(|w| w.item(&id))
+            .and_then(|i| i.req())
+            .is_none_or(|r| r.store_cookies);
+        if self.data.settings.store_cookies && request_stores {
             for c in &res.cookies {
                 if let Some(e) = self
                     .data

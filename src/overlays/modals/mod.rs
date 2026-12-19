@@ -6,7 +6,9 @@ mod git;
 mod mock;
 mod runner;
 
+use super::settings;
 use crate::app::*;
+use crate::model::RequestData;
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
@@ -85,6 +87,71 @@ impl Insomnia {
                     .child("A native API client modelled on Insomnia."),
             );
         self.modal_shell("About", 380.0, body, None, cx)
+    }
+
+    /// Per-request settings: the three switches that Insomnia keeps on each request.
+    pub(super) fn modal_request_settings(&mut self, p: Pal, id: &str, cx: &mut Context<Self>) -> AnyElement {
+        let Some(r) = self.ws().and_then(|w| w.item(id)).and_then(|i| i.req()).cloned() else {
+            return self.modal_shell("Request settings", 460.0, div(), None, cx);
+        };
+        let rows = [
+            (
+                "rq-redir",
+                "Follow redirects",
+                "Follow HTTP 3xx responses for this request",
+                r.follow_redirects,
+                (|r: &mut RequestData| &mut r.follow_redirects) as fn(&mut RequestData) -> &mut bool,
+            ),
+            (
+                "rq-sendc",
+                "Send cookies",
+                "Attach matching cookies from the jar to this request",
+                r.send_cookies,
+                |r| &mut r.send_cookies,
+            ),
+            (
+                "rq-storec",
+                "Store cookies",
+                "Save Set-Cookie headers from this request's responses",
+                r.store_cookies,
+                |r| &mut r.store_cookies,
+            ),
+        ];
+        let mut body = v_flex().child(
+            div()
+                .px_4()
+                .py_3()
+                .text_xs()
+                .text_color(p.muted)
+                .child("Each switch also needs its app-wide setting turned on."),
+        );
+        for (sel, title, desc, on, field) in rows {
+            let rid = id.to_string();
+            body = body.child(settings::settings_row(
+                &p,
+                title,
+                desc,
+                switch(sel, on, &p)
+                    .debug_selector(move || sel.to_string())
+                    .on_click(cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, field, cx))),
+            ));
+        }
+        self.modal_shell("Request settings", 460.0, body, None, cx)
+    }
+
+    /// Flip one per-request switch and save.
+    pub(crate) fn toggle_request_flag(
+        &mut self,
+        id: &str,
+        field: fn(&mut RequestData) -> &mut bool,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(id)).and_then(|i| i.req_mut()) {
+            let f = field(r);
+            *f = !*f;
+        }
+        self.data.save();
+        cx.notify();
     }
 
     pub(super) fn modal_text(&mut self, p: Pal, title: String, cx: &mut Context<Self>) -> AnyElement {

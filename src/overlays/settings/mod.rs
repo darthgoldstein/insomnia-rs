@@ -16,7 +16,7 @@ type Getter = fn(&Settings) -> u64;
 type Setter = fn(&mut Settings, u64);
 
 /// One labelled row of the settings page: title and description on the left, a control on the right.
-fn settings_row(p: &Pal, title: &str, desc: &str, control: impl IntoElement) -> Div {
+pub(in crate::overlays) fn settings_row(p: &Pal, title: &str, desc: &str, control: impl IntoElement) -> Div {
     h_flex()
         .px_4()
         .py_3()

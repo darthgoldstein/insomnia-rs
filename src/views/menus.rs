@@ -36,6 +36,7 @@ pub fn item_menu(id: &str, folder: bool, http: bool) -> Vec<MenuItemDef> {
             MenuAction::ItemGenerateCode(id.into()),
         ));
         v.push(MenuItemDef::new("Copy as cURL", MenuAction::ItemCopyCurl(id.into())));
+        v.push(MenuItemDef::new("Settings", MenuAction::ItemSettings(id.into())));
     }
     v.push(MenuItemDef::new("Rename", MenuAction::ItemRename(id.into())).sep());
     v.push(MenuItemDef::new("Delete", MenuAction::ItemDelete(id.into())).danger());
@@ -64,7 +65,7 @@ mod tests {
 
     #[test]
     fn http_request_menus_add_code_and_curl_entries() {
-        assert_eq!(item_menu("r", false, true).len(), 5);
+        assert_eq!(item_menu("r", false, true).len(), 6);
         assert_eq!(item_menu("r", false, false).len(), 3);
     }
 }

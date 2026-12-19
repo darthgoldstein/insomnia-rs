@@ -26,6 +26,7 @@ mod modals;
 mod pane_ui;
 mod realtime;
 mod render;
+mod request_settings;
 mod request_tabs_ui;
 mod request_view;
 mod response_flows;

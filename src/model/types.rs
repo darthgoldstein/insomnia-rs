@@ -147,6 +147,11 @@ pub enum ReqProto {
     Grpc,
 }
 
+/// Serde default for switches that are on unless a saved file turns them off.
+fn yes() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RequestData {
     pub method: String,
@@ -163,6 +168,11 @@ pub struct RequestData {
     pub auth: Auth,
     pub description: String,
     pub follow_redirects: bool,
+    /// Per-request cookie switches (Insomnia's request settings). Each applies only while the matching app setting is on.
+    #[serde(default = "yes")]
+    pub send_cookies: bool,
+    #[serde(default = "yes")]
+    pub store_cookies: bool,
     #[serde(default)]
     pub pre_script: String,
     #[serde(default)]
@@ -206,6 +216,8 @@ impl Default for RequestData {
             },
             description: String::new(),
             follow_redirects: true,
+            send_cookies: true,
+            store_cookies: true,
             pre_script: String::new(),
             post_script: String::new(),
             proto: ReqProto::Http,
