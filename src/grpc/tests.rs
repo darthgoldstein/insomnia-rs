@@ -4,7 +4,17 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tonic::codegen::Service;
 
-pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); rpc Junk(M) returns (M); rpc JunkStream(M) returns (stream M); rpc BoomStream(M) returns (stream M); }\n";
+pub(crate) const PROTO: &str = "syntax = \"proto3\";\npackage t;\nmessage M { string a = 1; int32 n = 2; repeated string tags = 3; }\nservice Echo { rpc Say(M) returns (M); rpc Many(M) returns (stream M); rpc Fail(M) returns (M); rpc Cut(M) returns (stream M); rpc Junk(M) returns (M); rpc JunkStream(M) returns (stream M); rpc BoomStream(M) returns (stream M); rpc FailStream(M) returns (stream M); }\n";
+
+/// A `Wk` whose `payload` names a message type that no pool knows about.
+fn alien_reply() -> Vec<u8> {
+    let url = b"type.googleapis.com/nope.Gone";
+    let mut any = vec![0x0a, url.len() as u8];
+    any.extend_from_slice(url);
+    let mut wk = vec![0x1a, any.len() as u8];
+    wk.extend(any);
+    wk
+}
 
 #[derive(Clone)]
 struct EchoSvc;
@@ -22,8 +32,13 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
         let path = req.uri().path().to_string();
         let cut = path.ends_with("Cut");
         let junk = path.ends_with("Junk");
-        let many = cut || path.ends_with("Many") || path.ends_with("JunkStream") || path.ends_with("BoomStream");
+        let many = cut
+            || path.ends_with("Many")
+            || path.ends_with("JunkStream")
+            || path.ends_with("BoomStream")
+            || path.ends_with("FailStream");
         let fail = path.ends_with("Fail");
+        let alien = path.ends_with("Alien");
         Box::pin(async move {
             let mut grpc = tonic::server::Grpc::new(RawCodec);
             if many {
@@ -31,12 +46,16 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                     cut: bool,
                     junk: bool,
                     boom: bool,
+                    fail: bool,
                 }
                 impl tonic::server::ServerStreamingService<Vec<u8>> for S {
                     type Response = Vec<u8>;
                     type ResponseStream = futures_core_stream::Iter;
                     type Future = std::future::Ready<Result<tonic::Response<Self::ResponseStream>, Status>>;
                     fn call(&mut self, r: tonic::Request<Vec<u8>>) -> Self::Future {
+                        if self.fail {
+                            return std::future::ready(Err(Status::permission_denied("no stream")));
+                        }
                         let b = r.into_inner();
                         let items: Vec<Result<Vec<u8>, Status>> = if self.junk {
                             // Bytes that are not a protobuf message.
@@ -54,11 +73,13 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                 }
                 let boom = path.ends_with("BoomStream");
                 let junk = path.ends_with("JunkStream");
-                Ok(grpc.server_streaming(S { cut, junk, boom }, req).await)
+                let fail = path.ends_with("FailStream");
+                Ok(grpc.server_streaming(S { cut, junk, boom, fail }, req).await)
             } else {
                 struct S {
                     fail: bool,
                     junk: bool,
+                    alien: bool,
                 }
                 impl tonic::server::UnaryService<Vec<u8>> for S {
                     type Response = Vec<u8>;
@@ -70,13 +91,16 @@ impl Service<http::Request<tonic::body::Body>> for EchoSvc {
                         if self.junk {
                             return std::future::ready(Ok(tonic::Response::new(vec![0xff, 0xff, 0xff])));
                         }
+                        if self.alien {
+                            return std::future::ready(Ok(tonic::Response::new(alien_reply())));
+                        }
                         if r.metadata().get("x-token").is_none() {
                             return std::future::ready(Err(Status::unauthenticated("token required")));
                         }
                         std::future::ready(Ok(tonic::Response::new(r.into_inner())))
                     }
                 }
-                Ok(grpc.unary(S { fail, junk }, req).await)
+                Ok(grpc.unary(S { fail, junk, alien }, req).await)
             }
         })
     }
@@ -102,7 +126,7 @@ fn unary_and_streaming_roundtrip_against_local_server() {
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
     let (pool, methods) = load_proto(file.to_str().unwrap()).unwrap();
-    assert_eq!(methods.len(), 7);
+    assert_eq!(methods.len(), 8);
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Say" && !m.server_streaming));
     assert!(methods.iter().any(|m| m.path == "/t.Echo/Many" && m.server_streaming));
     assert!(request_template(&pool, "/t.Echo/Say").contains("\"tags\""));
@@ -503,7 +527,7 @@ message Wk {
   google.protobuf.Duration took = 2;
   google.protobuf.Any payload = 3;
 }
-service Echo { rpc Say(Wk) returns (Wk); }
+service Echo { rpc Say(Wk) returns (Wk); rpc Alien(Wk) returns (Wk); }
 "#;
 
 #[test]
@@ -540,4 +564,47 @@ fn well_known_types_use_their_json_forms() {
     .err()
     .unwrap_or_default();
     assert!(err.contains("does not match"), "{err}");
+}
+
+#[test]
+fn a_stream_that_fails_to_start_reports_its_status() {
+    let port = start_echo_server();
+    let r = call(
+        pool_for("fs", PROTO),
+        "/t.Echo/FailStream".into(),
+        format!("127.0.0.1:{port}"),
+        "{}".into(),
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(r.status, "PermissionDenied", "{r:?}");
+    assert_eq!(r.detail, "no stream");
+    assert!(r.messages.is_empty(), "{r:?}");
+}
+
+#[test]
+fn an_unknown_any_type_in_a_reply_is_rendered_inline() {
+    let port = start_echo_server();
+    let r = call(
+        pool_for("alien", WELL_KNOWN),
+        "/t.Echo/Alien".into(),
+        format!("127.0.0.1:{port}"),
+        "{}".into(),
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(r.status, "Ok", "{r:?}");
+    assert!(
+        r.messages[0].starts_with("<could not render message:"),
+        "{:?}",
+        r.messages
+    );
+}
+
+#[test]
+fn a_worker_that_cannot_start_or_that_panics_is_reported() {
+    let spawn = spawn_worker(usize::MAX, || Ok(GrpcResult::default()));
+    assert!(spawn.is_err(), "{spawn:?}");
+    let crashed = spawn_worker(1 << 20, || panic!("worker boom"));
+    assert_eq!(crashed.unwrap_err(), "gRPC worker crashed");
 }

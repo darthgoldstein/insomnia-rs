@@ -90,15 +90,23 @@ pub fn call(
     json: String,
     metadata: Vec<(String, String)>,
 ) -> Result<GrpcResult, String> {
+    spawn_worker(16 * 1024 * 1024, move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())?;
+        rt.block_on(call_async(pool, path, address, json, metadata))
+    })
+}
+
+/// Run `job` on its own thread with the given stack size and wait for its result.
+fn spawn_worker<F>(stack: usize, job: F) -> Result<GrpcResult, String>
+where
+    F: FnOnce() -> Result<GrpcResult, String> + Send + 'static,
+{
     std::thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(move || {
-            let rt = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|e| e.to_string())?;
-            rt.block_on(call_async(pool, path, address, json, metadata))
-        })
+        .stack_size(stack)
+        .spawn(job)
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "gRPC worker crashed".to_string())?

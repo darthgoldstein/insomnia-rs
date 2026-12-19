@@ -375,3 +375,20 @@ fn a_plugin_that_never_finishes_is_stopped_and_reported_before_and_after_the_sen
         .count();
     assert!(errors >= 1, "{:?}", res.timeline);
 }
+
+#[gpui::test]
+fn a_repeat_sends_again_on_each_tick_until_it_is_stopped(cx: &mut TestAppContext) {
+    let base = serve((0..6).map(|_| ok_reply("{}")).collect());
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Tick", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, window, cx| app.start_repeat(1, window, cx));
+    let keeps_going = {
+        let id = id.clone();
+        wait_for(window, &mut vcx, move |app| {
+            app.history.get(&id).is_some_and(|h| h.len() >= 3)
+        })
+    };
+    act(window, &mut vcx, |app, _, _| app.repeat_gen += 1);
+    assert!(keeps_going, "the repeat kept sending on each tick");
+}

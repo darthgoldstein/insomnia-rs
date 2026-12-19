@@ -200,3 +200,176 @@ fn a_digest_probe_that_cannot_connect_is_recorded_and_the_request_fails() {
     assert!(timeline_has(&res, "Digest probe failed"), "{:?}", res.timeline);
     assert!(res.error.is_some());
 }
+
+/// A browser stand-in that answers the authorization redirect with `code=abc` and the state it was given.
+struct AnsweringBrowser {
+    port: u16,
+}
+
+impl crate::platform::Host for AnsweringBrowser {
+    fn run(&self, program: &str, args: &[&str], dir: &std::path::Path) -> std::io::Result<crate::platform::Output> {
+        Recorder::default().run(program, args, dir)
+    }
+    fn open(&self, path: &std::path::Path) -> std::io::Result<()> {
+        Recorder::default().open(path)
+    }
+    fn browse(&self, url: &str) -> std::io::Result<()> {
+        use std::io::{Read, Write};
+        let state = url.rsplit("state=").next().unwrap_or_default().to_string();
+        let port = self.port;
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            if let Ok(mut c) = std::net::TcpStream::connect(("127.0.0.1", port)) {
+                let _ = write!(c, "GET /cb?code=abc&state={state} HTTP/1.1\r\nHost: x\r\n\r\n");
+                let mut out = String::new();
+                let _ = c.read_to_string(&mut out);
+            }
+        });
+        Ok(())
+    }
+}
+
+#[test]
+fn an_authorization_code_is_exchanged_for_a_bearer_token() {
+    let free = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let (base, server) = serve(vec![ok(r#"{"access_token":"tok123"}"#), ok("api")]);
+    let mut p = prepared(format!("{base}/api"));
+    p.oauth = Some([
+        format!("{base}/token"),
+        "client".into(),
+        "secret".into(),
+        "read".into(),
+        "authorization_code".into(),
+        "http://auth.example/authorize".into(),
+        format!("http://127.0.0.1:{free}/cb"),
+    ]);
+    let res = send(
+        p,
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &AnsweringBrowser { port: free },
+    );
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].contains("code=abc") && seen[0].contains("redirect_uri="),
+        "{seen:?}"
+    );
+    assert!(
+        seen[1].to_lowercase().contains("authorization: bearer tok123"),
+        "{seen:?}"
+    );
+    assert!(timeline_has(&res, "Received authorization code"), "{:?}", res.timeline);
+    assert!(timeline_has(&res, "Requesting OAuth 2 token"), "{:?}", res.timeline);
+}
+
+#[test]
+fn an_unreachable_token_endpoint_is_an_oauth_error() {
+    let mut p = prepared("http://127.0.0.1:1/x".into());
+    p.oauth = Some([
+        "http://127.0.0.1:1/token".into(),
+        "client".into(),
+        "secret".into(),
+        String::new(),
+        "client_credentials".into(),
+        String::new(),
+        String::new(),
+    ]);
+    let res = send(
+        p,
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    assert!(
+        res.error.as_deref().is_some_and(|e| e.starts_with("OAuth 2:")),
+        "{:?}",
+        res.error
+    );
+}
+
+#[test]
+fn a_digest_probe_sends_the_request_headers_too() {
+    let (base, server) = serve(vec![ok("probe"), ok("body")]);
+    let mut p = prepared(format!("{base}/d"));
+    p.headers.push(("X-Trace".into(), "1".into()));
+    p.digest = Some(("user".into(), "pw".into()));
+    let _ = send(
+        p,
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    let seen = server.join().unwrap();
+    assert!(seen[0].to_lowercase().contains("x-trace: 1"), "{seen:?}");
+}
+
+#[test]
+fn a_status_without_a_standard_reason_keeps_its_code() {
+    let (base, server) = serve(vec![
+        "HTTP/1.1 599 Custom\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+    ]);
+    let res = send(
+        prepared(format!("{base}/x")),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    let _ = server.join();
+    assert_eq!(res.status, 599, "{res:?}");
+}
+
+#[test]
+fn a_body_cut_short_is_reported_as_a_read_error() {
+    let (base, server) = serve(vec![
+        "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nab".into(),
+    ]);
+    let res = send(
+        prepared(format!("{base}/x")),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    let _ = server.join();
+    assert!(
+        res.error
+            .as_deref()
+            .is_some_and(|e| e.starts_with("Error reading body")),
+        "{:?}",
+        res.error
+    );
+}
+
+#[test]
+fn a_proxy_without_exceptions_is_used_for_every_host() {
+    let settings = Settings {
+        proxy: "http://127.0.0.1:1".into(),
+        ..Settings::default()
+    };
+    let res = send(
+        prepared("http://127.0.0.1:2/x".into()),
+        &settings,
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    assert!(
+        timeline_has(&res, "Using proxy http://127.0.0.1:1"),
+        "{:?}",
+        res.timeline
+    );
+}

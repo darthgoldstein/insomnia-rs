@@ -10,9 +10,11 @@ mod code_modal;
 mod dashboard_ui;
 mod e2e;
 mod env_flow;
+mod error_arms;
 mod focus_edges;
 /// Open the app in a test window and render its first frame.
 mod host;
+mod input_events;
 mod inputs;
 mod interactions;
 mod kv_edges;

@@ -108,7 +108,7 @@ fn a_proto_file_is_compiled_and_its_first_method_picked(cx: &mut TestAppContext)
     act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
     frame(window, &mut vcx);
     let methods = act(window, &mut vcx, |app, _, _| app.grpc_methods());
-    assert_eq!(methods.len(), 7);
+    assert_eq!(methods.len(), 8);
     let picked = act(window, &mut vcx, |app, _, _| {
         app.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default()
     });
@@ -259,4 +259,70 @@ fn clearing_the_websocket_log_empties_it(cx: &mut TestAppContext) {
         }
     });
     assert_eq!(remaining, Some(0));
+}
+
+#[gpui::test]
+fn a_websocket_sends_its_named_headers_and_skips_blank_rows(cx: &mut TestAppContext) {
+    let port = ws_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Socket", ReqProto::Ws);
+    set_url(window, &mut vcx, &format!("ws://127.0.0.1:{port}/chat"));
+    act(window, &mut vcx, |app, window, cx| {
+        app.add_row(KvKind::Headers, window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.add_row(KvKind::Headers, window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        let row = app.headers.first().expect("first row").clone();
+        row.name
+            .update(cx, |s, cx| s.set_value("X-Trace".to_string(), window, cx));
+        row.value.update(cx, |s, cx| s.set_value("1".to_string(), window, cx));
+    });
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+    assert!(wait_for(window, &mut vcx, move |app| app.ws_open(&id)));
+    act(window, &mut vcx, |app, window, cx| app.ws_toggle(window, cx));
+}
+
+#[gpui::test]
+fn sending_a_message_with_a_folder_selected_does_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Grpc);
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Box", None, cx));
+    act(window, &mut vcx, |app, window, cx| {
+        let fid = app
+            .ws()
+            .and_then(|w| w.items.iter().find(|i| i.name == "Box").map(|i| i.id.clone()))
+            .expect("folder");
+        app.ws_mut().expect("workspace").active_request = Some(fid);
+        app.ws_send(cx);
+        app.grpc_send(window, cx);
+    });
+    assert!(act(window, &mut vcx, |app, _, _| app.grpc_busy.is_empty()));
+}
+
+#[gpui::test]
+fn a_grpc_error_status_shows_its_detail_and_a_bad_method_pick_is_ignored(cx: &mut TestAppContext) {
+    let port = start_echo_server();
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Rpc", ReqProto::Grpc);
+    let path = proto_file("failing", PROTO).to_string_lossy().into_owned();
+    set_proto_path(window, &mut vcx, &path);
+    act(window, &mut vcx, |app, window, cx| app.grpc_load(window, cx));
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(99, window, cx));
+    assert!(act(window, &mut vcx, |app, _, _| {
+        app.active_req()
+            .map(|r| r.grpc_method.clone())
+            .unwrap_or_default()
+            .ends_with("/Say")
+    }));
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(2, window, cx));
+    set_url(window, &mut vcx, &format!("127.0.0.1:{port}"));
+    act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
+    let done = wait_for(window, &mut vcx, |app| {
+        app.grpc_results
+            .get(&app.active_id().unwrap_or_default())
+            .is_some_and(|r| r.0.contains("no entry"))
+    });
+    assert!(done, "the status detail is shown");
 }

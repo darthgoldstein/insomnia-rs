@@ -137,3 +137,37 @@ fn opening_a_request_that_is_already_in_a_tab_does_not_add_another(cx: &mut Test
     });
     assert_eq!(count, 1);
 }
+
+#[gpui::test]
+fn tree_actions_with_no_workspace_open_leave_nothing_behind(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Kept", ReqProto::Http);
+    act(window, &mut vcx, |app, _, _| app.cur_ws = None);
+    act(window, &mut vcx, |app, window, cx| {
+        app.select_request_force(&id, window, cx);
+        app.create_folder("Ghost", None, cx);
+        app.delete_item(&id, window, cx);
+        app.duplicate_item(&id, window, cx);
+        app.move_item(&id, "nowhere", window, cx);
+        app.move_item_to_root(&id, cx);
+    });
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.ws().is_none()));
+}
+
+#[gpui::test]
+fn sending_with_a_folder_selected_sends_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let _ = new_request(window, &mut vcx, "Anchor", ReqProto::Http);
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Box", None, cx));
+    act(window, &mut vcx, |app, window, cx| {
+        let fid = app
+            .ws()
+            .and_then(|w| w.items.iter().find(|i| i.name == "Box").map(|i| i.id.clone()))
+            .expect("folder");
+        app.ws_mut().expect("workspace").active_request = Some(fid);
+        app.send(window, cx);
+    });
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.sending.is_empty()));
+}
