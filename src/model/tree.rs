@@ -33,6 +33,13 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// The collection as it is shared through git: private environments are left out.
+    pub fn shared_copy(&self) -> Workspace {
+        let mut w = self.clone();
+        w.environments.retain(|e| !e.private);
+        w
+    }
+
     /// The folders that contain `parent`, outermost first; `parent` itself is the last one.
     fn folder_chain(&self, parent: Option<&str>) -> Vec<String> {
         let mut chain: Vec<String> = vec![];

@@ -15,7 +15,7 @@ impl Insomnia {
         self.data.settings.git_dir = dir.clone();
         self.data.save();
         let file = format!("{}.insomnia.json", w.name.replace(['/', '\\'], "_"));
-        let exported = io::export_workspace(&w);
+        let exported = io::export_workspace(&w.shared_copy());
         self.git_log = format!("Running {op}…");
         cx.notify();
         let host = self.host.clone();

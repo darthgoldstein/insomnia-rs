@@ -21,12 +21,14 @@ fn every_body_auth_and_protocol_round_trips() {
         name: "Dev".into(),
         data: r#"{"host":"dev"}"#.into(),
         color: 0,
+        private: false,
     });
     w.environments.push(Environment {
         id: new_id("env"),
         name: "Broken".into(),
         data: "not json".into(),
         color: 0,
+        private: false,
     });
     let folder = new_id("fld");
     w.items.push(Item {

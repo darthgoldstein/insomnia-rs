@@ -174,6 +174,9 @@ impl FolderSettings {
     }
 }
 
+/// Colours an environment can take in the environment manager.
+pub const ENV_COLORS: [u32; 6] = [0x7d69cb, 0x2b8be6, 0x2fb344, 0xf59f00, 0xe03131, 0x868e96];
+
 /// Serde default for switches that are on unless a saved file turns them off.
 fn yes() -> bool {
     true
@@ -294,6 +297,9 @@ pub struct Environment {
     /// JSON text, exactly what the user typed
     pub data: String,
     pub color: u32,
+    /// Private environments stay out of git sync: the shared copy of a collection leaves them out.
+    #[serde(default)]
+    pub private: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

@@ -97,6 +97,7 @@ fn the_environment_menu_lists_each_environment_and_picks_one(cx: &mut TestAppCon
             name: "Picked".into(),
             data: "{}".into(),
             color: 0,
+            private: false,
         });
     });
     frame(window, &mut vcx);

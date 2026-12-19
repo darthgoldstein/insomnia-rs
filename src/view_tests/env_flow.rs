@@ -35,6 +35,7 @@ fn environment_changes_from_a_pre_request_script_go_to_the_active_environment(cx
             name: "Dev".into(),
             data: "{\"keep\": 1}".into(),
             color: 0,
+            private: false,
         });
         w.active_env = Some("env_dev".into());
     });
@@ -108,6 +109,7 @@ fn add_environment(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, 
             name: name.clone(),
             data: "{}".into(),
             color: 0,
+            private: false,
         });
     });
 }
@@ -256,4 +258,42 @@ fn without_a_workspace_no_environment_values_are_known(cx: &mut TestAppContext) 
         act(window, &mut vcx, |app, _, _| app.env_value()),
         serde_json::json!({})
     );
+}
+
+#[gpui::test]
+fn the_environment_manager_sets_a_colour_and_privacy_for_a_sub_environment(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Envs", window, cx)
+    });
+    act(window, &mut vcx, |app, _, _| {
+        app.ws_mut().expect("workspace").environments.push(Environment {
+            id: "env_stage".into(),
+            name: "Stage".into(),
+            data: "{}".into(),
+            color: 0,
+            private: false,
+        });
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal = Some(Modal::Env);
+        app.env_sel = Some("env_stage".into());
+        app.sync_env_editor(window, cx);
+    });
+    frame(window, &mut vcx);
+
+    click(window, &mut vcx, "env-private");
+    let (private, color) = act(window, &mut vcx, |app, _, _| {
+        let e = app.ws().expect("workspace").environments[0].clone();
+        (e.private, e.color)
+    });
+    assert!(private && color == 0);
+
+    click(window, &mut vcx, "env-color-4");
+    let (private, color) = act(window, &mut vcx, |app, _, _| {
+        let e = app.ws().expect("workspace").environments[0].clone();
+        (e.private, e.color)
+    });
+    assert_eq!(color, crate::model::ENV_COLORS[4]);
+    assert!(private, "choosing a colour keeps the privacy setting");
 }

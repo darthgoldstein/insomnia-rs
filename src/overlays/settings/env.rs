@@ -17,7 +17,12 @@ impl Insomnia {
         let sel = self.env_sel.clone();
 
         let mut list: Vec<AnyElement> = vec![];
-        let entry = |id: &'static str, label: String, active: bool, target: Option<String>, cx: &mut Context<Self>| {
+        let entry = |id: &'static str,
+                     label: String,
+                     dot: Option<u32>,
+                     active: bool,
+                     target: Option<String>,
+                     cx: &mut Context<Self>| {
             let key = format!("{id}-{}", target.clone().unwrap_or_default());
             div()
                 .id(SharedString::from(key.clone()))
@@ -31,6 +36,9 @@ impl Insomnia {
                 .cursor_pointer()
                 .when(active, |d| d.bg(p.active))
                 .when(!active, |d| d.hover(move |s| s.bg(p.hover)))
+                .when_some(dot, |d, c| {
+                    d.child(div().size(px(8.)).rounded_full().flex_none().bg(gpui::rgb(c)))
+                })
                 .child(label)
                 .on_click(cx.listener(move |this, _, w, cx| {
                     this.env_sel = target.clone();
@@ -39,11 +47,30 @@ impl Insomnia {
                 }))
                 .into_any_element()
         };
-        list.push(entry("env-base", "Base Environment".into(), sel.is_none(), None, cx));
+        list.push(entry(
+            "env-base",
+            "Base Environment".into(),
+            None,
+            sel.is_none(),
+            None,
+            cx,
+        ));
         for e in &ws.environments {
             let active = sel.as_deref() == Some(e.id.as_str());
-            list.push(entry("env-sub", e.name.clone(), active, Some(e.id.clone()), cx));
+            list.push(entry(
+                "env-sub",
+                e.name.clone(),
+                Some(e.color),
+                active,
+                Some(e.id.clone()),
+                cx,
+            ));
         }
+        let options = sel
+            .as_ref()
+            .and_then(|id| ws.environments.iter().find(|e| &e.id == id))
+            .map(|e| (e.id.clone(), e.color, e.private));
+        let options_row = options.map(|(id, color, private)| self.env_options(&p, id, color, private, cx));
 
         let sel_name = match &sel {
             None => "Base Environment".to_string(),
@@ -99,6 +126,7 @@ impl Insomnia {
                                 )
                             }),
                     )
+                    .when_some(options_row, |d, row| d.child(row))
                     .child(div().flex_1().min_h_0().child(Editor::new(&self.modal_editor).h(relative(1.))))
                     .child(
                         div()
@@ -118,5 +146,56 @@ impl Insomnia {
             .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))
             .into_any_element();
         self.modal_shell("Manage Environments", 860.0, body, Some(footer), cx)
+    }
+
+    /// Colour swatches and the private switch for the selected sub environment.
+    fn env_options(&self, p: &Pal, id: String, color: u32, private: bool, cx: &mut Context<Self>) -> AnyElement {
+        let mut swatches = h_flex().gap_1();
+        for (i, c) in crate::model::ENV_COLORS.into_iter().enumerate() {
+            let target = id.clone();
+            swatches = swatches.child(
+                div()
+                    .id(("env-color", i))
+                    .debug_selector(move || format!("env-color-{i}"))
+                    .size(px(16.))
+                    .rounded_full()
+                    .bg(gpui::rgb(c))
+                    .border_2()
+                    .border_color(if c == color { p.text } else { p.border })
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _w, cx| this.set_env_color(&target, c, cx))),
+            );
+        }
+        h_flex()
+            .h(px(36.))
+            .px_3()
+            .gap_4()
+            .items_center()
+            .border_b_1()
+            .border_color(p.border)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().text_xs().text_color(p.muted).child("Colour"))
+                    .child(swatches),
+            )
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(p.muted)
+                            .child("Private · kept out of git sync"),
+                    )
+                    .child(
+                        switch("env-private", private, p)
+                            .debug_selector(|| "env-private".into())
+                            .on_click(cx.listener(move |this, _, _w, cx| this.toggle_env_private(&id, cx))),
+                    ),
+            )
+            .into_any_element()
     }
 }

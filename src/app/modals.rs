@@ -62,6 +62,7 @@ impl Insomnia {
                             name,
                             data: "{\n  \n}".into(),
                             color: 0x7d69cb,
+                            private: false,
                         };
                         let id = env.id.clone();
                         self.with_ws(|w| {
@@ -174,6 +175,28 @@ fn header_from_line(line: &str) -> Option<Pair> {
 }
 
 impl Insomnia {
+    /// Set the colour of a sub environment.
+    pub(crate) fn set_env_color(&mut self, id: &str, color: u32, cx: &mut Context<Self>) {
+        self.with_ws(|w| {
+            if let Some(e) = w.environments.iter_mut().find(|e| e.id == id) {
+                e.color = color;
+            }
+        });
+        self.data.save();
+        cx.notify();
+    }
+
+    /// Flip whether a sub environment is private (kept out of git sync).
+    pub(crate) fn toggle_env_private(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.with_ws(|w| {
+            if let Some(e) = w.environments.iter_mut().find(|e| e.id == id) {
+                e.private = !e.private;
+            }
+        });
+        self.data.save();
+        cx.notify();
+    }
+
     /// Load a folder's settings into the folder dialog and open it.
     pub(crate) fn open_folder_settings(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let s = self.ws().map(|w| w.folder_settings(id)).unwrap_or_default();

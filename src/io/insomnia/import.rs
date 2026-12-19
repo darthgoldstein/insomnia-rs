@@ -183,6 +183,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                         name: s(r, "name"),
                         data,
                         color: 0x7d69cb,
+                        private: false,
                     });
                 }
             }

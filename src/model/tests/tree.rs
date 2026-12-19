@@ -188,3 +188,23 @@ fn iso8601_matches_known_dates() {
     assert_eq!(iso8601(951782400), "2000-02-29T00:00:00.000Z");
     assert_eq!(iso8601(1767225599), "2025-12-31T23:59:59.000Z");
 }
+
+#[test]
+fn the_shared_copy_of_a_collection_leaves_out_private_environments() {
+    let mut ws = Workspace::new("w");
+    for (id, private) in [("public", false), ("secret", true)] {
+        ws.environments.push(Environment {
+            id: id.into(),
+            name: id.into(),
+            data: "{}".into(),
+            color: 0,
+            private,
+        });
+    }
+    let shared = ws.shared_copy();
+    assert_eq!(
+        shared.environments.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+        ["public"]
+    );
+    assert_eq!(ws.environments.len(), 2, "the local collection keeps every environment");
+}
