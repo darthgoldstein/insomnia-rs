@@ -18,6 +18,7 @@ mod input_events;
 mod inputs;
 mod interactions;
 mod kv_edges;
+mod missing_targets;
 mod mock_ui;
 mod modal_edges;
 mod modal_flows;
