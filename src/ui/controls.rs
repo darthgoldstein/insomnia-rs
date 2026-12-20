@@ -5,6 +5,7 @@ use super::*;
 /// Ghost button used throughout Insomnia:
 /// `rounded-xs px-2 hover:bg-(--hl-xs) aria-pressed:bg-(--hl-sm)`.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let hover = p.hl_xs;
     div()
         .id(id)
@@ -19,11 +20,15 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal)
         .text_color(p.text)
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
 
 /// `rounded-xs bg-(--color-surprise) px-4 py-1 text-sm font-semibold text-(--color-font-surprise)`
 pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let accent = p.accent;
     div()
         .id(id)
@@ -41,11 +46,15 @@ pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, 
         .text_color(p.accent_text)
         .cursor_pointer()
         .hover(move |s| s.bg(accent.opacity(0.9)))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
 
 /// `rounded-xs border border-(--hl-md) px-4 py-1 text-sm font-semibold hover:bg-(--hl-xs)`
 pub fn outline_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let hover = p.hl_xs;
     div()
         .id(id)
@@ -64,7 +73,10 @@ pub fn outline_button(id: impl Into<ElementId>, label: impl Into<SharedString>, 
         .text_color(p.text)
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
 
 /// Response header tag (`.tag` / StatusTag / TimeTag / SizeTag).
@@ -188,6 +200,9 @@ pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
     let knob = div().size(px(12.)).rounded_full().bg(gpui::white());
     let mut d = div()
         .id(id)
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .role(accesskit::Role::Switch)
         .flex()
         .items_center()
         .w(px(30.))
@@ -210,6 +225,7 @@ pub fn primary_button_i(
     label: impl Into<SharedString>,
     p: &Pal,
 ) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let accent = p.accent;
     div()
         .id(id)
@@ -228,7 +244,10 @@ pub fn primary_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(accent.opacity(0.9)))
         .child(crate::icons::icon(ic, fs_sm()))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
 
 pub fn outline_button_i(
@@ -237,6 +256,7 @@ pub fn outline_button_i(
     label: impl Into<SharedString>,
     p: &Pal,
 ) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let hover = p.hl_xs;
     div()
         .id(id)
@@ -256,7 +276,10 @@ pub fn outline_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(crate::icons::icon(ic, fs_sm()))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
 
 pub fn header_button_i(
@@ -265,6 +288,7 @@ pub fn header_button_i(
     label: impl Into<SharedString>,
     p: &Pal,
 ) -> Stateful<Div> {
+    let label: SharedString = label.into();
     let hover = p.hl_xs;
     div()
         .id(id)
@@ -280,5 +304,8 @@ pub fn header_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(crate::icons::icon(ic, fs_sm()))
-        .child(label.into())
+        .tab_stop(true)
+        .focus_visible(|s| s.border_1().border_color(p.accent))
+        .aria_label(label.clone())
+        .child(label)
 }
