@@ -27,6 +27,21 @@ pub const SHORTCUTS: &[(&str, &str, &str)] = &[
     ("Quit", "cmd-q", "Quit"),
 ];
 
+/// The text a key press is saved as in the data file, or `None` for a press that is only a modifier
+/// (or has no key). The text is checked by parsing it back, so the saved shortcut always loads.
+pub fn keystroke_text(ks: &Keystroke) -> Option<String> {
+    let modifier_only = matches!(
+        ks.key.as_str(),
+        "" | "shift" | "control" | "alt" | "cmd" | "platform" | "function" | "capslock"
+    );
+    if modifier_only {
+        return None;
+    }
+    let text = ks.unparse(host_os());
+    Keystroke::parse_with_os(&text, host_os()).ok()?;
+    Some(text)
+}
+
 pub fn shortcut(name: &str, default: &'static str, overrides: &BTreeMap<String, String>) -> &'static str {
     let Some(key) = overrides.get(name) else { return default };
     if key.trim().is_empty() || Keystroke::parse_with_os(key.trim(), host_os()).is_err() {
@@ -295,8 +310,22 @@ mod tests {
         key_bindings, log_icon_fonts, menus, scene_settle_ms, scenes_from_env, shortcut, start, titlebar,
         write_crash_report,
     };
-    use gpui::TestAppContext;
+    use super::{host_os, keystroke_text};
+    use gpui::{Keystroke, TestAppContext};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn a_pressed_key_is_saved_as_text_that_parses_back_and_a_modifier_alone_is_not() {
+        let ks = Keystroke::parse_with_os("cmd-shift-q", host_os()).expect("valid");
+        let text = keystroke_text(&ks).expect("saved");
+        assert_eq!(Keystroke::parse_with_os(&text, host_os()).expect("parses"), ks);
+        let modifier = Keystroke {
+            modifiers: Default::default(),
+            key: "shift".into(),
+            key_char: None,
+        };
+        assert!(keystroke_text(&modifier).is_none());
+    }
 
     #[test]
     fn the_shortcut_table_lists_every_binding_with_its_default() {

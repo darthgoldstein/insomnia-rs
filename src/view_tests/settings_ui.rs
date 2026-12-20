@@ -217,3 +217,29 @@ fn a_plugin_file_can_be_switched_off_and_on_and_reload_reports_the_count(cx: &mu
         .contains(&name)));
     let _ = std::fs::remove_file(dir.join(&name));
 }
+
+#[gpui::test]
+fn a_shortcut_can_be_changed_from_preferences_and_escape_cancels(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    reveal_and_click(window, &mut vcx, "sc-edit-QuickOpen");
+    assert_eq!(
+        act(window, &mut vcx, |app, _, _| app.shortcut_capture),
+        Some("QuickOpen")
+    );
+    vcx.simulate_keystrokes("escape");
+    frame(window, &mut vcx);
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.shortcut_capture), None);
+
+    reveal_and_click(window, &mut vcx, "sc-edit-QuickOpen");
+    vcx.simulate_keystrokes("cmd-shift-j");
+    frame(window, &mut vcx);
+    let saved = act(window, &mut vcx, |app, _, _| {
+        app.data.settings.shortcuts.get("QuickOpen").cloned()
+    });
+    // The Command key is written as the platform names it (`cmd` on macOS, `super` on Linux).
+    let saved = saved.expect("a shortcut is saved");
+    assert!(saved.ends_with("shift-j"), "{saved}");
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.shortcut_capture), None);
+}

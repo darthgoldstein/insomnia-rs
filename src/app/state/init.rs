@@ -252,6 +252,7 @@ impl Insomnia {
             subs: vec![],
             row_subs: vec![],
             focus: cx.focus_handle(),
+            shortcut_capture: None,
         };
         for _ in 0..3 {
             let blank = app.make_row(&Pair::new("", ""), window, cx);

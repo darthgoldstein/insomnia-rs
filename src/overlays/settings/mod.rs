@@ -40,9 +40,10 @@ pub(in crate::overlays) fn settings_row(p: &Pal, title: &str, desc: &str, contro
         .child(control)
 }
 
-/// Read-only rows for the keyboard shortcuts. Each shows the key in effect; a saved override
-/// (in the data file, under the shortcut's name) takes effect the next time the app starts.
-fn shortcut_rows(p: &Pal, s: &Settings) -> Vec<AnyElement> {
+/// Rows for the keyboard shortcuts. Each shows the key in effect and a "Change" button; while a shortcut
+/// is being changed, the next key press is saved as its override (see the body's key listener). A saved
+/// override takes effect the next time the app starts.
+fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut Context<Insomnia>) -> Vec<AnyElement> {
     crate::bootstrap::SHORTCUTS
         .iter()
         .map(|(name, default, label)| {
@@ -55,19 +56,38 @@ fn shortcut_rows(p: &Pal, s: &Settings) -> Vec<AnyElement> {
             let note = if key == *default {
                 format!("Default · override name {name}")
             } else {
-                format!("Changed in data file · default {default} · override name {name}")
+                format!("Changed · default {default} · override name {name}")
             };
-            settings_row(
-                p,
-                label,
-                &format!("{note} (applies after restart)"),
+            let control = if capture == Some(*name) {
                 div()
                     .text_xs()
-                    .font_family("Menlo")
-                    .text_color(p.muted)
-                    .child(key.to_string()),
-            )
-            .into_any_element()
+                    .text_color(p.accent)
+                    .debug_selector(move || format!("sc-capture-{name}"))
+                    .child("Press the new keys… (Esc cancels)")
+                    .into_any_element()
+            } else {
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_family("Menlo")
+                            .text_color(p.muted)
+                            .child(key.to_string()),
+                    )
+                    .child(
+                        outline_button(format!("sc-edit-{name}"), "Change", p)
+                            .debug_selector(move || format!("sc-edit-{name}"))
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                this.shortcut_capture = Some(name);
+                                w.focus(&this.focus, cx);
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element()
+            };
+            settings_row(p, label, &format!("{note} · applies after restart"), control).into_any_element()
         })
         .collect()
 }
@@ -260,6 +280,24 @@ impl Insomnia {
                 .debug_selector(|| "settings-body".into())
                 .h(px(440.))
                 .overflow_y_scroll()
+                .track_focus(&self.focus)
+                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _w, cx| {
+                    let Some(name) = this.shortcut_capture else { return };
+                    cx.stop_propagation();
+                    if ev.keystroke.key == "escape" {
+                        this.shortcut_capture = None;
+                        cx.notify();
+                        return;
+                    }
+                    let Some(text) = crate::bootstrap::keystroke_text(&ev.keystroke) else {
+                        return;
+                    };
+                    this.shortcut_capture = None;
+                    this.data.settings.shortcuts.insert(name.to_string(), text.clone());
+                    this.data.save();
+                    this.toast(format!("Saved {text} for {name}. Restart to apply it."), cx);
+                    cx.notify();
+                }))
                 .child(settings_row(
                     &p,
                     "Dark theme",
@@ -408,7 +446,7 @@ impl Insomnia {
                         })),
                 ))
                 .children(self.plugin_rows(&p, cx))
-                .children(shortcut_rows(&p, &s))
+                .children(shortcut_rows(&p, &s, self.shortcut_capture, cx))
                 .child(settings_row(
                     &p,
                     "User agent",

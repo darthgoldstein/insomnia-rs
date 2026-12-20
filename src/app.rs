@@ -350,6 +350,8 @@ pub struct Insomnia {
     pub subs: Vec<Subscription>,
     pub row_subs: Vec<Subscription>,
     pub focus: FocusHandle,
+    /// The shortcut being re-bound in Preferences, while its key is being pressed.
+    pub shortcut_capture: Option<&'static str>,
 }
 
 pub struct DragItem {
