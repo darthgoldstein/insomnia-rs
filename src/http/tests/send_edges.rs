@@ -482,3 +482,46 @@ fn a_proxy_address_with_credentials_authenticates_every_request() {
         "{seen:?}"
     );
 }
+
+#[test]
+fn a_pkcs12_bundle_or_an_encrypted_key_gets_a_conversion_hint() {
+    let dir = scratch("unsupported-cert");
+    let p12 = dir.join("bundle.p12");
+    let key = dir.join("key.pem");
+    std::fs::write(&p12, b"not really pkcs12").expect("write");
+    std::fs::write(
+        &key,
+        "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n",
+    )
+    .expect("write");
+    let tls = Tls {
+        ca: String::new(),
+        client: Some((p12.display().to_string(), key.display().to_string())),
+        skip_verify: false,
+    };
+    let res = send(
+        prepared("http://127.0.0.1:1/x".into()),
+        &Settings::default(),
+        vec![],
+        true,
+        tls,
+        &Recorder::default(),
+    );
+    assert!(timeline_has(&res, "openssl pkcs12"), "{:?}", res.timeline);
+
+    let tls = Tls {
+        ca: String::new(),
+        client: Some((dir.join("crt.pem").display().to_string(), key.display().to_string())),
+        skip_verify: false,
+    };
+    let res = send(
+        prepared("http://127.0.0.1:1/x".into()),
+        &Settings::default(),
+        vec![],
+        true,
+        tls,
+        &Recorder::default(),
+    );
+    assert!(timeline_has(&res, "passphrase-protected"), "{:?}", res.timeline);
+    let _ = std::fs::remove_dir_all(dir);
+}

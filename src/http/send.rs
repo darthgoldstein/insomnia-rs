@@ -75,7 +75,7 @@ pub fn send(
                 builder = builder.identity(id);
                 tl.push(('*', format!("Using client certificate {crt}")));
             }
-            Err(e) => tl.push(('*', format!("Could not load client certificate: {e}"))),
+            Err(e) => tl.push(('*', client_cert_error(crt, key, &e))),
         }
     }
     let client = builder
@@ -314,3 +314,25 @@ pub fn send(
 // ---------------------------------------------------------------------------
 // Digest authentication (RFC 7616 / 2617)
 // ---------------------------------------------------------------------------
+
+/// Explains why a client certificate did not load. PKCS#12 bundles and
+/// passphrase-protected keys are not supported yet, so those get a hint on
+/// how to convert them to an unencrypted PEM pair.
+fn client_cert_error(crt: &str, key: &str, err: &str) -> String {
+    let pkcs12 = [crt, key].iter().any(|f| f.ends_with(".p12") || f.ends_with(".pfx"));
+    let encrypted = std::fs::read_to_string(key)
+        .map(|k| k.contains("ENCRYPTED PRIVATE KEY"))
+        .unwrap_or(false);
+    if pkcs12 {
+        "Could not load client certificate: PKCS#12 (.p12/.pfx) bundles are not supported yet. \
+         Convert with: openssl pkcs12 -in bundle.p12 -out client.pem -nodes, then use client.pem \
+         as both the certificate and the key."
+            .to_string()
+    } else if encrypted {
+        "Could not load client certificate: the private key is passphrase-protected, which is not \
+         supported yet. Remove the passphrase with: openssl rsa -in key.pem -out key-plain.pem"
+            .to_string()
+    } else {
+        format!("Could not load client certificate: {err}")
+    }
+}
