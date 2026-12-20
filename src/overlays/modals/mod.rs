@@ -195,7 +195,13 @@ impl Insomnia {
     }
 
     /// Per-request settings: the three switches that Insomnia keeps on each request.
-    pub(super) fn modal_request_settings(&mut self, p: Pal, id: &str, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn modal_request_settings(
+        &mut self,
+        p: Pal,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(r) = self.ws().and_then(|w| w.item(id)).and_then(|i| i.req()).cloned() else {
             return self.modal_shell("Request settings", 460.0, div(), None, cx);
         };
@@ -236,7 +242,7 @@ impl Insomnia {
                 &p,
                 title,
                 desc,
-                switch(sel, on, &p)
+                switch(sel, on, &p, window, cx)
                     .debug_selector(move || sel.to_string())
                     .on_click(cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, field, cx))),
             ));
@@ -248,7 +254,7 @@ impl Insomnia {
                 &p,
                 "Verify TLS certificate",
                 &format!("Check {what} server certificates (off accepts any)."),
-                switch("rq-verify", r.verify_tls, &p)
+                switch("rq-verify", r.verify_tls, &p, window, cx)
                     .debug_selector(|| "rq-verify".into())
                     .on_click(
                         cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, |r| &mut r.verify_tls, cx)),

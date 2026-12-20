@@ -9,7 +9,7 @@ use gpui_component::input::Editor;
 use gpui_component::{h_flex, v_flex};
 
 impl Insomnia {
-    pub(crate) fn render_env_modal(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_env_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.pal;
         let Some(ws) = self.ws().cloned() else {
             return div().into_any_element();
@@ -70,7 +70,7 @@ impl Insomnia {
             .as_ref()
             .and_then(|id| ws.environments.iter().find(|e| &e.id == id))
             .map(|e| (e.id.clone(), e.color, e.private));
-        let options_row = options.map(|(id, color, private)| self.env_options(&p, id, color, private, cx));
+        let options_row = options.map(|(id, color, private)| self.env_options(&p, id, color, private, window, cx));
 
         let sel_name = match &sel {
             None => "Base Environment".to_string(),
@@ -149,7 +149,15 @@ impl Insomnia {
     }
 
     /// Colour swatches and the private switch for the selected sub environment.
-    fn env_options(&self, p: &Pal, id: String, color: u32, private: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn env_options(
+        &self,
+        p: &Pal,
+        id: String,
+        color: u32,
+        private: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (parent_name, candidates) = match self.ws() {
             Some(w) => {
                 let parent = w
@@ -245,7 +253,7 @@ impl Insomnia {
                             .child("Private · kept out of git sync"),
                     )
                     .child(
-                        switch("env-private", private, p)
+                        switch("env-private", private, p, window, cx)
                             .debug_selector(|| "env-private".into())
                             .on_click(cx.listener(move |this, _, _w, cx| this.toggle_env_private(&id, cx))),
                     ),

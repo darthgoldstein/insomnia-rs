@@ -95,6 +95,7 @@ fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut 
 /// A settings row whose control is an on/off switch for one boolean setting.
 fn flag_row(
     p: &Pal,
+    window: &mut Window,
     cx: &mut Context<Insomnia>,
     id: &'static str,
     title: &str,
@@ -106,7 +107,7 @@ fn flag_row(
         p,
         title,
         desc,
-        switch(id, on, p)
+        switch(id, on, p, window, cx)
             .debug_selector(move || id.to_string())
             .on_click(cx.listener(move |this, _, _w, cx| {
                 let f = field(&mut this.data.settings);
@@ -231,7 +232,7 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
 
 impl Insomnia {
     /// One row per plugin file, with a switch that turns it on or off.
-    fn plugin_rows(&self, p: &Pal, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn plugin_rows(&self, p: &Pal, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         crate::plugins::load_from(&self.plugin_dir)
             .into_iter()
             .enumerate()
@@ -247,7 +248,7 @@ impl Insomnia {
                     p,
                     &name,
                     desc,
-                    switch(("pl-sw", i), on, p)
+                    switch(("pl-sw", i), on, p, window, cx)
                         .debug_selector(move || format!("pl-sw-{i}"))
                         .on_click(cx.listener(move |this, _, _w, cx| {
                             let d = &mut this.data.settings.disabled_plugins;
@@ -302,7 +303,7 @@ impl Insomnia {
                     &p,
                     "Dark theme",
                     "Use the dark colour scheme",
-                    switch("s-dark", p.dark, &p)
+                    switch("s-dark", p.dark, &p, window, cx)
                         .debug_selector(|| "s-dark".into())
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.data.settings.auto_theme = false;
@@ -314,7 +315,7 @@ impl Insomnia {
                     &p,
                     "Sync with system appearance",
                     "Use the light/dark theme below to match macOS",
-                    switch("s-auto", s.auto_theme, &p)
+                    switch("s-auto", s.auto_theme, &p, window, cx)
                         .debug_selector(|| "s-auto".into())
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.data.settings.auto_theme = !this.data.settings.auto_theme;
@@ -337,6 +338,7 @@ impl Insomnia {
                 ))
                 .child(flag_row(
                     &p,
+                    window,
                     cx,
                     "s-redir",
                     "Follow redirects",
@@ -346,6 +348,7 @@ impl Insomnia {
                 ))
                 .child(flag_row(
                     &p,
+                    window,
                     cx,
                     "s-ssl",
                     "Validate SSL certificates",
@@ -355,6 +358,7 @@ impl Insomnia {
                 ))
                 .child(flag_row(
                     &p,
+                    window,
                     cx,
                     "s-sendc",
                     "Send cookies",
@@ -364,6 +368,7 @@ impl Insomnia {
                 ))
                 .child(flag_row(
                     &p,
+                    window,
                     cx,
                     "s-storec",
                     "Store cookies",
@@ -373,6 +378,7 @@ impl Insomnia {
                 ))
                 .child(flag_row(
                     &p,
+                    window,
                     cx,
                     "s-layout",
                     "Horizontal layout",
@@ -445,7 +451,7 @@ impl Insomnia {
                             this.toast(format!("{n} plugin file(s) loaded; the next request uses them"), cx);
                         })),
                 ))
-                .children(self.plugin_rows(&p, cx))
+                .children(self.plugin_rows(&p, window, cx))
                 .children(shortcut_rows(&p, &s, self.shortcut_capture, cx))
                 .child(settings_row(
                     &p,

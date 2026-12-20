@@ -196,10 +196,22 @@ pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
     d
 }
 
-pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
+/// The focus handle a switch keeps between frames, so the switch can be reached with Tab.
+pub struct SwitchFocus(pub FocusHandle);
+
+/// An on/off switch. It is a tab stop with its own focus handle; a focused switch fires its click handler
+/// on Space or Enter, as gpui does for any focused element.
+pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let id: ElementId = id.into();
+    let focus = window
+        .use_keyed_state(id.clone(), cx, |_, cx| SwitchFocus(cx.focus_handle()))
+        .read(cx)
+        .0
+        .clone();
     let knob = div().size(px(12.)).rounded_full().bg(gpui::white());
     let mut d = div()
         .id(id)
+        .track_focus(&focus)
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .role(accesskit::Role::Switch)

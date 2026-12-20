@@ -9,7 +9,12 @@ use gpui_component::input::Input;
 use gpui_component::{h_flex, v_flex};
 
 impl Insomnia {
-    pub(in crate::overlays) fn modal_certs(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::overlays) fn modal_certs(
+        &mut self,
+        p: Pal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let ws = self.ws().cloned();
         let certs = ws.as_ref().map(|w| w.client_certs.clone()).unwrap_or_default();
         let field = |label: &str, ix: usize, pick: bool, cx: &mut Context<Self>| {
@@ -40,7 +45,7 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
                     .child(
-                        switch(SharedString::from(format!("ct-{}", c.id)), c.enabled, &p)
+                        switch(SharedString::from(format!("ct-{}", c.id)), c.enabled, &p, window, cx)
                             .debug_selector({
                                 let id = c.id.clone();
                                 move || format!("ct-{id}")

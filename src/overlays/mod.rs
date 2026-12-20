@@ -80,7 +80,7 @@ impl Insomnia {
             .into_any_element()
     }
 
-    pub fn render_modal(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub fn render_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = self.pal;
         let modal = self.modal.clone()?;
         let cancel = |cx: &mut Context<Self>| {
@@ -92,17 +92,17 @@ impl Insomnia {
             Modal::Confirm(msg, _) => self.modal_confirm(p, &cancel, msg, cx),
             Modal::About => self.modal_about(p, cx),
             Modal::Text(title) => self.modal_text(p, title, cx),
-            Modal::Certs => self.modal_certs(p, cx),
+            Modal::Certs => self.modal_certs(p, window, cx),
             Modal::Runner => self.modal_runner(p, cx),
             Modal::Git => self.modal_git(p, cx),
-            Modal::Mock => self.modal_mock(p, cx),
+            Modal::Mock => self.modal_mock(p, window, cx),
             Modal::Code(code) => self.modal_code(p, code, cx),
             Modal::Import => self.modal_import(p, &cancel, cx),
             Modal::Cookies => self.modal_cookies(p, cx),
-            Modal::Settings => self.render_settings(_window, cx),
-            Modal::RequestSettings(id) => self.modal_request_settings(p, &id, cx),
+            Modal::Settings => self.render_settings(window, cx),
+            Modal::RequestSettings(id) => self.modal_request_settings(p, &id, window, cx),
             Modal::FolderSettings(id) => self.modal_folder_settings(p, &id, cx),
-            Modal::Env => self.render_env_modal(cx),
+            Modal::Env => self.render_env_modal(window, cx),
             Modal::QuickOpen => self.modal_quick_open(p, cx),
         })
     }

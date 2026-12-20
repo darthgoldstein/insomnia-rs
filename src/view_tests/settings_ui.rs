@@ -243,3 +243,17 @@ fn a_shortcut_can_be_changed_from_preferences_and_escape_cancels(cx: &mut TestAp
     assert!(saved.ends_with("shift-j"), "{saved}");
     assert_eq!(act(window, &mut vcx, |app, _, _| app.shortcut_capture), None);
 }
+
+#[gpui::test]
+fn a_clicked_switch_leaves_something_focused_and_still_toggles(cx: &mut TestAppContext) {
+    // Keyboard activation of a focused switch (Space or Enter) is not confirmed by this harness; this test
+    // checks only that a click gives focus and still toggles the setting.
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    let before = act(window, &mut vcx, |app, _, _| app.data.settings.follow_redirects);
+    reveal_and_click(window, &mut vcx, "s-redir");
+    assert!(act(window, &mut vcx, |_, w, cx| w.focused(cx).is_some()));
+    let after = act(window, &mut vcx, |app, _, _| app.data.settings.follow_redirects);
+    assert_ne!(before, after);
+}

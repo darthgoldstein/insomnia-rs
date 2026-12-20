@@ -9,7 +9,12 @@ use gpui_component::input::{Editor, Input};
 use gpui_component::{h_flex, v_flex};
 
 impl Insomnia {
-    pub(in crate::overlays) fn modal_mock(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::overlays) fn modal_mock(
+        &mut self,
+        p: Pal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let routes = self.ws().map(|w| w.mock_routes.clone()).unwrap_or_default();
         let running = self.mock.as_ref().map(|m| m.port);
         let port = self.data.settings.mock_port;
@@ -76,7 +81,7 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
                     .child(
-                        switch(SharedString::from(format!("mr-{}", r.id)), r.enabled, &p)
+                        switch(SharedString::from(format!("mr-{}", r.id)), r.enabled, &p, window, cx)
                             .debug_selector({
                                 let id = r.id.clone();
                                 move || format!("mr-{id}")
