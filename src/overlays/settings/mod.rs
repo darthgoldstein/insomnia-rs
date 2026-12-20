@@ -17,16 +17,22 @@ type Setter = fn(&mut Settings, u64);
 
 /// One labelled row of the settings page: title and description on the left, a control on the right.
 pub(in crate::overlays) fn settings_row(p: &Pal, title: &str, desc: &str, control: impl IntoElement) -> Div {
+    // The row wraps: at a large interface zoom the control moves under the
+    // label instead of running past the dialog's right edge.
     h_flex()
         .px_4()
         .py_3()
-        .gap_4()
+        .gap_x_4()
+        .gap_y_2()
+        .flex_wrap()
         .items_center()
         .justify_between()
         .border_b_1()
         .border_color(p.border.opacity(0.5))
         .child(
             v_flex()
+                .flex_1()
+                .min_w(px(160.))
                 .gap(px(2.))
                 .child(div().text_sm().child(title.to_string()))
                 .child(div().text_xs().text_color(p.muted).child(desc.to_string())),

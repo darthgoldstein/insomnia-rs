@@ -136,6 +136,30 @@ fn the_zoom_stepper_scales_the_interface_and_back(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn at_the_largest_zoom_the_settings_switches_stay_inside_the_dialog(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    for _ in 0..13 {
+        click(window, &mut vcx, "s-z+");
+    }
+    frame(window, &mut vcx);
+    let scale = act(window, &mut vcx, |app, _, _| app.data.settings.ui_scale);
+    assert!((scale - 2.0).abs() < 1e-4, "{scale}");
+    let body = vcx.debug_bounds("settings-body").expect("the dialog body is drawn");
+    let switch = vcx.debug_bounds("s-redir").expect("the switch is drawn");
+    assert!(
+        switch.right() <= body.right() + px(1.),
+        "the switch ({:?}) must not run past the dialog ({:?})",
+        switch.right(),
+        body.right()
+    );
+    for _ in 0..13 {
+        click(window, &mut vcx, "s-z-");
+    }
+}
+
+#[gpui::test]
 fn a_plugin_file_can_be_switched_off_and_on_and_reload_reports_the_count(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     let name = format!("switch-test-{}.js", std::process::id());
