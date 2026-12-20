@@ -247,7 +247,7 @@ gpui needs macOS runners (Metal). Use `macos-15` (Apple Silicon) and `macos-15-i
 - [ ] Plugins: a documented plugin spec, plugin manager UI (enable/disable/reload), better error surfacing, optional `require` shim
       (`path`, `crypto`, `fs` read-only) — decide whether to embed Node (large) or stay sandboxed.
 - [ ] Git sync: real conflict handling, branches, diff view, credentials via system keychain; tested against a bare remote.
-- [ ] Settings: font size/zoom, editor options, request timeout defaults, certificate validation, proxy auth.
+- [~] Settings: done — interface zoom (70–200 % stepper, applied as the window's rem size; the row sits above the theme grid, and at high zoom the controls can run off the window's right edge, which is not fixed yet), request timeout and redirect steppers, certificate validation switch, proxy with credentials in the URL (`http://user:pass@host`, tested against a local proxy that checks the Basic header; the password is stored in the data file in plain text). Still open: a separate font-size setting and editor options.
 - [ ] Accessibility: keyboard-only operation of every control, VoiceOver labels, focus rings, reduced motion.
 - [ ] Localization scaffolding (strings in one place).
 

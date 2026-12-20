@@ -76,19 +76,19 @@ fn the_appearance_switches_and_theme_grid_choose_themes(cx: &mut TestAppContext)
     act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
     frame(window, &mut vcx);
     // With sync off, the grid sets the single theme.
-    click(window, &mut vcx, "s-auto");
-    click(window, &mut vcx, "s-auto");
-    click(window, &mut vcx, "theme-1");
+    reveal_and_click(window, &mut vcx, "s-auto");
+    reveal_and_click(window, &mut vcx, "s-auto");
+    reveal_and_click(window, &mut vcx, "theme-1");
     let chosen = act(window, &mut vcx, |app, _, _| app.data.settings.theme.clone());
     assert_eq!(chosen, crate::ui::themes()[1].name);
     // Turning the dark switch on forces sync off and flips the mode.
     let dark = act(window, &mut vcx, |app, _, _| app.data.settings.dark);
-    click(window, &mut vcx, "s-dark");
+    reveal_and_click(window, &mut vcx, "s-dark");
     assert_ne!(act(window, &mut vcx, |app, _, _| app.data.settings.dark), dark);
     // With sync on, the grid chooses the dark or light slot by the theme's own mode.
-    click(window, &mut vcx, "s-auto");
+    reveal_and_click(window, &mut vcx, "s-auto");
     assert!(act(window, &mut vcx, |app, _, _| app.data.settings.auto_theme));
-    click(window, &mut vcx, "theme-0");
+    reveal_and_click(window, &mut vcx, "theme-0");
     let slot = act(window, &mut vcx, |app, _, _| {
         (
             app.data.settings.dark_theme.clone(),
@@ -115,4 +115,22 @@ fn the_theme_follows_the_system_appearance_only_while_auto_is_on(cx: &mut TestAp
     });
     let pal_after = act(window, &mut vcx, |app, _, _| app.pal.dark);
     assert!(!pal_after, "with auto theme off the system change is ignored");
+}
+
+#[gpui::test]
+fn the_zoom_stepper_scales_the_interface_and_back(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    let rem = |window, vcx: &mut VisualTestContext| act(window, vcx, |_, w, _| f32::from(w.rem_size()));
+    assert!((rem(window, &mut vcx) - 16.).abs() < 1e-3);
+    click(window, &mut vcx, "s-z+");
+    let scale = act(window, &mut vcx, |app, _, _| app.data.settings.ui_scale);
+    assert!((scale - 1.1).abs() < 1e-4, "{scale}");
+    assert!(
+        (rem(window, &mut vcx) - 17.6).abs() < 1e-3,
+        "the window follows the zoom"
+    );
+    click(window, &mut vcx, "s-z-");
+    assert!((rem(window, &mut vcx) - 16.).abs() < 1e-3, "back to 100%");
 }

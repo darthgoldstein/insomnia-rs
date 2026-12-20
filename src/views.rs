@@ -21,6 +21,8 @@ pub use menus::{item_menu, new_request_items, ws_menu};
 
 impl Render for Insomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Interface zoom: gpui sizes every rem-based length from the window's rem size.
+        window.set_rem_size(gpui::px(16.0 * self.data.settings.ui_scale.clamp(0.7, 2.0)));
         let p = self.pal;
         let content = if self.ws().is_some() {
             self.render_workspace(window, cx).into_any_element()

@@ -209,7 +209,20 @@ impl Insomnia {
                             this.refresh_theme(w, cx);
                         })),
                 ))
-                .child(theme_grid(&p, &s, system_dark, cx))
+                .child(stepper_row(
+                    &p,
+                    cx,
+                    "Interface zoom",
+                    "Scales the text and controls",
+                    ("s-z-", "s-z+"),
+                    (
+                        |s| (s.ui_scale * 100.0).round() as u64,
+                        |s, v| s.ui_scale = v as f32 / 100.0,
+                    ),
+                    (10, 70, 200),
+                    ("%", 56.),
+                    (s.ui_scale * 100.0).round() as u64,
+                ))
                 .child(flag_row(
                     &p,
                     cx,
@@ -277,10 +290,11 @@ impl Insomnia {
                     ("", 40.),
                     s.max_redirects as u64,
                 ))
+                .child(theme_grid(&p, &s, system_dark, cx))
                 .child(settings_row(
                     &p,
                     "HTTP proxy",
-                    "Proxy for all requests, e.g. http://localhost:8888",
+                    "e.g. http://localhost:8888 or http://user:pass@host:8888",
                     div().w(px(240.)).child(Input::new(&self.proxy_input)),
                 ))
                 .child(settings_row(

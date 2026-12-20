@@ -456,3 +456,29 @@ fn an_untrusted_https_server_is_refused_unless_this_request_skips_verification()
     );
     server.join().unwrap();
 }
+
+#[test]
+fn a_proxy_address_with_credentials_authenticates_every_request() {
+    let (base, server) = serve(vec![ok("through")]);
+    let mut settings = Settings::default();
+    settings.proxy = base.replacen("http://", "http://user:secret@", 1);
+    let res = send(
+        prepared("http://example.invalid/page".into()),
+        &settings,
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    let seen = server.join().unwrap();
+    assert_eq!(res.status, 200, "{:?}", res.error);
+    assert!(
+        seen.iter().any(|r| {
+            r.lines().any(|l| {
+                let l = l.trim_end();
+                l.to_ascii_lowercase().starts_with("proxy-authorization:") && l.ends_with("Basic dXNlcjpzZWNyZXQ=")
+            })
+        }),
+        "{seen:?}"
+    );
+}
