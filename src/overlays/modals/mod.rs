@@ -84,7 +84,7 @@ impl Insomnia {
                 div()
                     .text_xs()
                     .text_color(p.muted)
-                    .child("A native API client modelled on Insomnia."),
+                    .child("A native API client written in Rust."),
             );
         self.modal_shell("About", 380.0, body, None, cx)
     }

@@ -139,7 +139,7 @@ impl Insomnia {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(fs_xl())
-                    .child("Local Project"),
+                    .child("Local collections"),
             )
             .child(
                 h_flex()
@@ -185,7 +185,7 @@ fn project_sidebar(p: Pal) -> impl IntoElement {
                 .bg(p.hl_xs)
                 .child(div().absolute().left_0().top_0().h_full().w(px(2.)).bg(p.accent))
                 .child(div().text_size(fs_sm()).child("▣"))
-                .child(div().text_size(rem(1.0)).child("Local Project")),
+                .child(div().text_size(rem(1.0)).child("Local collections")),
         )
 }
 
