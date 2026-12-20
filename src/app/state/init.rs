@@ -246,6 +246,7 @@ impl Insomnia {
             env_sel: None,
             env_error: None,
             toast: startup_notice,
+            pill_preview: None,
             toast_gen: 0,
             drag: None,
             subs: vec![],

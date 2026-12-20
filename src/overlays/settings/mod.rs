@@ -172,6 +172,42 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
 }
 
 impl Insomnia {
+    /// One row per plugin file, with a switch that turns it on or off.
+    fn plugin_rows(&self, p: &Pal, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        crate::plugins::load_from(&self.plugin_dir)
+            .into_iter()
+            .enumerate()
+            .map(|(i, (name, _))| {
+                let on = !self.data.settings.disabled_plugins.contains(&name);
+                let file = name.clone();
+                let desc = if on {
+                    "Enabled"
+                } else {
+                    "Off: requests and tags do not run it"
+                };
+                settings_row(
+                    p,
+                    &name,
+                    desc,
+                    switch(("pl-sw", i), on, p)
+                        .debug_selector(move || format!("pl-sw-{i}"))
+                        .on_click(cx.listener(move |this, _, _w, cx| {
+                            let d = &mut this.data.settings.disabled_plugins;
+                            match d.iter().position(|x| x == &file) {
+                                Some(pos) => {
+                                    d.remove(pos);
+                                }
+                                None => d.push(file.clone()),
+                            }
+                            this.data.save();
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+            })
+            .collect()
+    }
+
     pub(super) fn render_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.pal;
         let s = self.data.settings.clone();
@@ -322,6 +358,18 @@ impl Insomnia {
                             )),
                     )
                 })
+                .child(settings_row(
+                    &p,
+                    "Reload plugins",
+                    "Plugin files are read on every request; this reports what is found",
+                    outline_button("pl-reload", "Reload", &p)
+                        .debug_selector(|| "pl-reload".into())
+                        .on_click(cx.listener(|this, _, _w, cx| {
+                            let n = crate::plugins::load_from(&this.plugin_dir).len();
+                            this.toast(format!("{n} plugin file(s) loaded; the next request uses them"), cx);
+                        })),
+                ))
+                .children(self.plugin_rows(&p, cx))
                 .child(settings_row(
                     &p,
                     "User agent",

@@ -44,6 +44,7 @@ mod tabs_ui;
 mod tools;
 mod tools_flows;
 mod tree_flows;
+mod url_pills;
 mod views_ui;
 mod workspace;
 

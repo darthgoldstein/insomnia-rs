@@ -50,6 +50,7 @@ impl Insomnia {
             .size_full()
             .bg(p.panel)
             .child(url_bar)
+            .children(self.pill_preview_line(p))
             .child(tabs)
             .child(div().flex_1().min_h_0().child(content))
             .children(popup)
@@ -101,16 +102,61 @@ impl Insomnia {
                         cx.stop_propagation();
                         cx.notify();
                     }))
-                    .child(Input::new(&self.url).appearance(false).token(move |ctx, _w, _cx| {
-                        let t = gpui_component::input::InputToken::new(ctx);
-                        if ctx.token().id().as_ref() == "missing" {
-                            t.bg(danger_bg).text_color(danger_fg).border_color(danger_fg)
-                        } else {
-                            t.bg(pill_bg).text_color(pill_fg)
-                        }
-                    })),
+                    .child(
+                        div().flex_1().min_w_0().debug_selector(|| "url-field".into()).child(
+                            Input::new(&self.url)
+                                .appearance(false)
+                                .token(move |ctx, _w, _cx| {
+                                    let t = gpui_component::input::InputToken::new(ctx);
+                                    if ctx.token().id().as_ref() == "missing" {
+                                        t.bg(danger_bg).text_color(danger_fg).border_color(danger_fg)
+                                    } else {
+                                        t.bg(pill_bg).text_color(pill_fg)
+                                    }
+                                })
+                                // A click selects the pill's text, so typing replaces it.
+                                .on_token_click({
+                                    let url = self.url.clone();
+                                    move |ev, window, cx| {
+                                        let range = ev.range();
+                                        url.update(cx, |s, cx| s.set_selected_range(range, cx));
+                                        let focus = url.read(cx).focus_handle(cx);
+                                        window.focus(&focus, cx);
+                                    }
+                                })
+                                // Hovering a pill shows what it resolves to under the URL bar.
+                                .on_token_hover({
+                                    let me = cx.entity().downgrade();
+                                    move |ev, _window, cx| {
+                                        let hovered = ev.is_hovered();
+                                        let raw = ev.token().text().to_string();
+                                        let missing = ev.token().id().as_ref() == "missing";
+                                        let _ = me.update(cx, |this, cx| {
+                                            let env = this.env_value();
+                                            this.pill_preview =
+                                                hovered.then(|| crate::app::pill_preview_text(&raw, missing, &env));
+                                            cx.notify();
+                                        });
+                                    }
+                                }),
+                        ),
+                    ),
             )
             .child(send_el)
+    }
+
+    /// The pill explanation under the URL bar, while a pill is hovered.
+    fn pill_preview_line(&self, p: Pal) -> Option<impl IntoElement + use<>> {
+        let text = self.pill_preview.clone()?;
+        Some(
+            div()
+                .px(sp(3.))
+                .py(sp(1.))
+                .font_family(MONO)
+                .text_size(fs_sm())
+                .text_color(p.muted)
+                .child(text),
+        )
     }
 
     fn request_popup(

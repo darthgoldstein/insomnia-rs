@@ -134,3 +134,62 @@ fn the_zoom_stepper_scales_the_interface_and_back(cx: &mut TestAppContext) {
     click(window, &mut vcx, "s-z-");
     assert!((rem(window, &mut vcx) - 16.).abs() < 1e-3, "back to 100%");
 }
+
+#[gpui::test]
+fn a_plugin_file_can_be_switched_off_and_on_and_reload_reports_the_count(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let name = format!("switch-test-{}.js", std::process::id());
+    let dir = act(window, &mut vcx, |app, _, _| app.plugin_dir.clone());
+    std::fs::create_dir_all(&dir).expect("plugin folder");
+    std::fs::write(dir.join(&name), "// a plugin for the switch test").expect("write plugin");
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+
+    let idx = crate::plugins::load_from(&dir)
+        .iter()
+        .position(|(n, _)| n == &name)
+        .expect("the plugin is listed");
+    let sel: &'static str = Box::leak(format!("pl-sw-{idx}").into_boxed_str());
+    reveal_and_click(window, &mut vcx, sel);
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .data
+        .settings
+        .disabled_plugins
+        .contains(&name)));
+    let runs = act(window, &mut vcx, {
+        let name = name.clone();
+        move |app, _, _| {
+            crate::plugins::without_disabled(
+                crate::plugins::load_from(&app.plugin_dir),
+                &app.data.settings.disabled_plugins,
+            )
+            .iter()
+            .any(|(n, _)| n == &name)
+        }
+    });
+    assert!(!runs, "a switched-off plugin is not run");
+
+    eprintln!(
+        "DBGPRE reload={:?} body={:?} modal={:?}",
+        vcx.debug_bounds("pl-reload"),
+        vcx.debug_bounds("settings-body"),
+        act(window, &mut vcx, |app, _, _| app.modal.is_some())
+    );
+    reveal_and_click(window, &mut vcx, "pl-reload");
+    eprintln!(
+        "DBGRL bounds={:?} body={:?} toast={:?}",
+        vcx.debug_bounds("pl-reload"),
+        vcx.debug_bounds("settings-body"),
+        act(window, &mut vcx, |app, _, _| app.toast.clone())
+    );
+    let toast = act(window, &mut vcx, |app, _, _| app.toast.clone()).unwrap_or_default();
+    assert!(toast.contains("plugin file(s) loaded"), "{toast}");
+
+    reveal_and_click(window, &mut vcx, sel);
+    assert!(!act(window, &mut vcx, |app, _, _| app
+        .data
+        .settings
+        .disabled_plugins
+        .contains(&name)));
+    let _ = std::fs::remove_file(dir.join(&name));
+}

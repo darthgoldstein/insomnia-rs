@@ -119,6 +119,9 @@ pub(crate) fn eval_var(inner: &str, env: &serde_json::Value) -> Option<String> {
     lookup(env, path)
 }
 
+/// The tags the URL autocomplete offers after `{%`. `response` is evaluated by the chaining code, not here.
+pub const BUILT_IN_TAGS: &[&str] = &["uuid", "now", "timestamp", "response"];
+
 pub(crate) fn eval_tag(inner: &str) -> Option<String> {
     let name = inner.split_whitespace().next()?;
     match name {

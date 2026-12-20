@@ -31,7 +31,10 @@ impl Insomnia {
         let Some(mut r) = self.ws().and_then(|w| w.effective_request(&id)) else {
             return;
         };
-        let plugin_list = plugins::load_from(&self.plugin_dir);
+        let plugin_list = plugins::without_disabled(
+            plugins::load_from(&self.plugin_dir),
+            &self.data.settings.disabled_plugins,
+        );
         let env_here = self.env_value_for(Some(&id));
         self.resolve_tags(&mut r, &plugin_list, &env_here);
         if r.url.trim().is_empty() {

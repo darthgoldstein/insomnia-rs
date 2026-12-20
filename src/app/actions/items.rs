@@ -16,6 +16,12 @@ impl Insomnia {
                 self.data.save();
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
+            MenuAction::OpenRunner => {
+                self.modal = Some(Modal::Runner);
+                self.run_all(window, cx);
+            }
+            MenuAction::OpenMock => self.open_mock(window, cx),
+            MenuAction::OpenCerts => self.open_certs(window, cx),
             MenuAction::ItemSettings(id) => self.modal = Some(Modal::RequestSettings(id)),
             MenuAction::FolderSettings(id) => self.open_folder_settings(&id, window, cx),
             MenuAction::ItemRename(id) => {

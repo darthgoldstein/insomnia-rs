@@ -78,10 +78,22 @@ fn the_run_cookie_and_git_buttons_open_their_dialogs(cx: &mut TestAppContext) {
     click(window, &mut vcx, "git");
     assert!(act(window, &mut vcx, |app, _, _| matches!(app.modal, Some(Modal::Git))));
     show_modal(window, &mut vcx, None);
-    click(window, &mut vcx, "run");
+    click_menu(window, &mut vcx, "tools", "Collection Runner");
     assert!(act(window, &mut vcx, |app, _, _| matches!(
         app.modal,
         Some(Modal::Runner)
+    )));
+    show_modal(window, &mut vcx, None);
+    click_menu(window, &mut vcx, "tools", "Mock Server");
+    assert!(act(window, &mut vcx, |app, _, _| matches!(
+        app.modal,
+        Some(Modal::Mock)
+    )));
+    show_modal(window, &mut vcx, None);
+    click_menu(window, &mut vcx, "tools", "Certificates");
+    assert!(act(window, &mut vcx, |app, _, _| matches!(
+        app.modal,
+        Some(Modal::Certs)
     )));
 }
 

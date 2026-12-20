@@ -290,20 +290,39 @@ impl Insomnia {
         let cursor = self.url.read(cx).cursor().min(text.len());
         let before = &text[..cursor];
         let ac = (|| {
-            let start = before.rfind("{{")?;
-            if before[start..].contains("}}") {
+            // The nearer of an unfinished `{{` and `{%` is the one being completed.
+            let (start, tag) = match (before.rfind("{{"), before.rfind("{%")) {
+                (Some(v), Some(t)) if t > v => (t, true),
+                (Some(v), _) => (v, false),
+                (None, Some(t)) => (t, true),
+                (None, None) => return None,
+            };
+            let close = if tag { "%}" } else { "}}" };
+            if before[start..].contains(close) {
                 return None;
             }
             let query = before[start + 2..].trim().trim_start_matches("_.").to_lowercase();
-            let mut all = vec![];
-            env_paths(&self.env_value(), "", 0, &mut all);
-            all.sort();
-            let items: Vec<String> = all
-                .into_iter()
-                .filter(|p| p.trim_start_matches("_.").to_lowercase().contains(&query))
-                .take(8)
-                .collect();
-            (!items.is_empty()).then_some(Autocomplete { items, sel: 0, start })
+            let items: Vec<String> = if tag {
+                crate::model::BUILT_IN_TAGS
+                    .iter()
+                    .filter(|t| t.contains(&query))
+                    .map(|t| t.to_string())
+                    .collect()
+            } else {
+                let mut all = vec![];
+                env_paths(&self.env_value(), "", 0, &mut all);
+                all.sort();
+                all.into_iter()
+                    .filter(|p| p.trim_start_matches("_.").to_lowercase().contains(&query))
+                    .take(8)
+                    .collect()
+            };
+            (!items.is_empty()).then_some(Autocomplete {
+                items,
+                sel: 0,
+                start,
+                tag,
+            })
         })();
         self.ac = ac;
         cx.notify();
@@ -318,8 +337,9 @@ impl Insomnia {
         if ac.start > cursor {
             return;
         }
-        let ins = format!("{{{{ {name} }}}}");
-        let after = text[cursor..].strip_prefix("}}").unwrap_or(&text[cursor..]);
+        let (open, close) = if ac.tag { ("{%", "%}") } else { ("{{", "}}") };
+        let ins = format!("{open} {name} {close}");
+        let after = text[cursor..].strip_prefix(close).unwrap_or(&text[cursor..]);
         let new_text = format!("{}{}{}", &text[..ac.start], ins, after);
         let caret = ac.start + ins.len();
         let units = new_text[..caret].encode_utf16().count() as u32;

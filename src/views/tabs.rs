@@ -211,25 +211,26 @@ impl Insomnia {
                             .on_click(cx.listener(|this, _, w, cx| this.open_git(w, cx))),
                     )
                     .child(
-                        header_button_i("run", Ic::Check, "Run", &p)
-                            .debug_selector(|| "run".into())
-                            .on_click(cx.listener(|this, _, w, cx| {
-                                this.modal = Some(Modal::Runner);
-                                this.run_all(w, cx);
+                        header_button_i("tools", Ic::Gear, "Tools", &p)
+                            .debug_selector(|| "tools".into())
+                            .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                                let mock = if this.mock.is_some() {
+                                    "Mock Server ●"
+                                } else {
+                                    "Mock Server"
+                                };
+                                let items = vec![
+                                    MenuItemDef::new("Collection Runner", MenuAction::OpenRunner),
+                                    MenuItemDef::new(mock, MenuAction::OpenMock),
+                                    MenuItemDef::new("Certificates", MenuAction::OpenCerts),
+                                ];
+                                this.open_menu(
+                                    point(ev.position().x - px(40.), ev.position().y + px(14.)),
+                                    items,
+                                    200.0,
+                                    cx,
+                                );
                             })),
-                    )
-                    .child(
-                        header_button_i(
-                            "mock",
-                            Ic::Cloud,
-                            if self.mock.is_some() { "Mock ●" } else { "Mock" },
-                            &p,
-                        )
-                        .on_click(cx.listener(|this, _, w, cx| this.open_mock(w, cx))),
-                    )
-                    .child(
-                        header_button_i("certs", Ic::Lock, "Certificates", &p)
-                            .on_click(cx.listener(|this, _, w, cx| this.open_certs(w, cx))),
                     )
                     .child(
                         header_button_i(

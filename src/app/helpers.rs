@@ -57,6 +57,17 @@ pub(super) fn pillify(text: &str, env: &serde_json::Value) -> gpui_component::in
     content
 }
 
+/// The line shown under the URL bar while the pointer is over a pill: what it resolves to, or why it is red.
+pub(crate) fn pill_preview_text(raw: &str, missing: bool, env: &serde_json::Value) -> String {
+    if raw.starts_with("{%") {
+        return format!("{raw} is evaluated each time the request is sent");
+    }
+    if missing {
+        return format!("{raw} is not defined in the active environment");
+    }
+    format!("{raw} → {}", interpolate(raw, env))
+}
+
 /// Dotted paths of every leaf/branch in an environment object, as `_.a.b`.
 pub(super) fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
     if let serde_json::Value::Object(m) = v {
@@ -153,6 +164,18 @@ pub(super) fn seed_data(mut data: Data) -> Data {
 #[cfg(test)]
 mod pill_tests {
     use super::{env_paths, pillify};
+
+    #[test]
+    fn the_pill_preview_says_what_a_pill_resolves_to() {
+        use super::pill_preview_text;
+        let env = serde_json::json!({"base": "https://api.test"});
+        assert_eq!(
+            pill_preview_text("{{ _.base }}", false, &env),
+            "{{ _.base }} → https://api.test"
+        );
+        assert!(pill_preview_text("{{ nope }}", true, &env).contains("not defined"));
+        assert!(pill_preview_text("{% uuid %}", false, &env).contains("each time"));
+    }
 
     #[test]
     fn pills_mark_defined_and_missing_variables() {

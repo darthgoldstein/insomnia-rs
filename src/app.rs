@@ -13,8 +13,8 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 mod helpers;
-pub(crate) use helpers::effective_theme;
 use helpers::*;
+pub(crate) use helpers::{effective_theme, pill_preview_text};
 
 actions!(
     insomnia,
@@ -77,6 +77,10 @@ pub enum MenuAction {
     SetOAuthGrant(String),
     SelectEnv(Option<String>),
     EditEnvs,
+    /// Header Tools menu: the collection runner, the mock server and the client certificates.
+    OpenRunner,
+    OpenMock,
+    OpenCerts,
     ItemRename(String),
     ItemSettings(String),
     FolderSettings(String),
@@ -230,8 +234,10 @@ pub struct RunRow {
 pub struct Autocomplete {
     pub items: Vec<String>,
     pub sel: usize,
-    /// byte offset of the `{{` being completed
+    /// byte offset of the `{{` or `{%` being completed
     pub start: usize,
+    /// true when completing a `{% tag %}`, false for a `{{ variable }}`
+    pub tag: bool,
 }
 
 pub struct Insomnia {
@@ -336,6 +342,8 @@ pub struct Insomnia {
     pub env_error: Option<String>,
     pub code_lang: usize,
     pub toast: Option<String>,
+    /// What the URL pill under the pointer resolves to, shown under the URL bar.
+    pub pill_preview: Option<String>,
     pub toast_gen: u64,
     pub drag: Option<Drag>,
 

@@ -43,6 +43,11 @@ mod dir_tests {
     }
 }
 
+/// The plugins that are switched on: `list` without the file names in `disabled`.
+pub fn without_disabled(list: Vec<(String, String)>, disabled: &[String]) -> Vec<(String, String)> {
+    list.into_iter().filter(|(name, _)| !disabled.contains(name)).collect()
+}
+
 /// The plugins in `folder`, as `load` returns them.
 pub fn load_from(folder: &std::path::Path) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::fs::read_dir(folder)

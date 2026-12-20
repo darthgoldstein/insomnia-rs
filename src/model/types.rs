@@ -353,6 +353,9 @@ pub struct Settings {
     /// Keyboard shortcut overrides: action name (such as `SendRequest`) to keystroke (such as `cmd-shift-s`).
     /// An override that does not parse is ignored and the default stays.
     pub shortcuts: std::collections::BTreeMap<String, String>,
+    /// Plugin file names switched off in Preferences → Plugins. Requests and tags do not run them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_plugins: Vec<String>,
     pub git_dir: String,
     pub mock_port: u16,
     pub theme: String,
@@ -381,6 +384,7 @@ impl Default for Settings {
             git_dir: String::new(),
             mock_port: 4010,
             shortcuts: Default::default(),
+            disabled_plugins: Vec::new(),
             theme: String::new(),
             auto_theme: false,
             light_theme: "studio-light".into(),
