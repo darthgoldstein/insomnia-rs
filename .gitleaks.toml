@@ -1,0 +1,21 @@
+# Secret scanning for this repository. The allowlist covers test fixtures only: curl examples and
+# golden files that use placeholder hosts and credentials, and build output under target/.
+title = "insomnia-rs"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and build output; no real credentials are committed"
+paths = [
+  '''^fuzz/corpus/''',
+  '''^target/''',
+  '''^node_modules/''',
+  '''^src/codegen/golden/''',
+]
+regexes = [
+  '''https://a\.test/''',
+  '''api\.test''',
+  '''user:pas@l''',
+  '''user:pw''',
+]

@@ -49,10 +49,6 @@ jobs:
           toolchain: nightly-2026-12-16
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-
       - name: Test
         run: cargo test --locked --target ${{ matrix.target }}
 
@@ -98,9 +94,8 @@ jobs:
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
 
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/*
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --generate-notes --verify-tag

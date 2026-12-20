@@ -152,3 +152,21 @@ jobs:
       # Floor = measured line coverage (99.2%), rounded down. Raise it as coverage grows. Target is 100% (PLAN.md Phase 3).
       # src/main.rs is excluded: its one function starts the GUI and blocks, so no test can run it.
       - run: cargo llvm-cov --locked --ignore-filename-regex 'src/main\.rs$' --fail-under-lines 99 --summary-only
+
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      # Pinned to the version the allowlist in .gitleaks.toml was checked against.
+      - name: Install gitleaks
+        run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - name: Scan the history and the tree
+        run: |
+          bin="$(go env GOPATH)/bin/gitleaks"
+          "$bin" git . --config .gitleaks.toml --no-banner --redact

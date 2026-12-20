@@ -1,43 +1,148 @@
 # insomnia-rs
 
-A native GPUI re-implementation of the Insomnia desktop REST client.
+A native [GPUI](https://www.gpui.rs/) re-implementation of the Insomnia desktop REST client, written in Rust.
+It aims for feature parity with Insomnia, one feature at a time. It is an independent project: it is not affiliated
+with, endorsed by, or sponsored by Kong Inc. or the Insomnia project.
 
-## Run
+> **AI-built.** This code was written by an AI coding agent (Claude, via Claude Code) under human direction. It has not had a
+> security audit and may contain bugs that the tests do not cover. Do not store production secrets in it yet.
+> See [AI usage](docs/ai-usage.md) for what that means and what the build cost.
 
-    cargo run --release
+## Status
 
-(Shaders compile at launch via gpui's `runtime_shaders` feature, so full Xcode is not required.)
+Early and macOS-first. The app builds and tests on Linux, and CI also builds on macOS and Windows. Packaging, signing and
+notarization are not done yet, so there is no installer or `.app` bundle to download.
+
+## Requirements
+
+- **Rust:** the toolchain is pinned in `rust-toolchain.toml` to a dated nightly (gpui needs it). `rustup` installs it on first use.
+- **macOS:** the app is developed on macOS. The minimum macOS version has not been verified yet.
+- **Linux:** needs the system libraries listed in `.github/workflows/ci.yml` (xkbcommon, wayland, xcb, fontconfig, alsa, vulkan).
+- **Xcode:** the full Xcode app is not needed, because shaders compile at launch through gpui's `runtime_shaders` feature.
+
+## How to run
+
+    cargo run            # debug build
+    cargo run --release  # release build
+
+Data is stored in `~/Library/Application Support/insomnia-rs/data.json` on macOS (the platform config directory elsewhere).
+To reset the app, quit it and delete that file. A corrupt file is moved aside as `data.json.corrupt-<time>`, not overwritten.
+
+## How to build
+
+Release builds use thin LTO, one codegen unit and stripped symbols (see `Cargo.toml`). A release build takes several minutes.
+There is no universal binary, `.app` bundle or `.dmg` yet; those are planned (see `PLAN.md`).
+
+## How to test
+
+    cargo test                                     # the full test suite (several hundred tests)
+    cargo fmt --all -- --check
+    cargo clippy --all-targets -- -D warnings
+    cargo llvm-cov --locked --ignore-filename-regex 'src/main\.rs$' --fail-under-lines 99 --summary-only
+    scripts/lint-all.sh                            # every linter the CI runs, including actionlint, typos and gitleaks
+
+Line coverage is gated at 99% (`src/main.rs` is excluded because it only starts the GUI). The tests drive the app headlessly
+through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers for the network paths.
 
 ## Features
 
-- Dashboard, workspaces, folders, drag-and-drop request tree, tabs
-- Request editor: params (with path params), body (JSON/XML/text/form/multipart/GraphQL), auth, headers, docs
-- Response viewer: preview/raw, headers, cookies, console timeline, JSONPath filter, save to Downloads
-- Environments (`{{ _.var }}`, `{% uuid %}`, `{% now %}`), cookie jar
-- Import: Insomnia v4, Postman v2.1, HAR, OpenAPI 3 / Swagger 2 (JSON or YAML), cURL
-- Export Insomnia v4; Generate Client Code for cURL, Python, fetch, axios, Go, PHP, Ruby, wget, HTTPie
-- Auth: Basic, Digest, Bearer, OAuth 2.0 (client credentials / password / authorization code), API key
-- Send menu: Send Now, Send After Delay, Repeat on Interval, Cancel; response history (last 20 per request), image preview
-- Scripts: pre-request and after-response JavaScript (`insomnia.request`, `insomnia.response`, `insomnia.environment`, `insomnia.test`, `insomnia.expect`, `console.log`); `{% response %}` request chaining
-- Tools (pane header): Collection Runner (run every request, with script test results), Mock Server (per-collection routes), WebSocket client, Git Sync (commit / pull / push via the `git` CLI)
-- Collections: CA certificate + host-matched client certificates (PEM)
-- Preferences: all 18 Insomnia themes (+ follow system appearance), redirects, SSL validation, cookies, timeout, proxy / no-proxy, layout
+### Done
+
+- Dashboard, workspaces, folders, a drag-and-drop request tree, and tabs. Open tabs come back when a collection is reopened.
+- Request types: HTTP, GraphQL, WebSocket, and gRPC (unary, server-streaming, client-streaming and bidirectional).
+- Request editor: params (with path params), body (JSON, XML, text, form, multipart, GraphQL, and a binary file body that streams from disk),
+  auth, headers, docs.
+- Auth: Basic, Digest, Bearer, OAuth 2.0 (client credentials, password, authorization code), API key.
+- Response viewer: preview and raw, headers, cookies, a console timeline showing the request as sent and the response body,
+  JSONPath filter, Save Response As…, Copy Response Headers, and image preview. Find in the response (⌘F) steps through matches.
+- Send menu: Send Now, Send After Delay, Repeat on Interval, Cancel; response history (last 20 per request).
+- Environments: `{{ _.var }}`, `{% uuid %}`, `{% now %}`, colours, private environments (kept out of Git sync), sub-environments nested under
+  other environments, and per-folder environments. Secret-looking values are masked in the timeline and the sent body.
+- Quick Open (⌘P): find a request by name or URL. Move a folder or request to another collection.
+- Scripts: pre-request and after-response JavaScript (`insomnia.request`, `insomnia.response`, `insomnia.environment`, `insomnia.test`,
+  `insomnia.expect`, `console.log`), `{% response %}` request chaining, with loop, recursion and 10 s wall-clock limits.
+- Import: Insomnia v4, Postman v2.1, HAR, OpenAPI 3 / Swagger 2 (JSON or YAML), cURL.
+- Export: Insomnia v4. Generate client code for cURL, Python, fetch, axios, Go, PHP, Ruby, wget and HTTPie.
+- Tools (pane header): Collection Runner (with script test results), Mock Server (per-collection routes), WebSocket client,
+  and Git Sync (commit, pull and push through the `git` CLI).
+- WebSocket: text and binary (hex) messages, ping, subprotocols, message history, auto-following log, and a per-request TLS switch.
+- TLS: CA certificate and host-matched client certificates (PEM) per collection. Certificate checking is on by default; a request can turn it off.
+- Preferences: all 18 Insomnia themes (or follow the system appearance), interface zoom (70–200 %), redirects, SSL validation,
+  cookies, timeout, proxy and no-proxy (a proxy address may include `user:pass@`), and layout.
+- Keyboard shortcuts can be overridden in `settings.shortcuts` in `data.json`.
+- JavaScript plugins: drop `*.js` files in `~/Library/Application Support/insomnia-rs/plugins/` (`requestHooks`, `responseHooks`,
+  `templateTags`; no Node `require`).
+
+### Partial
+
+- **Response:** PDF responses are not rendered (there is a save button). Large bodies are held in memory, and only the display is cut at 3 MB.
+- **Shortcuts:** overrides work from the data file, but there is no settings UI for them.
+- **Request order:** kept in the item list, without a test of its own.
+- **TLS:** the per-request switch covers HTTP(S) and WebSocket, but not gRPC. Client certificates only accept PEM.
+- **Settings:** at high zoom, the settings controls can run past the window's right edge.
+
+### Not implemented
+
+- Cloud sync, teams and accounts (these need Insomnia's proprietary backend).
+- A Docker image. This is a GUI app, so none is planned.
+- Packaged installers (`.dmg`, `.deb`, Homebrew, and others). These are in `PLAN.md`.
 
 ## Shortcuts
 
-⌘↵ send · ⌘N new request · ⇧⌘N new folder · ⌘L focus URL · ⌘D duplicate · ⌘\ sidebar · ⌘, preferences · ⇧⌘D dashboard
+⌘↵ send · ⌘N new request · ⇧⌘N new folder · ⌘L focus URL · ⌘D duplicate · ⌘P quick open · ⌘\ sidebar · ⌘, preferences · ⇧⌘D dashboard
 
-## Not implemented
+## Project layout
 
-Cloud sync / teams (needs Insomnia's proprietary backend).
+- `model`: the data model (workspaces, items, environments, settings), template rendering, and storage.
+- `http`: request preparation and sending, cookies, and auth. `http/curl` is the cURL import and export.
+- `io`: importers and the Insomnia exporter.
+- `codegen`: client-code generation.
+- `script`: the JavaScript runtime for pre-request and after-response scripts.
+- `plugins`: user JavaScript plugins.
+- `ws` and `grpc`: WebSocket and gRPC clients.
+- `mock`: the mock server.
+- `ui` and `icons`: design tokens, themes and icons.
+- `app`: application state, actions and the send pipeline.
+- `views` and `overlays`: the panes, tabs, request and response views, dialogs and menus.
+- `bootstrap`, `platform`, `property`: start-up, the OS boundary, and the property helpers.
+- `view_tests`: tests that drive the whole app through gpui's test platform.
+
+## Compatibility
+
+- **Import:** Insomnia v4, Postman v2.1, HAR, OpenAPI 3 and Swagger 2 (JSON or YAML), and cURL. Nested environments, private flags and folder
+  environments survive an Insomnia export and import.
+- **Export:** Insomnia v4 only.
+- **Differences from Insomnia:** no cloud sync or teams; no Node `require` in plugins; PDF responses are not rendered; the scripting API is a
+  subset of Insomnia's `insomnia.*` surface (see `src/script.rs`); the UI is not pixel-identical.
+
+## Security and privacy
+
+- Data stays on your machine in `data.json`. Credentials, cookies and client-certificate paths are stored there in **plain text** for now.
+- The app sends only the requests you send, plus Git operations you start. It writes crash reports to the app directory on panic.
+  Nothing is sent to the project or to a third party by the app itself.
+- Secret-looking environment values (names containing token, secret, password, key or credential) are masked in the timeline and the
+  sent body. This is a name-based heuristic.
+- Certificate checking is on by default. Turning it off for a request accepts any certificate for that request only, and the timeline says so.
+- To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Contributing, license and credits
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers the checks to run and the rules for AI-assisted contributions.
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+
+Acknowledgements: [GPUI](https://www.gpui.rs/) and [gpui-component](https://github.com/longbridge/gpui-component), FontAwesome Free (bundled icon font),
+`reqwest`, `tonic`, `boa`, `tungstenite` and `rustls`. Third-party licences are listed in `NOTICE` once it exists (tracked in `PLAN.md`).
+
+## AI usage
+
+This project was built with an AI coding agent. [docs/ai-usage.md](docs/ai-usage.md) describes the roles and lists the
+resource figures, which are not yet recorded in full.
 
 ## Also included
 
-- URL field: `{{ var }}` / `{% tag %}` render as pills (red when the variable is undefined) and typing `{{` offers the environment's variables (↑↓ Enter/Tab to accept, Esc to dismiss).
-- WebSocket and gRPC are real request types (sidebar "+" → WebSocket Request / gRPC Request; tabs, history-free message log, Proto tab with method picker; unary + server-streaming), exported/imported with the collection. Also: Mock server, Collection runner, Git sync (via the `git` CLI), client certificates.
-- JS plugins: drop `*.js` files in `~/Library/Application Support/insomnia-rs/plugins/` (`requestHooks`, `responseHooks`, `templateTags`; no Node `require`). Preferences → Plugins has "Add example".
-
-Data lives in `~/Library/Application Support/insomnia-rs/data.json`.
+- URL field: `{{ var }}` and `{% tag %}` render as pills (red when the variable is undefined). Typing `{{` offers the environment's
+  variables (↑↓ Enter or Tab to accept, Esc to dismiss).
 
 ## Keeping up with upstream Insomnia (automation — planned, not built yet)
 
