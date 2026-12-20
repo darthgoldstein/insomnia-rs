@@ -253,7 +253,8 @@ fn a_clicked_switch_leaves_something_focused_and_still_toggles(cx: &mut TestAppC
     frame(window, &mut vcx);
     let before = act(window, &mut vcx, |app, _, _| app.data.settings.follow_redirects);
     reveal_and_click(window, &mut vcx, "s-redir");
-    assert!(act(window, &mut vcx, |_, w, cx| w.focused(cx).is_some()));
+    let on_body = act(window, &mut vcx, |app, w, cx| w.focused(cx) == Some(app.focus.clone()));
+    assert!(!on_body, "the click focuses the switch, not the Preferences body");
     let after = act(window, &mut vcx, |app, _, _| app.data.settings.follow_redirects);
     assert_ne!(before, after);
 }
