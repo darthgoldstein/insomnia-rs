@@ -245,3 +245,41 @@ fn a_huge_response_body_is_cut_short_in_the_console(cx: &mut TestAppContext) {
     click(window, &mut vcx, "console-full");
     assert!(act(window, &mut vcx, |app, _, _| app.console_full));
 }
+
+#[gpui::test]
+fn find_in_the_response_steps_through_the_matches(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![ok_reply("foo bar foo baz foo")]);
+    let id = new_request(window, &mut vcx, "Find", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    let label = act(window, &mut vcx, |app, _w, cx| {
+        app.resp_view.update(cx, |s, cx| {
+            s.open_search(false, cx);
+            s.set_search_query("foo", true, cx);
+            s.next_search_match(cx);
+            s.search_session().matcher.label()
+        })
+    });
+    assert_eq!(label, "2/3");
+}
+
+#[gpui::test]
+fn the_verify_switch_is_offered_for_an_http_request_too(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Secure", ReqProto::Http);
+    act(window, &mut vcx, {
+        let id = id.clone();
+        move |app, window, cx| app.run_action(crate::app::MenuAction::ItemSettings(id), window, cx)
+    });
+    frame(window, &mut vcx);
+    click(window, &mut vcx, "rq-verify");
+    let verify = act(window, &mut vcx, move |app, _, _| {
+        app.ws()
+            .and_then(|w| w.item(&id))
+            .and_then(|i| i.req())
+            .map(|r| r.verify_tls)
+    });
+    assert_eq!(verify, Some(false));
+}

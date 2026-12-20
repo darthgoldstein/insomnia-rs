@@ -224,9 +224,9 @@ pub struct RequestData {
     /// gRPC: selected method, e.g. "/pkg.Service/Method"
     #[serde(default)]
     pub grpc_method: String,
-    /// WebSocket, `wss://` only: check the server certificate (on by default). Off accepts any certificate.
-    #[serde(default = "yes")]
-    pub ws_verify_tls: bool,
+    /// HTTP and WebSocket: check the server certificate (on by default). Off accepts any certificate for this request.
+    #[serde(default = "yes", alias = "ws_verify_tls")]
+    pub verify_tls: bool,
 }
 
 impl RequestData {
@@ -265,7 +265,7 @@ impl Default for RequestData {
             proto: ReqProto::Http,
             grpc_proto: String::new(),
             grpc_method: String::new(),
-            ws_verify_tls: true,
+            verify_tls: true,
         }
     }
 }

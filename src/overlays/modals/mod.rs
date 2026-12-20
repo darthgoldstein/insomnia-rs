@@ -241,19 +241,19 @@ impl Insomnia {
                     .on_click(cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, field, cx))),
             ));
         }
-        if r.proto == ReqProto::Ws {
+        if r.proto != ReqProto::Grpc {
             let rid = id.to_string();
-            body =
-                body.child(settings::settings_row(
-                    &p,
-                    "Verify TLS certificate",
-                    "Check wss:// server certificates (off accepts any).",
-                    switch("rq-verify", r.ws_verify_tls, &p)
-                        .debug_selector(|| "rq-verify".into())
-                        .on_click(cx.listener(move |this, _, _w, cx| {
-                            this.toggle_request_flag(&rid, |r| &mut r.ws_verify_tls, cx)
-                        })),
-                ));
+            let what = if r.proto == ReqProto::Ws { "wss://" } else { "https://" };
+            body = body.child(settings::settings_row(
+                &p,
+                "Verify TLS certificate",
+                &format!("Check {what} server certificates (off accepts any)."),
+                switch("rq-verify", r.verify_tls, &p)
+                    .debug_selector(|| "rq-verify".into())
+                    .on_click(
+                        cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, |r| &mut r.verify_tls, cx)),
+                    ),
+            ));
         }
         self.modal_shell("Request settings", 460.0, body, None, cx)
     }

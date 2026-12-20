@@ -319,6 +319,7 @@ fn missing_certificates_are_reported_not_fatal() {
     let tls = Tls {
         ca: "/no/such/ca.pem".into(),
         client: Some(("/no/such/cert.pem".into(), "/no/such/key.pem".into())),
+        skip_verify: false,
     };
     let res = send(
         prepared("http://127.0.0.1:1/".into()),

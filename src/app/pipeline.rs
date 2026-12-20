@@ -57,6 +57,7 @@ pub fn response_snapshot(res: &Response) -> Value {
 pub fn tls_for(ws: Option<&Workspace>, url: &str) -> Tls {
     let host = http::host_of(url);
     Tls {
+        skip_verify: false,
         ca: ws.map(|w| w.ca_cert.clone()).unwrap_or_default(),
         client: ws.and_then(|w| {
             w.client_certs

@@ -18,6 +18,7 @@ fn an_unreadable_ca_file_is_reported_and_the_request_still_goes() {
     let tls = Tls {
         ca: "/definitely/not/here/ca.pem".into(),
         client: None,
+        skip_verify: false,
     };
     let res = send(
         prepared(base),
@@ -46,6 +47,7 @@ fn a_valid_ca_certificate_is_trusted_and_named_in_the_timeline() {
     let tls = Tls {
         ca: ca.to_string_lossy().into_owned(),
         client: None,
+        skip_verify: false,
     };
     let res = send(
         prepared(base),
@@ -71,6 +73,7 @@ fn client_certificates_load_from_matching_files_and_fail_cleanly_otherwise() {
 
     let (base, server) = serve(vec![ok("id")]);
     let good = Tls {
+        skip_verify: false,
         ca: String::new(),
         client: Some((
             crt.to_string_lossy().into_owned(),
@@ -91,6 +94,7 @@ fn client_certificates_load_from_matching_files_and_fail_cleanly_otherwise() {
     let missing = Tls {
         ca: String::new(),
         client: Some(("/nope/crt.pem".into(), "/nope/key.pem".into())),
+        skip_verify: false,
     };
     let res = send(
         prepared("http://127.0.0.1:1/x".into()),
@@ -372,4 +376,83 @@ fn a_proxy_without_exceptions_is_used_for_every_host() {
         "{:?}",
         res.timeline
     );
+}
+
+/// A one-request HTTPS server on 127.0.0.1 with a self-signed certificate that is not in any trust store.
+#[allow(deprecated)] // the ring provider; no post-quantum key exchange is needed for a local test server
+fn serve_https_once(body: &'static str) -> (String, std::thread::JoinHandle<()>) {
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+    use std::io::{Read, Write};
+    let key = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()]).expect("cert");
+    let cert = CertificateDer::from(key.cert.der().to_vec());
+    let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.signing_key.serialize_der()));
+    let config =
+        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], private)
+            .expect("server config");
+    let config = std::sync::Arc::new(config);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    let handle = std::thread::spawn(move || {
+        let Ok((sock, _)) = listener.accept() else { return };
+        let _ = sock.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+        let Ok(conn) = rustls::ServerConnection::new(config) else {
+            return;
+        };
+        let mut stream = rustls::StreamOwned::new(conn, sock);
+        let mut buf = [0u8; 4096];
+        let mut seen = Vec::new();
+        while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+            match stream.read(&mut buf) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => seen.extend_from_slice(&buf[..n]),
+            }
+        }
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let _ = stream.flush();
+    });
+    (format!("https://127.0.0.1:{port}/"), handle)
+}
+
+#[test]
+fn an_untrusted_https_server_is_refused_unless_this_request_skips_verification() {
+    let (base, server) = serve_https_once("secret");
+    let res = send(
+        prepared(base),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    assert!(res.error.is_some(), "verification is on by default: {:?}", res.timeline);
+    server.join().unwrap();
+
+    let (base, server) = serve_https_once("secret");
+    let res = send(
+        prepared(base),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls {
+            skip_verify: true,
+            ..Tls::default()
+        },
+        &Recorder::default(),
+    );
+    assert!(res.error.is_none(), "{:?}", res.error);
+    assert_eq!(res.status, 200);
+    assert!(
+        timeline_has(&res, "Server certificate is not verified for this request"),
+        "{:?}",
+        res.timeline
+    );
+    server.join().unwrap();
 }

@@ -477,7 +477,7 @@ fn the_websocket_verify_switch_is_offered_in_its_request_settings(cx: &mut TestA
         app.ws()
             .and_then(|w| w.item(&id))
             .and_then(|i| i.req())
-            .map(|r| r.ws_verify_tls)
+            .map(|r| r.verify_tls)
     });
     assert_eq!(verify, Some(false));
 }

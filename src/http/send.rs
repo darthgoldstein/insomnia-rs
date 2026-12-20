@@ -29,6 +29,9 @@ pub fn send(
         ),
     ));
 
+    if tls.skip_verify {
+        tl.push(('*', "Server certificate is not verified for this request".into()));
+    }
     let mut builder = reqwest::blocking::Client::builder();
     if !settings.proxy.trim().is_empty() {
         match reqwest::Proxy::all(settings.proxy.trim()) {
@@ -77,7 +80,7 @@ pub fn send(
     }
     let client = builder
         .timeout(Duration::from_secs(settings.timeout_secs.max(1)))
-        .danger_accept_invalid_certs(!settings.validate_ssl)
+        .danger_accept_invalid_certs(!settings.validate_ssl || tls.skip_verify)
         .redirect(if follow && settings.follow_redirects {
             reqwest::redirect::Policy::limited(settings.max_redirects)
         } else {

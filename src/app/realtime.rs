@@ -41,7 +41,7 @@ impl Insomnia {
             .collect();
         let tls = crate::ws::TlsOptions {
             ca: self.ws().map(|w| w.ca_cert.clone()).unwrap_or_default(),
-            verify: r.ws_verify_tls,
+            verify: r.verify_tls,
         };
         self.ws_conns
             .insert(id.clone(), crate::ws::WsConn::connect(url, headers, tls));

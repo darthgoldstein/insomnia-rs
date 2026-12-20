@@ -56,7 +56,8 @@ impl Insomnia {
         settings.store_cookies &= r.store_cookies;
         let jar = self.data.cookies.clone();
         let follow = r.follow_redirects;
-        let tls = tls_for(self.ws(), &prepared.url);
+        let mut tls = tls_for(self.ws(), &prepared.url);
+        tls.skip_verify = !r.verify_tls;
         self.sending.insert(id.clone());
         let generation = self.send_gen.entry(id.clone()).or_insert(0);
         *generation += 1;
