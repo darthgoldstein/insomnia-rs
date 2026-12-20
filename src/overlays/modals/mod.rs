@@ -255,6 +255,7 @@ impl Insomnia {
                 "Verify TLS certificate",
                 &format!("Check {what} server certificates (off accepts any)."),
                 switch("rq-verify", r.verify_tls, &p, window, cx)
+                    .aria_label("Verify server certificates")
                     .debug_selector(|| "rq-verify".into())
                     .on_click(
                         cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, |r| &mut r.verify_tls, cx)),

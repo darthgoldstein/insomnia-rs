@@ -108,6 +108,7 @@ fn flag_row(
         title,
         desc,
         switch(id, on, p, window, cx)
+            .aria_label(title.to_string())
             .debug_selector(move || id.to_string())
             .on_click(cx.listener(move |this, _, _w, cx| {
                 let f = field(&mut this.data.settings);
@@ -249,6 +250,7 @@ impl Insomnia {
                     &name,
                     desc,
                     switch(("pl-sw", i), on, p, window, cx)
+                        .aria_label("Plugin enabled")
                         .debug_selector(move || format!("pl-sw-{i}"))
                         .on_click(cx.listener(move |this, _, _w, cx| {
                             let d = &mut this.data.settings.disabled_plugins;
@@ -304,6 +306,7 @@ impl Insomnia {
                     "Dark theme",
                     "Use the dark colour scheme",
                     switch("s-dark", p.dark, &p, window, cx)
+                        .aria_label("Dark theme")
                         .debug_selector(|| "s-dark".into())
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.data.settings.auto_theme = false;
@@ -316,6 +319,7 @@ impl Insomnia {
                     "Sync with system appearance",
                     "Use the light/dark theme below to match macOS",
                     switch("s-auto", s.auto_theme, &p, window, cx)
+                        .aria_label("Sync with system appearance")
                         .debug_selector(|| "s-auto".into())
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.data.settings.auto_theme = !this.data.settings.auto_theme;

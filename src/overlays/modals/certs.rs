@@ -46,6 +46,7 @@ impl Insomnia {
                     .border_color(p.border.opacity(0.5))
                     .child(
                         switch(SharedString::from(format!("ct-{}", c.id)), c.enabled, &p, window, cx)
+                            .aria_label("Certificate enabled")
                             .debug_selector({
                                 let id = c.id.clone();
                                 move || format!("ct-{id}")

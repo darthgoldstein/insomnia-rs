@@ -254,6 +254,7 @@ impl Insomnia {
                     )
                     .child(
                         switch("env-private", private, p, window, cx)
+                            .aria_label("Private environment")
                             .debug_selector(|| "env-private".into())
                             .on_click(cx.listener(move |this, _, _w, cx| this.toggle_env_private(&id, cx))),
                     ),

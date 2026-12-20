@@ -82,6 +82,7 @@ impl Insomnia {
                     .border_color(p.border.opacity(0.5))
                     .child(
                         switch(SharedString::from(format!("mr-{}", r.id)), r.enabled, &p, window, cx)
+                            .aria_label("Route enabled")
                             .debug_selector({
                                 let id = r.id.clone();
                                 move || format!("mr-{id}")
