@@ -12,6 +12,21 @@ pub const TITLE: &str = "insomnia-rs";
 
 /// The keystroke an action uses: the saved override when it parses, otherwise the default. The override is
 /// leaked once so that gpui can hold it for the life of the app; a few short strings at startup.
+/// Every rebindable shortcut: (override name in the data file, default key, label shown in Preferences).
+pub const SHORTCUTS: &[(&str, &str, &str)] = &[
+    ("SendRequest", "cmd-enter", "Send request"),
+    ("NewRequest", "cmd-n", "New request"),
+    ("NewFolder", "cmd-shift-n", "New folder"),
+    ("FocusUrl", "cmd-l", "Focus the URL bar"),
+    ("OpenSettings", "cmd-,", "Preferences"),
+    ("ToggleSidebar", "cmd-\\", "Show or hide the sidebar"),
+    ("DuplicateRequest", "cmd-d", "Duplicate request"),
+    ("CloseOverlay", "escape", "Close a dialog"),
+    ("GoDashboard", "cmd-shift-d", "Dashboard"),
+    ("QuickOpen", "cmd-p", "Quick open"),
+    ("Quit", "cmd-q", "Quit"),
+];
+
 pub fn shortcut(name: &str, default: &'static str, overrides: &BTreeMap<String, String>) -> &'static str {
     let Some(key) = overrides.get(name) else { return default };
     if key.trim().is_empty() || Keystroke::parse_with_os(key.trim(), host_os()).is_err() {
@@ -276,10 +291,21 @@ mod screenshots {
 #[cfg(test)]
 mod tests {
     use super::{
-        TITLE, capture_path, captures_frame, crash_report, install_crash_log, is_icon_font_name, key_bindings,
-        log_icon_fonts, menus, scene_settle_ms, scenes_from_env, start, titlebar, write_crash_report,
+        SHORTCUTS, TITLE, capture_path, captures_frame, crash_report, install_crash_log, is_icon_font_name,
+        key_bindings, log_icon_fonts, menus, scene_settle_ms, scenes_from_env, shortcut, start, titlebar,
+        write_crash_report,
     };
     use gpui::TestAppContext;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn the_shortcut_table_lists_every_binding_with_its_default() {
+        let none = BTreeMap::new();
+        assert_eq!(key_bindings(&none).len(), SHORTCUTS.len());
+        for (name, default, _) in SHORTCUTS {
+            assert_eq!(shortcut(name, default, &none), *default, "{name}");
+        }
+    }
 
     #[test]
     fn eleven_key_bindings_are_registered() {

@@ -40,6 +40,38 @@ pub(in crate::overlays) fn settings_row(p: &Pal, title: &str, desc: &str, contro
         .child(control)
 }
 
+/// Read-only rows for the keyboard shortcuts. Each shows the key in effect; a saved override
+/// (in the data file, under the shortcut's name) takes effect the next time the app starts.
+fn shortcut_rows(p: &Pal, s: &Settings) -> Vec<AnyElement> {
+    crate::bootstrap::SHORTCUTS
+        .iter()
+        .map(|(name, default, label)| {
+            let key = s
+                .shortcuts
+                .get(*name)
+                .map(|k| k.trim())
+                .filter(|k| !k.is_empty())
+                .unwrap_or(default);
+            let note = if key == *default {
+                format!("Default · override name {name}")
+            } else {
+                format!("Changed in data file · default {default} · override name {name}")
+            };
+            settings_row(
+                p,
+                label,
+                &format!("{note} (applies after restart)"),
+                div()
+                    .text_xs()
+                    .font_family("Menlo")
+                    .text_color(p.muted)
+                    .child(key.to_string()),
+            )
+            .into_any_element()
+        })
+        .collect()
+}
+
 /// A settings row whose control is an on/off switch for one boolean setting.
 fn flag_row(
     p: &Pal,
@@ -376,6 +408,7 @@ impl Insomnia {
                         })),
                 ))
                 .children(self.plugin_rows(&p, cx))
+                .children(shortcut_rows(&p, &s))
                 .child(settings_row(
                     &p,
                     "User agent",
