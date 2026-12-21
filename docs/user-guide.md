@@ -1,0 +1,76 @@
+# User guide
+
+This guide covers the basics: first steps, environments and templates, importing and exporting, and keyboard
+shortcuts. Plugins are described in [plugins.md](plugins.md).
+
+## Quick start
+
+1. Start the app. The dashboard lists your collections. Create one from the dashboard, or import one with the
+   dashboard's **Import** button (see [Import and export](#import-and-export)).
+2. Open a collection and create a request with `cmd-n`.
+3. Type the URL in the URL bar, choose the method, and press **Send** (`cmd-enter`).
+4. The response appears in the response pane. Its Headers, Console and Timeline tabs show what was sent and
+   received.
+
+Requests can be duplicated (`cmd-d`), organised into folders (`cmd-shift-n`), and searched with quick open
+(`cmd-p`), which matches request names and URLs.
+
+## Where your data is stored
+
+The app keeps everything in one data file, `data.json`, in its own folder:
+
+- macOS: `~/Library/Application Support/insomnia-rs/`
+- Linux: `~/.config/insomnia-rs/`
+- Windows: the roaming application data folder, under `insomnia-rs`.
+
+Nothing is sent anywhere except the requests you send.
+
+## Environments and templates
+
+Values that change between setups (base URLs, tokens) belong in an environment. Put a variable in a URL,
+header or body as `{{ name }}`; the app replaces it with the value from the active environment.
+
+- Environments can be nested: a sub-environment inherits from its parent and overrides some values.
+- A private environment is marked as private in an Insomnia export (`isPrivate`); it is still exported.
+- A variable that has no value is shown as missing in the URL bar, so a typo is visible.
+
+Built-in template tags are written `{% name %}`: `uuid`, `now`, `timestamp` and `response`.
+
+Plugins can add more tags (see [plugins.md](plugins.md)). Typing `{%` offers the tag names.
+
+## Import and export
+
+**Import** (the dashboard's Import button, or the clipboard) reads:
+
+- Insomnia export files (v4), including environments and folders
+- Postman collections (v2.1)
+- HAR files exported from a browser's network panel
+- OpenAPI and Swagger documents (JSON)
+- a `curl` command, which becomes one request
+
+Imports that fail say why. A file that is none of these formats is refused rather than guessed at.
+
+**Export** writes the current collection as an Insomnia v4 export file, so it can be imported back or into
+Insomnia.
+
+## Keyboard shortcuts
+
+| Action | Default | Name in `data.json` |
+| --- | --- | --- |
+| Send request | `cmd-enter` | `SendRequest` |
+| New request | `cmd-n` | `NewRequest` |
+| New folder | `cmd-shift-n` | `NewFolder` |
+| Focus the URL bar | `cmd-l` | `FocusUrl` |
+| Preferences | `cmd-,` | `OpenSettings` |
+| Show or hide the sidebar | `cmd-\` | `ToggleSidebar` |
+| Duplicate request | `cmd-d` | `DuplicateRequest` |
+| Close a dialog | `escape` | `CloseOverlay` |
+| Dashboard | `cmd-shift-d` | `GoDashboard` |
+| Quick open | `cmd-p` | `QuickOpen` |
+| Quit | `cmd-q` | `Quit` |
+
+Change a shortcut in Preferences → Keyboard shortcuts: choose **Change**, press the new keys, and press
+Escape to cancel. Changes take effect after you restart the app. A shortcut that does not parse is ignored and
+the default is used.
+
+`cmd` is the Command key on macOS and the Super key on Linux and Windows.
