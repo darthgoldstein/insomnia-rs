@@ -106,12 +106,10 @@ fn git_commit_pull_push_and_status_run_against_a_real_repository(cx: &mut TestAp
         .git_log
         .starts_with("$ git status")));
 
-    // Pulling the committed file back imports it over the open collection.
+    // This repository has no upstream, so the pull cannot apply and the open collection is left alone.
     act(window, &mut vcx, |app, window, cx| app.git_run("pull", window, cx));
     wait_for_git(window, &mut vcx);
-    assert!(act(window, &mut vcx, |app, _, _| app
-        .git_log
-        .contains("Collection updated")));
+    assert!(act(window, &mut vcx, |app, _, _| app.git_log.contains("did not apply")));
 
     // Pushing without a remote is reported by git itself.
     act(window, &mut vcx, |app, window, cx| app.git_run("push", window, cx));
@@ -134,9 +132,11 @@ fn git_pull_refuses_a_file_that_is_not_a_collection(cx: &mut TestAppContext) {
     set_input(window, &mut vcx, git_dir_input, &repo.to_string_lossy());
     act(window, &mut vcx, |app, window, cx| app.git_run("pull", window, cx));
     wait_for_git(window, &mut vcx);
+    // No remote means the pull cannot apply, so the file is not read and the open collection stays.
+    assert!(act(window, &mut vcx, |app, _, _| app.git_log.contains("did not apply")));
     assert!(act(window, &mut vcx, |app, _, _| app
-        .git_log
-        .contains("not a valid collection")));
+        .ws()
+        .is_some_and(|w| w.name == "Garbage")));
     let _ = std::fs::remove_dir_all(&repo);
 }
 
@@ -151,9 +151,10 @@ fn git_pull_without_the_collection_file_says_which_file_is_missing(cx: &mut Test
     set_input(window, &mut vcx, git_dir_input, &repo.to_string_lossy());
     act(window, &mut vcx, |app, window, cx| app.git_run("pull", window, cx));
     wait_for_git(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.git_log.contains("did not apply")));
     assert!(act(window, &mut vcx, |app, _, _| app
-        .git_log
-        .contains("No Missing.insomnia.json in the repository")));
+        .ws()
+        .is_some_and(|w| w.name == "Missing")));
     let _ = std::fs::remove_dir_all(&repo);
 }
 

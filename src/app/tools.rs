@@ -46,7 +46,32 @@ impl Insomnia {
                             (log, None)
                         }
                         "pull" => {
-                            log += &git(&["pull", "--ff-only"]);
+                            let pulled = host.run("git", &["pull", "--ff-only"], std::path::Path::new(&dir));
+                            let applied = matches!(&pulled, Ok(o) if o.success);
+                            match &pulled {
+                                Ok(o) => log += &format!("$ git pull --ff-only\n{}{}", o.stdout, o.stderr),
+                                Err(e) => log += &format!("$ git pull --ff-only\n{e}\n"),
+                            }
+                            if !applied {
+                                // Nothing was merged, so the open collection stays as it is. Name the conflicting
+                                // files when git reports any; otherwise the pull output above says why it stopped.
+                                let conflicts = match host.run("git", &["status", "--porcelain"], std::path::Path::new(&dir)) {
+                                    Ok(o) => conflicted_files(&o.stdout),
+                                    Err(_) => vec![],
+                                };
+                                let diverged = log.contains("fast-forward") || log.contains("diverg");
+                                let note = if !conflicts.is_empty() {
+                                    format!(
+                                        "The pull stopped with conflicts in: {}. Your collection was not changed. Resolve the files in the repository, then pull again.",
+                                        conflicts.join(", ")
+                                    )
+                                } else if diverged {
+                                    "The branch has diverged from its remote, so the pull did not apply. Your collection was not changed. Merge or rebase in the repository, then pull again.".to_string()
+                                } else {
+                                    "The pull did not apply. Your collection was not changed.".to_string()
+                                };
+                                return (format!("{log}\n{note}"), None);
+                            }
                             match std::fs::read_to_string(&path) {
                                 Ok(t) => (log, Some(t)),
                                 Err(e) => (format!("{log}\nNo {file} in the repository: {e}"), None),
@@ -199,5 +224,31 @@ impl Insomnia {
         let curl = http::to_curl(&http::prepare(&r, &env));
         cx.write_to_clipboard(ClipboardItem::new_string(curl));
         self.toast("Copied as cURL", cx);
+    }
+}
+
+/// The files git reports as unmerged in `git status --porcelain` output. Unmerged pairs are `UU`, `AA`, `DD`,
+/// `AU`, `UA`, `DU` and `UD`.
+pub(crate) fn conflicted_files(porcelain: &str) -> Vec<String> {
+    porcelain
+        .lines()
+        .filter(|line| line.len() > 3 && matches!(line.get(..2), Some("UU" | "AA" | "DD" | "AU" | "UA" | "DU" | "UD")))
+        .map(|line| line[3..].trim().trim_matches('"').to_string())
+        .collect()
+}
+
+#[cfg(test)]
+mod conflict_tests {
+    use super::conflicted_files;
+
+    #[test]
+    fn only_unmerged_entries_are_reported_as_conflicts() {
+        let porcelain =
+            " M local.txt\nUU shared.insomnia.json\nAA both added.json\n?? new.txt\nDU \"quoted name.json\"\n";
+        assert_eq!(
+            conflicted_files(porcelain),
+            vec!["shared.insomnia.json", "both added.json", "quoted name.json"]
+        );
+        assert!(conflicted_files(" M a.json\n?? b\n").is_empty());
     }
 }
