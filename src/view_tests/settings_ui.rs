@@ -277,3 +277,29 @@ fn escape_closes_preferences(cx: &mut TestAppContext) {
         "escape closes the dialog"
     );
 }
+
+#[gpui::test]
+fn escape_closes_each_dialog_opened_from_the_app(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.bind_keys(crate::bootstrap::key_bindings(&Default::default())));
+    let (window, mut vcx) = open_app(cx);
+    for (name, modal) in [
+        ("about", Modal::About),
+        ("cookies", Modal::Cookies),
+        ("certs", Modal::Certs),
+        ("mock", Modal::Mock),
+        ("runner", Modal::Runner),
+        ("git", Modal::Git),
+    ] {
+        act(window, &mut vcx, |app, _, cx| {
+            app.modal = Some(modal);
+            cx.notify();
+        });
+        frame(window, &mut vcx);
+        vcx.simulate_keystrokes("escape");
+        frame(window, &mut vcx);
+        assert!(
+            act(window, &mut vcx, |app, _, _| app.modal.is_none()),
+            "escape closes {name}"
+        );
+    }
+}

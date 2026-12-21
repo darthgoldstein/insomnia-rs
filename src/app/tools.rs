@@ -157,8 +157,6 @@ impl Insomnia {
         self.proxy_input.update(cx, |s, cx| s.set_value(px_, window, cx));
         self.noproxy_input.update(cx, |s, cx| s.set_value(np, window, cx));
         self.modal = Some(Modal::Settings);
-        // Keys reach the app's actions only while focus is inside its root, so focus it: Escape then closes the dialog.
-        window.focus(&self.focus, cx);
         cx.notify();
     }
 
