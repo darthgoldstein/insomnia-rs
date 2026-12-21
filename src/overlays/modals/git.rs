@@ -36,7 +36,9 @@ impl Insomnia {
                             .child(btn("git-commit", "Save & Commit", "commit", cx))
                             .child(btn("git-pull", "Pull", "pull", cx))
                             .child(btn("git-push", "Push", "push", cx))
-                            .child(btn("git-status", "Status", "status", cx)),
+                            .child(btn("git-status", "Status", "status", cx))
+                            .child(btn("git-keep-mine", "Keep mine", "keep-mine", cx))
+                            .child(btn("git-take-theirs", "Take theirs", "take-theirs", cx)),
                     ),
             )
             .child(

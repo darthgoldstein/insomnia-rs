@@ -22,7 +22,9 @@ fn operating_system_calls_go_through_the_host(cx: &mut TestAppContext) {
         "{calls:?}"
     );
     assert!(
-        calls.iter().any(|c| c == "run git pull --ff-only in /work/repo"),
+        calls
+            .iter()
+            .any(|c| c == "run git pull --no-rebase --no-edit in /work/repo"),
         "{calls:?}"
     );
 }

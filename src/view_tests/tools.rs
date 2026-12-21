@@ -299,3 +299,115 @@ fn every_code_language_renders_the_open_request(cx: &mut TestAppContext) {
         frame(window, &mut vcx);
     }
 }
+
+/// Run git in `dir` and fail the test if it does not succeed.
+fn git_must(dir: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .expect("git runs")
+        .success();
+    assert!(ok, "git {args:?} in {}", dir.display());
+}
+
+/// Two clones of one bare remote whose collection file has diverged: the remote renames the collection to
+/// "Theirs" and this clone renames it to "Mine". The app's collection is "Sync" throughout.
+fn diverged_collection(name: &str) -> (PathBuf, PathBuf, PathBuf, String) {
+    let base = scratch(name);
+    let remote = base.join("remote.git");
+    let repo = base.join("repo");
+    let other = base.join("other");
+    std::fs::create_dir_all(&remote).expect("remote dir");
+    std::fs::create_dir_all(&repo).expect("repo dir");
+    git_must(&remote, &["init", "-q", "--bare"]);
+    git_init(&repo);
+    git_must(&repo, &["remote", "add", "origin", &remote.to_string_lossy()]);
+    let file = "Sync.insomnia.json".to_string();
+    (remote, repo, other, file)
+}
+
+#[gpui::test]
+fn a_merge_conflict_is_reported_and_keep_mine_or_take_theirs_resolves_it(cx: &mut TestAppContext) {
+    let (remote, repo, other, file) = diverged_collection("conflict-keep");
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Sync", window, cx)
+    });
+    frame(window, &mut vcx);
+    set_input(window, &mut vcx, git_dir_input, &repo.to_string_lossy());
+    set_input(window, &mut vcx, git_msg_input, "initial");
+    act(window, &mut vcx, |app, window, cx| app.git_run("commit", window, cx));
+    wait_for_git(window, &mut vcx);
+    git_must(&repo, &["push", "-q", "-u", "origin", "HEAD"]);
+
+    // The remote side renames the collection.
+    git_must(
+        remote.parent().expect("base"),
+        &["clone", "-q", &remote.to_string_lossy(), &other.to_string_lossy()],
+    );
+    git_must(&other, &["config", "user.email", "tests@example.invalid"]);
+    git_must(&other, &["config", "user.name", "Tests"]);
+    let original = std::fs::read_to_string(repo.join(&file)).expect("the file was committed");
+    std::fs::write(other.join(&file), original.replace("\"Sync\"", "\"Theirs\"")).expect("write");
+    git_must(&other, &["commit", "-qam", "theirs"]);
+    git_must(&other, &["push", "-q", "origin", "HEAD"]);
+
+    // This clone renames it differently.
+    std::fs::write(repo.join(&file), original.replace("\"Sync\"", "\"Mine\"")).expect("write");
+    git_must(&repo, &["commit", "-qam", "mine"]);
+
+    act(window, &mut vcx, |app, window, cx| app.git_run("pull", window, cx));
+    wait_for_git(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .git_log
+        .contains("Merge conflicts in: Sync.insomnia.json")));
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .is_some_and(|w| w.name == "Sync")));
+
+    act(window, &mut vcx, |app, window, cx| app.git_run("keep-mine", window, cx));
+    wait_for_git(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .is_some_and(|w| w.name == "Mine")));
+    let _ = std::fs::remove_dir_all(remote.parent().expect("base"));
+}
+
+#[gpui::test]
+fn take_theirs_resolves_a_merge_conflict_to_the_remote_version(cx: &mut TestAppContext) {
+    let (remote, repo, other, file) = diverged_collection("conflict-theirs");
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Sync", window, cx)
+    });
+    frame(window, &mut vcx);
+    set_input(window, &mut vcx, git_dir_input, &repo.to_string_lossy());
+    set_input(window, &mut vcx, git_msg_input, "initial");
+    act(window, &mut vcx, |app, window, cx| app.git_run("commit", window, cx));
+    wait_for_git(window, &mut vcx);
+    git_must(&repo, &["push", "-q", "-u", "origin", "HEAD"]);
+    git_must(
+        remote.parent().expect("base"),
+        &["clone", "-q", &remote.to_string_lossy(), &other.to_string_lossy()],
+    );
+    git_must(&other, &["config", "user.email", "tests@example.invalid"]);
+    git_must(&other, &["config", "user.name", "Tests"]);
+    let original = std::fs::read_to_string(repo.join(&file)).expect("the file was committed");
+    std::fs::write(other.join(&file), original.replace("\"Sync\"", "\"Theirs\"")).expect("write");
+    git_must(&other, &["commit", "-qam", "theirs"]);
+    git_must(&other, &["push", "-q", "origin", "HEAD"]);
+    std::fs::write(repo.join(&file), original.replace("\"Sync\"", "\"Mine\"")).expect("write");
+    git_must(&repo, &["commit", "-qam", "mine"]);
+
+    act(window, &mut vcx, |app, window, cx| app.git_run("pull", window, cx));
+    wait_for_git(window, &mut vcx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.git_run("take-theirs", window, cx)
+    });
+    wait_for_git(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .is_some_and(|w| w.name == "Theirs")));
+    let _ = std::fs::remove_dir_all(remote.parent().expect("base"));
+}

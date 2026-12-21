@@ -46,32 +46,45 @@ impl Insomnia {
                             (log, None)
                         }
                         "pull" => {
-                            let pulled = host.run("git", &["pull", "--ff-only"], std::path::Path::new(&dir));
+                            let pulled = host.run("git", &["pull", "--no-rebase", "--no-edit"], std::path::Path::new(&dir));
                             let applied = matches!(&pulled, Ok(o) if o.success);
                             match &pulled {
-                                Ok(o) => log += &format!("$ git pull --ff-only\n{}{}", o.stdout, o.stderr),
-                                Err(e) => log += &format!("$ git pull --ff-only\n{e}\n"),
+                                Ok(o) => log += &format!("$ git pull --no-rebase\n{}{}", o.stdout, o.stderr),
+                                Err(e) => log += &format!("$ git pull --no-rebase\n{e}\n"),
                             }
                             if !applied {
-                                // Nothing was merged, so the open collection stays as it is. Name the conflicting
-                                // files when git reports any; otherwise the pull output above says why it stopped.
-                                let conflicts = match host.run("git", &["status", "--porcelain"], std::path::Path::new(&dir)) {
-                                    Ok(o) => conflicted_files(&o.stdout),
-                                    Err(_) => vec![],
-                                };
-                                let diverged = log.contains("fast-forward") || log.contains("diverg");
-                                let note = if !conflicts.is_empty() {
+                                // Nothing is imported. Name the conflicted files so the user can choose a side.
+                                let conflicts = unmerged(host.as_ref(), &dir);
+                                let note = if conflicts.is_empty() {
+                                    "The pull did not apply. Your collection was not changed.".to_string()
+                                } else {
                                     format!(
-                                        "The pull stopped with conflicts in: {}. Your collection was not changed. Resolve the files in the repository, then pull again.",
+                                        "Merge conflicts in: {}. Your collection was not changed. Choose Keep mine or Take theirs to resolve them.",
                                         conflicts.join(", ")
                                     )
-                                } else if diverged {
-                                    "The branch has diverged from its remote, so the pull did not apply. Your collection was not changed. Merge or rebase in the repository, then pull again.".to_string()
-                                } else {
-                                    "The pull did not apply. Your collection was not changed.".to_string()
                                 };
                                 return (format!("{log}\n{note}"), None);
                             }
+                            match std::fs::read_to_string(&path) {
+                                Ok(t) => (log, Some(t)),
+                                Err(e) => (format!("{log}\nNo {file} in the repository: {e}"), None),
+                            }
+                        }
+                        "keep-mine" | "take-theirs" => {
+                            // Resolve every conflicted file to one side, then conclude the merge.
+                            let side = if op == "keep-mine" { "--ours" } else { "--theirs" };
+                            let conflicts = unmerged(host.as_ref(), &dir);
+                            if conflicts.is_empty() {
+                                return (format!("{log}No merge conflicts to resolve."), None);
+                            }
+                            let names: Vec<&str> = conflicts.iter().map(String::as_str).collect();
+                            let mut checkout = vec!["checkout", side, "--"];
+                            checkout.extend(names.iter().copied());
+                            log += &git(&checkout);
+                            let mut add = vec!["add", "--"];
+                            add.extend(names.iter().copied());
+                            log += &git(&add);
+                            log += &git(&["commit", "--no-edit"]);
                             match std::fs::read_to_string(&path) {
                                 Ok(t) => (log, Some(t)),
                                 Err(e) => (format!("{log}\nNo {file} in the repository: {e}"), None),
@@ -224,6 +237,14 @@ impl Insomnia {
         let curl = http::to_curl(&http::prepare(&r, &env));
         cx.write_to_clipboard(ClipboardItem::new_string(curl));
         self.toast("Copied as cURL", cx);
+    }
+}
+
+/// The unmerged files in the repository at `dir`, as git reports them.
+fn unmerged(host: &dyn crate::platform::Host, dir: &str) -> Vec<String> {
+    match host.run("git", &["status", "--porcelain"], std::path::Path::new(dir)) {
+        Ok(o) => conflicted_files(&o.stdout),
+        Err(_) => vec![],
     }
 }
 
