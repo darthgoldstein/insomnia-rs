@@ -176,6 +176,7 @@ pub fn tab_dot(p: &Pal) -> Div {
 pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
     let mut d = div()
         .id(id)
+        .role(accesskit::Role::CheckBox)
         .flex()
         .items_center()
         .justify_center()
