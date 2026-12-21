@@ -258,3 +258,22 @@ fn a_clicked_switch_leaves_something_focused_and_still_toggles(cx: &mut TestAppC
     let after = act(window, &mut vcx, |app, _, _| app.data.settings.follow_redirects);
     assert_ne!(before, after);
 }
+
+#[gpui::test]
+fn escape_closes_preferences(cx: &mut TestAppContext) {
+    // The test app does not run the startup code that binds keys, so bind the real table here.
+    cx.update(|cx| cx.bind_keys(crate::bootstrap::key_bindings(&Default::default())));
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| matches!(
+        app.modal,
+        Some(Modal::Settings)
+    )));
+    vcx.simulate_keystrokes("escape");
+    frame(window, &mut vcx);
+    assert!(
+        act(window, &mut vcx, |app, _, _| app.modal.is_none()),
+        "escape closes the dialog"
+    );
+}
