@@ -46,7 +46,7 @@ impl Insomnia {
                     .min_h_0()
                     .overflow_y_scroll()
                     .p_4()
-                    .font_family("Menlo")
+                    .font_family(crate::ui::MONO)
                     .text_xs()
                     .text_color(p.muted)
                     .child(if self.git_log.is_empty() {

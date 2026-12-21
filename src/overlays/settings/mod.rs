@@ -72,7 +72,7 @@ fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut 
                     .child(
                         div()
                             .text_xs()
-                            .font_family("Menlo")
+                            .font_family(crate::ui::MONO)
                             .text_color(p.muted)
                             .child(key.to_string()),
                     )
@@ -463,7 +463,7 @@ impl Insomnia {
                     "Sent with every request unless a header overrides it",
                     div()
                         .text_xs()
-                        .font_family("Menlo")
+                        .font_family(crate::ui::MONO)
                         .text_color(p.muted)
                         .child(s.user_agent.clone()),
                 ));

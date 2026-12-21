@@ -128,7 +128,7 @@ impl Insomnia {
                             .flex_1()
                             .min_w_0()
                             .overflow_hidden()
-                            .font_family("Menlo")
+                            .font_family(crate::ui::MONO)
                             .text_xs()
                             .child(c.value.clone()),
                     )

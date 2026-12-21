@@ -48,4 +48,11 @@ pub fn fs_lg() -> Pixels {
 pub fn fs_xl() -> Pixels {
     rem(1.4615)
 }
+/// The monospace font for code and URLs: Menlo on macOS, Consolas on Windows, and the system monospace
+/// family elsewhere.
+#[cfg(target_os = "macos")]
 pub const MONO: &str = "Menlo";
+#[cfg(target_os = "windows")]
+pub const MONO: &str = "Consolas";
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub const MONO: &str = "monospace";
