@@ -59,7 +59,13 @@ impl Insomnia {
                     .min_h_0()
                     .overflow_scroll()
                     .p(pad_md())
-                    .child(img(std::sync::Arc::new(gpui::Image::from_bytes(fmt, res.body.clone()))).max_w_full())
+                    .child(
+                        img(std::sync::Arc::new(gpui::Image::from_bytes(
+                            fmt,
+                            res.body_bytes().to_vec(),
+                        )))
+                        .max_w_full(),
+                    )
                     .into_any_element(),
                 _ => div()
                     .flex_1()
@@ -258,7 +264,7 @@ pub(super) fn timeline_view(p: Pal, res: &Response, full: bool) -> AnyElement {
         .children(rows)
         .when(full, |d| {
             d.child(console_body(p, "Request body", &res.sent_body))
-                .child(console_body(p, "Response body", &res.body))
+                .child(console_body(p, "Response body", &res.body_bytes()))
         })
         .into_any_element()
 }

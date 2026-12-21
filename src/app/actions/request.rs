@@ -92,7 +92,7 @@ impl Insomnia {
                 if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
                     let dir = crate::model::downloads_dir();
                     let path = dir.join(format!("response-{}.{}", r.at, response_ext(r)));
-                    match std::fs::write(&path, &r.body) {
+                    match std::fs::write(&path, r.body_bytes()) {
                         Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),
                         Err(e) => self.toast(format!("Save failed: {e}"), cx),
                     }
@@ -104,7 +104,7 @@ impl Insomnia {
                 let rx = cx.prompt_for_new_path(&crate::model::downloads_dir(), Some(&name));
                 cx.spawn_in(window, async move |this, cx| {
                     if let Ok(Ok(Some(path))) = rx.await {
-                        let _ = this.update_in(cx, |this, _w, cx| this.write_response_to(&path, &r.body, cx));
+                        let _ = this.update_in(cx, |this, _w, cx| this.write_response_to(&path, &r.body_bytes(), cx));
                     }
                 })
                 .detach();
@@ -140,7 +140,8 @@ impl Insomnia {
 
 /// File extension for a saved response, from the first bytes: JSON, HTML/XML or plain text.
 pub(crate) fn response_ext(r: &crate::http::Response) -> &'static str {
-    let head = String::from_utf8_lossy(&r.body[..r.body.len().min(64)]);
+    let bytes = r.body_bytes();
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(64)]);
     let head = head.trim_start();
     if head.starts_with(['{', '[']) {
         "json"

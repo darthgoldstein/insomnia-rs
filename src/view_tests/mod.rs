@@ -133,6 +133,7 @@ fn sample_response(url: &str) -> crate::http::Response {
     use crate::model::Cookie;
     Response {
         status: 200,
+        body_file: None,
         sent_body: vec![],
         status_text: "OK".into(),
         headers: vec![

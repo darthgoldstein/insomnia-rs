@@ -7,7 +7,10 @@ pub struct Response {
     pub status: u16,
     pub status_text: String,
     pub headers: Vec<(String, String)>,
+    /// The body when it is small enough to keep in memory. A larger body is in `body_file` instead.
     pub body: Vec<u8>,
+    /// Where a large body was written. Read it with [`Response::body_bytes`].
+    pub body_file: Option<std::path::PathBuf>,
     pub elapsed_ms: u128,
     pub size: usize,
     pub timeline: Vec<(char, String)>,
@@ -20,8 +23,15 @@ pub struct Response {
 }
 
 impl Response {
+    /// The whole body. A spilled body is read from its file; a file that cannot be read gives no bytes.
+    pub fn body_bytes(&self) -> std::borrow::Cow<'_, [u8]> {
+        match &self.body_file {
+            Some(path) => std::borrow::Cow::Owned(std::fs::read(path).unwrap_or_default()),
+            None => std::borrow::Cow::Borrowed(&self.body),
+        }
+    }
     pub fn text(&self) -> String {
-        String::from_utf8_lossy(&self.body).into_owned()
+        String::from_utf8_lossy(&self.body_bytes()).into_owned()
     }
     pub fn content_type(&self) -> String {
         self.headers
