@@ -376,3 +376,25 @@ pub(crate) fn read_body(r: &mut impl std::io::Read) -> Result<(usize, Vec<u8>, O
     }
     Ok((total, mem, spill.map(|(path, _)| path)))
 }
+
+/// Remove the spilled response bodies left by an earlier run. Responses are not saved, so nothing refers to
+/// these files once the app has started; errors are ignored because a missing folder is the normal case.
+pub fn clear_spilled_bodies() {
+    let _ = std::fs::remove_dir_all(crate::model::app_dir().join("responses"));
+}
+
+#[cfg(test)]
+mod spill_cleanup_tests {
+    use super::*;
+
+    #[test]
+    fn clearing_removes_spilled_bodies_from_an_earlier_run() {
+        let dir = crate::model::app_dir().join("responses");
+        std::fs::create_dir_all(&dir).expect("folder");
+        let file = dir.join("body-old-test.bin");
+        std::fs::write(&file, b"old body").expect("write");
+        clear_spilled_bodies();
+        assert!(!file.exists());
+        clear_spilled_bodies();
+    }
+}

@@ -144,6 +144,7 @@ pub fn titlebar() -> TitlebarOptions {
 )]
 pub fn start(cx: &mut App) {
     gpui_component::init(cx);
+    crate::http::clear_spilled_bodies();
     cx.text_system()
         .add_fonts(vec![std::borrow::Cow::Owned(icons::FA_TTF.to_vec())])
         .expect("load icon font");
