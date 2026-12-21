@@ -525,3 +525,40 @@ fn a_pkcs12_bundle_or_an_encrypted_key_gets_a_conversion_hint() {
     assert!(timeline_has(&res, "passphrase-protected"), "{:?}", res.timeline);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_body_past_the_spill_limit_is_read_back_whole_from_its_file() {
+    let body = "a".repeat(super::super::send::SPILL_BYTES + 4096);
+    let (base, server) = serve(vec![ok(&body)]);
+    let res = send(
+        prepared(format!("{base}/big")),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    server.join().expect("server");
+    assert!(res.error.is_none(), "{:?}", res.error);
+    let path = res.body_file.clone().expect("a large body is written to a file");
+    assert!(res.body.is_empty(), "nothing is kept in memory once it spills");
+    assert_eq!(res.size, body.len());
+    assert_eq!(res.body_bytes().as_ref(), body.as_bytes());
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_small_body_stays_in_memory() {
+    let (base, server) = serve(vec![ok("hello")]);
+    let res = send(
+        prepared(format!("{base}/small")),
+        &Settings::default(),
+        vec![],
+        true,
+        Tls::default(),
+        &Recorder::default(),
+    );
+    server.join().expect("server");
+    assert!(res.body_file.is_none());
+    assert_eq!(res.text(), "hello");
+}

@@ -285,10 +285,12 @@ pub fn send(
                 }
                 res.headers.push((k.to_string(), v));
             }
-            match r.bytes() {
-                Ok(b) => {
-                    res.size = b.len();
-                    res.body = b.to_vec();
+            let mut r = r;
+            match read_body(&mut r) {
+                Ok((size, body, file)) => {
+                    res.size = size;
+                    res.body = body;
+                    res.body_file = file;
                 }
                 Err(e) => res.error = Some(format!("Error reading body: {e}")),
             }
@@ -335,4 +337,42 @@ fn client_cert_error(crt: &str, key: &str, err: &str) -> String {
     } else {
         format!("Could not load client certificate: {err}")
     }
+}
+
+/// A body larger than this is written to a file in the app's `responses` folder instead of kept in memory.
+pub const SPILL_BYTES: usize = 8 * 1024 * 1024;
+
+static SPILL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Read a response body in chunks. The first [`SPILL_BYTES`] stay in memory; once a body goes past that, the
+/// whole body is written to a file and the rest is appended to it. Returns the size, the in-memory bytes and
+/// the file when there is one.
+pub(crate) fn read_body(r: &mut impl std::io::Read) -> Result<(usize, Vec<u8>, Option<std::path::PathBuf>), String> {
+    use std::io::Write;
+    let mut mem = Vec::new();
+    let mut spill: Option<(std::path::PathBuf, std::fs::File)> = None;
+    let mut total = 0usize;
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        let n = r.read(&mut chunk).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        total += n;
+        if spill.is_none() && mem.len() + n > SPILL_BYTES {
+            let dir = crate::model::app_dir().join("responses");
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let seq = SPILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let path = dir.join(format!("body-{}-{seq}.bin", std::process::id()));
+            let mut f = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+            f.write_all(&mem).map_err(|e| e.to_string())?;
+            drop(std::mem::take(&mut mem));
+            spill = Some((path, f));
+        }
+        match spill.as_mut() {
+            Some((_, f)) => f.write_all(&chunk[..n]).map_err(|e| e.to_string())?,
+            None => mem.extend_from_slice(&chunk[..n]),
+        }
+    }
+    Ok((total, mem, spill.map(|(path, _)| path)))
 }
