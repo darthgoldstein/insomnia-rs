@@ -48,7 +48,7 @@ mod url_pills;
 mod views_ui;
 mod workspace;
 
-fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
+pub(crate) fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
     cx.update(gpui_component::init);
     let window = cx.add_window(Insomnia::new);
     let mut vcx = VisualTestContext::from_window(window.into(), cx);
@@ -72,7 +72,7 @@ fn show_modal(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, modal
 }
 
 /// Run `f` against the app inside its window, with the window and context it would receive from gpui.
-fn act<R>(
+pub(crate) fn act<R>(
     window: WindowHandle<Insomnia>,
     vcx: &mut VisualTestContext,
     f: impl FnOnce(&mut Insomnia, &mut gpui::Window, &mut gpui::Context<Insomnia>) -> R,

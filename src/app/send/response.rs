@@ -36,7 +36,8 @@ impl Insomnia {
         }
         let h = self.history.entry(id.clone()).or_default();
         h.insert(0, res.clone());
-        h.truncate(20);
+        let dropped = if h.len() > 20 { h.split_off(20) } else { Vec::new() };
+        self.release_spilled(dropped);
         self.responses.insert(id.clone(), res);
         if self.active_id().as_deref() == Some(id.as_str()) {
             self.show_response(window, cx);
@@ -229,5 +230,58 @@ mod runner_row_tests {
         assert_eq!((row.status, row.ms, row.pass, row.fail), (201, 7, 2, 1));
         assert_eq!(row.error.as_deref(), Some("boom"));
         assert_eq!(row.method, "POST");
+    }
+}
+
+impl Insomnia {
+    /// Delete the spilled body files of responses that have left the history. A file is kept while any history
+    /// entry or shown response still uses it, so a response that was shown again is not lost.
+    pub(crate) fn release_spilled(&self, gone: Vec<crate::http::Response>) {
+        for r in gone {
+            let Some(path) = r.body_file else { continue };
+            let still_used = self
+                .history
+                .values()
+                .flatten()
+                .chain(self.responses.values())
+                .any(|x| x.body_file.as_ref() == Some(&path));
+            if !still_used {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod release_tests {
+    use crate::http::Response;
+    use crate::view_tests::{act, open_app};
+    use gpui::TestAppContext;
+
+    fn spilled(path: &std::path::Path) -> Response {
+        Response {
+            body_file: Some(path.to_path_buf()),
+            ..Response::default()
+        }
+    }
+
+    #[gpui::test]
+    fn a_dropped_spill_file_is_deleted_unless_something_still_uses_it(cx: &mut TestAppContext) {
+        let (window, mut vcx) = open_app(cx);
+        let dir = crate::model::app_dir().join("responses");
+        std::fs::create_dir_all(&dir).expect("folder");
+        let kept = dir.join("release-kept.bin");
+        let gone = dir.join("release-gone.bin");
+        std::fs::write(&kept, b"kept").expect("write");
+        std::fs::write(&gone, b"gone").expect("write");
+        let r_kept = spilled(&kept);
+        let r_gone = spilled(&gone);
+        act(window, &mut vcx, |app, _, _| {
+            app.history.insert("req".into(), vec![r_kept.clone()]);
+            app.release_spilled(vec![r_gone.clone(), r_kept.clone()]);
+        });
+        assert!(!gone.exists(), "a file no history entry uses is deleted");
+        assert!(kept.exists(), "a file a history entry still uses is kept");
+        let _ = std::fs::remove_file(kept);
     }
 }
