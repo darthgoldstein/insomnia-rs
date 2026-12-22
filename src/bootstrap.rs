@@ -42,6 +42,22 @@ pub fn keystroke_text(ks: &Keystroke) -> Option<String> {
     Some(text)
 }
 
+/// The label of another shortcut that already uses `text`, given the saved overrides. `name` is the shortcut
+/// being changed and is not compared with itself. A key is compared as text, so `cmd-s` and `cmd-s` match.
+pub fn shortcut_in_use(name: &str, text: &str, overrides: &BTreeMap<String, String>) -> Option<&'static str> {
+    SHORTCUTS.iter().find_map(|(other, default, label)| {
+        if *other == name {
+            return None;
+        }
+        let key = overrides
+            .get(*other)
+            .map(|k| k.trim())
+            .filter(|k| !k.is_empty())
+            .unwrap_or(default);
+        (key == text).then_some(*label)
+    })
+}
+
 pub fn shortcut(name: &str, default: &'static str, overrides: &BTreeMap<String, String>) -> &'static str {
     let Some(key) = overrides.get(name) else { return default };
     if key.trim().is_empty() || Keystroke::parse_with_os(key.trim(), host_os()).is_err() {
@@ -311,7 +327,7 @@ mod tests {
         key_bindings, log_icon_fonts, menus, scene_settle_ms, scenes_from_env, shortcut, start, titlebar,
         write_crash_report,
     };
-    use super::{host_os, keystroke_text};
+    use super::{host_os, keystroke_text, shortcut_in_use};
     use gpui::{Keystroke, TestAppContext};
     use std::collections::BTreeMap;
 
@@ -326,6 +342,20 @@ mod tests {
             key_char: None,
         };
         assert!(keystroke_text(&modifier).is_none());
+    }
+
+    #[test]
+    fn a_key_already_used_by_another_shortcut_is_reported_by_its_label() {
+        let mut o = BTreeMap::new();
+        assert_eq!(shortcut_in_use("NewRequest", "cmd-d", &o), Some("Duplicate request"));
+        assert_eq!(
+            shortcut_in_use("DuplicateRequest", "cmd-d", &o),
+            None,
+            "a shortcut does not clash with itself"
+        );
+        assert_eq!(shortcut_in_use("NewRequest", "cmd-j", &o), None);
+        o.insert("QuickOpen".into(), "cmd-j".into());
+        assert_eq!(shortcut_in_use("NewRequest", "cmd-j", &o), Some("Quick open"));
     }
 
     #[test]

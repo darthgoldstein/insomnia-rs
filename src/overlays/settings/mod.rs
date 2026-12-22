@@ -295,6 +295,15 @@ impl Insomnia {
                     let Some(text) = crate::bootstrap::keystroke_text(&ev.keystroke) else {
                         return;
                     };
+                    if let Some(other) = crate::bootstrap::shortcut_in_use(name, &text, &this.data.settings.shortcuts) {
+                        // Keep capturing so another key can be tried; Escape still cancels.
+                        this.toast(
+                            format!("{text} is already used by {other}. Press another key, or Escape."),
+                            cx,
+                        );
+                        cx.notify();
+                        return;
+                    }
                     this.shortcut_capture = None;
                     this.data.settings.shortcuts.insert(name.to_string(), text.clone());
                     this.data.save();
