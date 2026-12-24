@@ -7,8 +7,8 @@ Everything still to do on this project, in ten milestones. Work them in order: e
 
 - About 714 tests pass on Linux, with line coverage gated at 99% (`src/main.rs` excluded). fmt, clippy, cargo deny, cargo audit and
   the secret scan pass in CI.
-- CI has not passed on `main` yet: the `lint (all files)` job and the Windows tests fail, and the macOS jobs never got a runner.
-  The nightly fuzz job fails to build.
+- CI passes on every job on `dev` (Linux, macOS and Windows), and the nightly workflow builds and runs the fuzz targets. `main`
+  gets the same result once `dev` is merged into it.
 - There is no installer, `.app` bundle or tagged release. The app still uses the working name `insomnia-rs`.
 
 ---
@@ -17,22 +17,26 @@ Everything still to do on this project, in ten milestones. Work them in order: e
 
 Goal: every CI job passes on `main`, so later work is gated by real checks instead of a red badge.
 
-- [ ] `lint (all files)`: `typos` flags crate names in `THIRD_PARTY_LICENSES.md` (`flate2`, `writeable`, `zed-scap`). Add them to
+- [x] `lint (all files)`: `typos` flags crate names in `THIRD_PARTY_LICENSES.md` (`flate2`, `writeable`, `zed-scap`). Add them to
       `.typos.toml` or exclude the generated licence list.
-- [ ] `test (windows-latest)`: the codegen golden files are checked out with CRLF line endings, so
+- [x] `test (windows-latest)`: the codegen golden files are checked out with CRLF line endings, so
       `codegen::golden::every_language_matches_its_golden_file` fails. Add a `.gitattributes` (`* text=auto eol=lf`, or at least the
       golden files) so Windows checks out LF.
-- [ ] Nightly fuzz: `cargo fuzz run` builds in release mode, where `gpui_macros::derive_inspector_reflection` is compiled out. Build
-      with `-D` (debug), as `fuzz/` already documents, or enable gpui's `inspector` feature in the fuzz crate.
-- [ ] macOS jobs: `test (macos-15)` and `clippy (macos-15)` were cancelled because no macOS arm64 runner picked them up. Get one green
-      macOS run (re-run, or a longer queue timeout); the app is macOS-first and has never been tested on a Mac in CI.
-- [ ] Add the missing CI jobs: `docs` (`cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`), coverage upload (`lcov.info` to
-      Codecov or Coveralls, with a PR comment), and `clippy --all-features`.
-- [ ] Pin every GitHub Action by commit SHA (Dependabot keeps them current) and add `zizmor` to `scripts/lint-all.sh`.
+- [x] Nightly fuzz: `cargo fuzz run` builds in release mode, where `gpui_macros::derive_inspector_reflection` is compiled out. Build
+      with `-D` (debug), as `fuzz/` already documents, or enable gpui's `inspector` feature in the fuzz crate. — done: `--dev`, and the
+      fuzz job now installs gpui's system libraries.
+- [x] macOS jobs: `test (macos-15)` and `clippy (macos-15)` were cancelled because no macOS arm64 runner picked them up. Get one green
+      macOS run (re-run, or a longer queue timeout); the app is macOS-first and has never been tested on a Mac in CI. — done: both
+      passed on `dev`. macOS arm64 runners can still sit in the queue when GitHub is short of capacity.
+- [x] Add the missing CI jobs: `docs` (`cargo doc --no-deps` with `RUSTDOCFLAGS=-D warnings`), coverage upload (`lcov.info` to
+      Codecov or Coveralls, with a PR comment), and `clippy --all-features`. — done: `lcov.info` is uploaded as a workflow artifact
+      and the per-file summary goes in the job summary. Codecov or Coveralls is still open: either needs an account on that service.
+- [ ] Run CI on pushes to `dev` too: `ci.yml` only triggers on `main`, `claude/**` and pull requests, so `dev` runs are started by hand.
+- [x] Pin every GitHub Action by commit SHA (Dependabot keeps them current) and add `zizmor` to `scripts/lint-all.sh`.
 - [ ] Protect `main`: require a PR and the fmt, clippy, test, coverage and deny checks.
 - [ ] Repository housekeeping: set a repo-local commit identity (GitHub no-reply address), decide whether to keep the
       `claude/gracious-tesla-5gfhyf` branch now that `main` and `dev` exist, and run `lefthook install` once to confirm the hooks work.
-- [ ] Make the README true again: its "Partial" list still says there is no shortcuts screen, that settings run off the window at
+- [x] Make the README true again: its "Partial" list still says there is no shortcuts screen, that settings run off the window at
       high zoom and that large bodies stay in memory, but all three are done.
 
 **Done when:** a push to `main` shows every CI job green on Linux, macOS and Windows, and the nightly workflow passes.
