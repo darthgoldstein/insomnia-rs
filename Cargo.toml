@@ -43,7 +43,7 @@ tokio-stream = "0.1.19"
 futures = "0.3"
 # wss connections with a workspace CA certificate or with certificate verification off (src/ws.rs).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
-webpki-roots = "0.26"
+webpki-roots = "1.0"
 
 # cargo-machete cannot map the package name md-5 to its crate name md5 (used in src/http.rs).
 [package.metadata.cargo-machete]
