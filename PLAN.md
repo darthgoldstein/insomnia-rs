@@ -32,7 +32,7 @@ Goal: every CI job passes on `main`, so later work is gated by real checks inste
       Codecov or Coveralls, with a PR comment), and `clippy --all-features`. — done: `lcov.info` is uploaded as a workflow artifact
       and the per-file summary goes in the job summary. Codecov or Coveralls is still open: either needs an account on that service.
 - [ ] Run CI on pushes to `dev` too: `ci.yml` only triggers on `main`, `claude/**` and pull requests, so `dev` runs are started by hand.
-- [x] Pin every GitHub Action by commit SHA (Dependabot keeps them current) and add `zizmor` to `scripts/lint-all.sh`.
+- [x] Pin every GitHub Action by commit SHA and add `zizmor` to `scripts/lint-all.sh`.
 - [ ] Protect `main`: require a PR and the fmt, clippy, test, coverage and deny checks.
 - [ ] Repository housekeeping: set a repo-local commit identity (GitHub no-reply address), decide whether to keep the
       `claude/gracious-tesla-5gfhyf` branch now that `main` and `dev` exist, and run `lefthook install` once to confirm the hooks work.
