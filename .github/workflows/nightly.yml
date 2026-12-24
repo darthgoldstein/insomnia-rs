@@ -88,3 +88,113 @@ jobs:
         run: cargo install cargo-outdated --locked
       - name: Report direct dependencies that have newer versions
         run: cargo outdated --root-deps-only --exit-code 0
+
+  miri:
+    name: miri (pure modules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for gpui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Undefined behaviour in the logic that has no UI, network or OS calls. Isolation is off because the
+      # importer tests read fixture files.
+      - name: cargo miri test
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo miri test --locked --lib -- "model::" "codegen::" "io::" "http::filter"
+
+  sanitizers:
+    name: ${{ matrix.sanitizer }} sanitizer (ws, mock, grpc)
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for gpui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+          components: rust-src
+      # The concurrency-heavy code: WebSocket connections, the mock server and gRPC streams. The standard library
+      # is rebuilt with the sanitizer (-Zbuild-std) so ThreadSanitizer sees every access.
+      - name: cargo test with the sanitizer
+        env:
+          SANITIZER: ${{ matrix.sanitizer }}
+        run: |
+          RUSTFLAGS="-Zsanitizer=$SANITIZER" RUSTDOCFLAGS="-Zsanitizer=$SANITIZER" \
+            cargo test --locked -Zbuild-std --target x86_64-unknown-linux-gnu --lib -- ws:: mock:: grpc::
+
+  mutants:
+    name: mutation tests (${{ matrix.module }})
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [model, io, codegen, http]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    # Report only until the first runs give a baseline; then a surviving-mutant budget per module fails the job.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for gpui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-mutants
+      - name: cargo mutants
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          status=0
+          cargo mutants --no-shuffle --timeout 300 -f "src/$MODULE/**" -f "src/$MODULE.rs" -- --lib "$MODULE::" || status=$?
+          {
+            echo "## Mutation tests: $MODULE"
+            echo
+            for f in caught missed timeout unviable; do
+              echo "- $f: $(wc -l < "mutants.out/$f.txt" 2>/dev/null || echo 0)"
+            done
+            echo
+            echo 'Surviving mutants:'
+            echo '```'
+            head -50 mutants.out/missed.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-${{ matrix.module }}
+          path: mutants.out
+          if-no-files-found: ignore
