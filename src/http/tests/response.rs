@@ -22,15 +22,14 @@ fn every_listed_status_has_a_reason_and_unknown_codes_fall_back() {
 
 #[test]
 fn image_formats_are_recognised_and_others_are_not() {
-    use gpui::ImageFormat;
-    assert_eq!(resp("image/png", b"").image_format(), Some(ImageFormat::Png));
-    assert_eq!(resp("image/jpeg", b"").image_format(), Some(ImageFormat::Jpeg));
-    assert_eq!(resp("image/jpg", b"").image_format(), Some(ImageFormat::Jpeg));
-    assert_eq!(resp("image/gif", b"").image_format(), Some(ImageFormat::Gif));
-    assert_eq!(resp("image/webp", b"").image_format(), Some(ImageFormat::Webp));
-    assert_eq!(resp("image/svg+xml", b"").image_format(), Some(ImageFormat::Svg));
-    assert_eq!(resp("image/bmp", b"").image_format(), Some(ImageFormat::Bmp));
-    assert_eq!(resp("text/plain", b"").image_format(), None);
+    assert_eq!(resp("image/png", b"").image_kind(), Some(ImageKind::Png));
+    assert_eq!(resp("image/jpeg", b"").image_kind(), Some(ImageKind::Jpeg));
+    assert_eq!(resp("image/jpg", b"").image_kind(), Some(ImageKind::Jpeg));
+    assert_eq!(resp("image/gif", b"").image_kind(), Some(ImageKind::Gif));
+    assert_eq!(resp("image/webp", b"").image_kind(), Some(ImageKind::Webp));
+    assert_eq!(resp("image/svg+xml", b"").image_kind(), Some(ImageKind::Svg));
+    assert_eq!(resp("image/bmp", b"").image_kind(), Some(ImageKind::Bmp));
+    assert_eq!(resp("text/plain", b"").image_kind(), None);
 }
 
 #[test]

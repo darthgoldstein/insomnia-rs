@@ -47,6 +47,7 @@ step "shfmt (shell)" shfmt -i 4 -d scripts/
 step "shellcheck (shell)" shellcheck scripts/*.sh
 step "actionlint (workflows)" actionlint -no-color
 step "zizmor (workflow security)" zizmor --offline .github/workflows
+step "layering (logic modules free of the UI)" scripts/check-layers.sh
 step "typos (spelling)" typos
 step "just (justfile)" just --fmt --check --unstable
 step "whitespace and final newline (all text files)" check_whitespace

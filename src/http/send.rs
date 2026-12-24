@@ -2,6 +2,8 @@
 
 use super::*;
 
+type Timeline = Vec<(char, String)>;
+
 pub fn send(
     mut p: Prepared,
     settings: &Settings,
@@ -28,10 +30,72 @@ pub fn send(
             settings.user_agent, settings.timeout_secs, follow
         ),
     ));
-
     if tls.skip_verify {
         tl.push(('*', "Server certificate is not verified for this request".into()));
     }
+    let client = match build_client(settings, follow, &tls, tl) {
+        Ok(c) => c,
+        Err(e) => {
+            res.error = Some(e);
+            return res;
+        }
+    };
+    if let Some(o) = p.oauth.clone() {
+        match fetch_oauth_token(&client, &o, tl, host) {
+            Ok(t) => p.headers.push(("Authorization".into(), format!("Bearer {t}"))),
+            Err(e) => {
+                res.error = Some(format!("OAuth 2: {e}"));
+                return res;
+            }
+        }
+    }
+    if let Some((u, pw)) = p.digest.clone() {
+        answer_digest(&client, &mut p, &u, &pw, tl);
+    }
+
+    let method = reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET);
+    let mut rb = client.request(method, &p.url);
+    tl.push(('>', format!("{} {}", p.method, p.url)));
+    for (k, v) in &p.headers {
+        rb = rb.header(k.as_str(), v.as_str());
+        tl.push(('>', format!("{k}: {v}")));
+    }
+    if settings.send_cookies {
+        rb = attach_cookies(rb, &p, &jar, tl);
+    }
+    let rb = match attach_body(rb, p.body, tl) {
+        Ok(rb) => rb,
+        Err(e) => {
+            res.error = Some(e);
+            return res;
+        }
+    };
+
+    let start = Instant::now();
+    match rb.send() {
+        Ok(r) => record_response(&mut res, r, start),
+        Err(e) => {
+            res.elapsed_ms = start.elapsed().as_millis();
+            let mut msg = e.to_string();
+            let mut src = std::error::Error::source(&e);
+            while let Some(s) = src {
+                msg.push_str(&format!(": {s}"));
+                src = s.source();
+            }
+            res.timeline.push(('*', format!("Error: {msg}")));
+            res.error = Some(msg);
+        }
+    }
+    res
+}
+
+/// The HTTP client for one send: proxy, CA and client certificates, timeout, certificate checking and redirects.
+fn build_client(
+    settings: &Settings,
+    follow: bool,
+    tls: &Tls,
+    tl: &mut Timeline,
+) -> Result<reqwest::blocking::Client, String> {
     let mut builder = reqwest::blocking::Client::builder();
     if !settings.proxy.trim().is_empty() {
         match reqwest::Proxy::all(settings.proxy.trim()) {
@@ -78,7 +142,7 @@ pub fn send(
             Err(e) => tl.push(('*', client_cert_error(crt, key, &e))),
         }
     }
-    let client = builder
+    builder
         .timeout(Duration::from_secs(settings.timeout_secs.max(1)))
         .danger_accept_invalid_certs(!settings.validate_ssl || tls.skip_verify)
         .redirect(if follow && settings.follow_redirects {
@@ -87,124 +151,120 @@ pub fn send(
             reqwest::redirect::Policy::none()
         })
         .user_agent(settings.user_agent.clone())
-        .build();
-    let client = match client {
-        Ok(c) => c,
-        Err(e) => {
-            res.error = Some(format!("{e}"));
-            return res;
-        }
-    };
+        .build()
+        .map_err(|e| format!("{e}"))
+}
 
-    if let Some(o) = p.oauth.clone() {
-        let mut form: Vec<(&str, String)> = vec![("grant_type", o[4].clone())];
-        if o[4] == "password" {
-            form.push(("username", o[5].clone()));
-            form.push(("password", o[6].clone()));
-        }
-        if o[4] == "authorization_code" {
-            match authorize_in_browser(&o, &mut tl.clone(), host) {
-                Ok(code) => {
-                    tl.push(('*', "Received authorization code".into()));
-                    form.push(("code", code));
-                    form.push(("redirect_uri", o[6].clone()));
-                    form.push(("client_id", o[1].clone()));
-                }
-                Err(e) => {
-                    res.error = Some(format!("OAuth 2: {e}"));
-                    return res;
-                }
-            }
-        }
-        if !o[3].is_empty() && o[4] != "authorization_code" {
-            form.push(("scope", o[3].clone()));
-        }
-        tl.push(('*', format!("Requesting OAuth 2 token from {}", o[0])));
-        let tok = client
-            .post(&o[0])
-            .basic_auth(&o[1], Some(&o[2]))
-            .form(&form)
-            .send()
-            .map_err(|e| e.to_string())
-            .and_then(|r| {
-                let st = r.status();
-                let t = r.text().map_err(|e| e.to_string())?;
-                if !st.is_success() {
-                    return Err(format!("token endpoint returned {st}: {t}"));
-                }
-                serde_json::from_str::<serde_json::Value>(&t)
-                    .ok()
-                    .and_then(|v| v["access_token"].as_str().map(String::from))
-                    .ok_or_else(|| "token response has no access_token".to_string())
-            });
-        match tok {
-            Ok(t) => p.headers.push(("Authorization".into(), format!("Bearer {t}"))),
-            Err(e) => {
-                res.error = Some(format!("OAuth 2: {e}"));
-                return res;
-            }
-        }
+/// Gets an OAuth 2 access token. `o` is the token URL, client id and secret, scope, grant type and the two
+/// grant-specific fields (user name and password, or authorization URL and redirect URI).
+fn fetch_oauth_token(
+    client: &reqwest::blocking::Client,
+    o: &[String; 7],
+    tl: &mut Timeline,
+    host: &dyn crate::platform::Host,
+) -> Result<String, String> {
+    let mut form: Vec<(&str, String)> = vec![("grant_type", o[4].clone())];
+    if o[4] == "password" {
+        form.push(("username", o[5].clone()));
+        form.push(("password", o[6].clone()));
     }
-
-    if let Some((u, pw)) = p.digest.clone() {
-        let mut probe = client.request(
-            reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET),
-            &p.url,
-        );
-        for (k, v) in &p.headers {
-            probe = probe.header(k.as_str(), v.as_str());
-        }
-        match probe.send() {
-            Ok(r) if r.status().as_u16() == 401 => {
-                let ch = r
-                    .headers()
-                    .get_all("www-authenticate")
-                    .iter()
-                    .filter_map(|h| h.to_str().ok())
-                    .find(|h| h.trim_start().to_lowercase().starts_with("digest"))
-                    .map(String::from);
-                let answer = match ch {
-                    Some(c) => digest_header(&c, &u, &pw, &p.method, &p.url),
-                    None => Err("Server sent no usable Digest challenge".into()),
-                };
-                match answer {
-                    Ok(h) => {
-                        tl.push(('*', "Answering Digest authentication challenge".into()));
-                        p.headers.push(("Authorization".into(), h));
-                    }
-                    Err(reason) => tl.push(('*', reason)),
-                }
-            }
-            Ok(_) => tl.push(('*', "Server did not ask for Digest authentication".into())),
-            Err(e) => tl.push(('*', format!("Digest probe failed: {e}"))),
-        }
+    if o[4] == "authorization_code" {
+        let code = authorize_in_browser(o, &mut tl.clone(), host)?;
+        tl.push(('*', "Received authorization code".into()));
+        form.push(("code", code));
+        form.push(("redirect_uri", o[6].clone()));
+        form.push(("client_id", o[1].clone()));
     }
+    if !o[3].is_empty() && o[4] != "authorization_code" {
+        form.push(("scope", o[3].clone()));
+    }
+    tl.push(('*', format!("Requesting OAuth 2 token from {}", o[0])));
+    client
+        .post(&o[0])
+        .basic_auth(&o[1], Some(&o[2]))
+        .form(&form)
+        .send()
+        .map_err(|e| e.to_string())
+        .and_then(|r| {
+            let st = r.status();
+            let t = r.text().map_err(|e| e.to_string())?;
+            if !st.is_success() {
+                return Err(format!("token endpoint returned {st}: {t}"));
+            }
+            serde_json::from_str::<serde_json::Value>(&t)
+                .ok()
+                .and_then(|v| v["access_token"].as_str().map(String::from))
+                .ok_or_else(|| "token response has no access_token".to_string())
+        })
+}
 
-    let method = reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET);
-    let mut rb = client.request(method, &p.url);
-    tl.push(('>', format!("{} {}", p.method, p.url)));
+/// Sends a probe and, when the server asks for Digest authentication, adds the answering Authorization header.
+fn answer_digest(client: &reqwest::blocking::Client, p: &mut Prepared, user: &str, pass: &str, tl: &mut Timeline) {
+    let mut probe = client.request(
+        reqwest::Method::from_bytes(p.method.as_bytes()).unwrap_or(reqwest::Method::GET),
+        &p.url,
+    );
     for (k, v) in &p.headers {
-        rb = rb.header(k.as_str(), v.as_str());
-        tl.push(('>', format!("{k}: {v}")));
+        probe = probe.header(k.as_str(), v.as_str());
     }
-    if settings.send_cookies {
-        let domain = cookie_domain(&p.url);
-        let header: Vec<String> = jar
-            .iter()
-            .filter(|c| domain == c.domain || domain.ends_with(&format!(".{}", c.domain.trim_start_matches('.'))))
-            .map(|c| format!("{}={}", c.name, c.value))
-            .collect();
-        if !header.is_empty() && !p.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("cookie")) {
-            let v = header.join("; ");
-            tl.push(('>', format!("Cookie: {v}")));
-            rb = rb.header("Cookie", v);
+    match probe.send() {
+        Ok(r) if r.status().as_u16() == 401 => {
+            let ch = r
+                .headers()
+                .get_all("www-authenticate")
+                .iter()
+                .filter_map(|h| h.to_str().ok())
+                .find(|h| h.trim_start().to_lowercase().starts_with("digest"))
+                .map(String::from);
+            let answer = match ch {
+                Some(c) => digest_header(&c, user, pass, &p.method, &p.url),
+                None => Err("Server sent no usable Digest challenge".into()),
+            };
+            match answer {
+                Ok(h) => {
+                    tl.push(('*', "Answering Digest authentication challenge".into()));
+                    p.headers.push(("Authorization".into(), h));
+                }
+                Err(reason) => tl.push(('*', reason)),
+            }
         }
+        Ok(_) => tl.push(('*', "Server did not ask for Digest authentication".into())),
+        Err(e) => tl.push(('*', format!("Digest probe failed: {e}"))),
     }
-    match p.body {
-        PreparedBody::None => {}
+}
+
+/// Adds the jar's cookies for the request's domain, unless the request sets its own Cookie header.
+fn attach_cookies(
+    mut rb: reqwest::blocking::RequestBuilder,
+    p: &Prepared,
+    jar: &[Cookie],
+    tl: &mut Timeline,
+) -> reqwest::blocking::RequestBuilder {
+    let domain = cookie_domain(&p.url);
+    let header: Vec<String> = jar
+        .iter()
+        .filter(|c| domain == c.domain || domain.ends_with(&format!(".{}", c.domain.trim_start_matches('.'))))
+        .map(|c| format!("{}={}", c.name, c.value))
+        .collect();
+    if !header.is_empty() && !p.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("cookie")) {
+        let v = header.join("; ");
+        tl.push(('>', format!("Cookie: {v}")));
+        rb = rb.header("Cookie", v);
+    }
+    rb
+}
+
+/// Adds the body. A file that cannot be opened is an error, reported before anything is sent.
+fn attach_body(
+    rb: reqwest::blocking::RequestBuilder,
+    body: PreparedBody,
+    tl: &mut Timeline,
+) -> Result<reqwest::blocking::RequestBuilder, String> {
+    Ok(match body {
+        PreparedBody::None => rb,
         PreparedBody::Raw(s) => {
             tl.push(('|', s.clone()));
-            rb = rb.body(s);
+            rb.body(s)
         }
         PreparedBody::Form(f) => {
             let s = f
@@ -213,104 +273,86 @@ pub fn send(
                 .collect::<Vec<_>>()
                 .join("&");
             tl.push(('|', s.clone()));
-            rb = rb.body(s);
+            rb.body(s)
         }
-        PreparedBody::File(path) => match std::fs::File::open(&path) {
-            Ok(file) => {
-                tl.push(('|', format!("<file {path}>")));
-                rb = rb.body(file);
-            }
-            Err(e) => {
-                res.error = Some(format!("Could not read file {path}: {e}"));
-                return res;
-            }
-        },
+        PreparedBody::File(path) => {
+            let file = std::fs::File::open(&path).map_err(|e| format!("Could not read file {path}: {e}"))?;
+            tl.push(('|', format!("<file {path}>")));
+            rb.body(file)
+        }
         PreparedBody::Multipart(f) => {
             let mut form = reqwest::blocking::multipart::Form::new();
             for (k, v) in f {
                 if let Some(path) = v.strip_prefix('@') {
-                    match form.file(k.clone(), path) {
-                        Ok(f2) => form = f2,
-                        Err(e) => {
-                            res.error = Some(format!("Could not read file {path}: {e}"));
-                            return res;
-                        }
-                    }
+                    form = form
+                        .file(k.clone(), path)
+                        .map_err(|e| format!("Could not read file {path}: {e}"))?;
                 } else {
                     form = form.text(k, v);
                 }
             }
-            rb = rb.multipart(form);
+            rb.multipart(form)
         }
-    }
+    })
+}
 
-    let start = Instant::now();
-    let resp = rb.send();
-    match resp {
-        Ok(r) => {
-            res.elapsed_ms = start.elapsed().as_millis();
-            res.status = r.status().as_u16();
-            res.status_text = r
-                .status()
-                .canonical_reason()
-                .map(|s| s.to_string())
-                .unwrap_or_else(|| status_text(res.status).to_string());
-            res.url = r.url().to_string();
-            res.timeline
-                .push(('<', format!("HTTP/1.1 {} {}", res.status, res.status_text)));
-            for (k, v) in r.headers() {
-                let v = v.to_str().unwrap_or("<binary>").to_string();
-                res.timeline.push(('<', format!("{k}: {v}")));
-                if k.as_str().eq_ignore_ascii_case("set-cookie")
-                    && let Some((nv, _)) = v.split_once(';').or(Some((v.as_str(), "")))
-                    && let Some((n, val)) = nv.split_once('=')
-                {
-                    let mut path = "/".to_string();
-                    let mut domain = cookie_domain(&res.url);
-                    for attr in v.split(';').skip(1) {
-                        let attr = attr.trim();
-                        if let Some(pth) = attr.strip_prefix("Path=").or_else(|| attr.strip_prefix("path=")) {
-                            path = pth.to_string();
-                        }
-                        if let Some(d) = attr.strip_prefix("Domain=").or_else(|| attr.strip_prefix("domain=")) {
-                            domain = d.trim_start_matches('.').to_string();
-                        }
-                    }
-                    res.cookies.push(Cookie {
-                        domain,
-                        path,
-                        name: n.trim().into(),
-                        value: val.trim().into(),
-                    });
-                }
-                res.headers.push((k.to_string(), v));
-            }
-            let mut r = r;
-            match read_body(&mut r) {
-                Ok((size, body, file)) => {
-                    res.size = size;
-                    res.body = body;
-                    res.body_file = file;
-                }
-                Err(e) => res.error = Some(format!("Error reading body: {e}")),
-            }
-            res.elapsed_ms = start.elapsed().as_millis();
-            res.timeline
-                .push(('*', format!("Received {} bytes in {} ms", res.size, res.elapsed_ms)));
+/// Records the status, headers, cookies and body of a response that arrived.
+fn record_response(res: &mut Response, mut r: reqwest::blocking::Response, start: Instant) {
+    res.elapsed_ms = start.elapsed().as_millis();
+    res.status = r.status().as_u16();
+    res.status_text = r
+        .status()
+        .canonical_reason()
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| status_text(res.status).to_string());
+    res.url = r.url().to_string();
+    res.timeline
+        .push(('<', format!("HTTP/1.1 {} {}", res.status, res.status_text)));
+    for (k, v) in r.headers() {
+        let v = v.to_str().unwrap_or("<binary>").to_string();
+        res.timeline.push(('<', format!("{k}: {v}")));
+        if k.as_str().eq_ignore_ascii_case("set-cookie")
+            && let Some(cookie) = parse_set_cookie(&v, &res.url)
+        {
+            res.cookies.push(cookie);
         }
-        Err(e) => {
-            res.elapsed_ms = start.elapsed().as_millis();
-            let mut msg = e.to_string();
-            let mut src = std::error::Error::source(&e);
-            while let Some(s) = src {
-                msg.push_str(&format!(": {s}"));
-                src = s.source();
-            }
-            res.timeline.push(('*', format!("Error: {msg}")));
-            res.error = Some(msg);
+        res.headers.push((k.to_string(), v));
+    }
+    match read_body(&mut r) {
+        Ok((size, body, file)) => {
+            res.size = size;
+            res.body = body;
+            res.body_file = file;
+        }
+        Err(e) => res.error = Some(format!("Error reading body: {e}")),
+    }
+    res.elapsed_ms = start.elapsed().as_millis();
+    res.timeline
+        .push(('*', format!("Received {} bytes in {} ms", res.size, res.elapsed_ms)));
+}
+
+/// One Set-Cookie header as a jar cookie, with its Path and Domain attributes. The domain defaults to the
+/// response URL's host.
+fn parse_set_cookie(v: &str, url: &str) -> Option<Cookie> {
+    let (nv, _) = v.split_once(';').unwrap_or((v, ""));
+    let (n, val) = nv.split_once('=')?;
+    let mut path = "/".to_string();
+    let mut domain = cookie_domain(url);
+    for attr in v.split(';').skip(1) {
+        let attr = attr.trim();
+        if let Some(pth) = attr.strip_prefix("Path=").or_else(|| attr.strip_prefix("path=")) {
+            path = pth.to_string();
+        }
+        if let Some(d) = attr.strip_prefix("Domain=").or_else(|| attr.strip_prefix("domain=")) {
+            domain = d.trim_start_matches('.').to_string();
         }
     }
-    res
+    Some(Cookie {
+        domain,
+        path,
+        name: n.trim().into(),
+        value: val.trim().into(),
+    })
 }
 
 // ---------------------------------------------------------------------------

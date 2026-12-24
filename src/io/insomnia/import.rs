@@ -6,21 +6,7 @@ use super::*;
 pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
     let text = text.trim();
     if text.starts_with("curl") {
-        let r = crate::http::from_curl(text).ok_or("Could not parse curl command")?;
-        let mut w = Workspace::new("Imported from curl");
-        let name = if r.url.is_empty() {
-            "curl request".to_string()
-        } else {
-            r.url.clone()
-        };
-        w.items.push(Item {
-            id: new_id("req"),
-            parent: None,
-            name,
-            expanded: true,
-            kind: ItemKind::Request(Box::new(r)),
-        });
-        return Ok(vec![w]);
+        return import_curl(text);
     }
     let v: Value = serde_json::from_str(text).map_err(|e| format!("Not valid JSON: {e}"))?;
     let resources = v
@@ -87,20 +73,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                 });
             }
             "websocket_request" | "grpc_request" => {
-                let mut rd = RequestData::default();
-                rd.url = s(r, "url");
-                rd.description = s(r, "description");
-                if ty == "websocket_request" {
-                    rd.proto = ReqProto::Ws;
-                    rd.headers = pairs(r, "headers");
-                    rd.body_text = s(r, "message");
-                } else {
-                    rd.proto = ReqProto::Grpc;
-                    rd.headers = pairs(r, "metadata");
-                    rd.body_text = r.get("body").map(|b| s(b, "text")).unwrap_or_default();
-                    rd.grpc_proto = s(r, "protoFilePath");
-                    rd.grpc_method = s(r, "protoMethodName");
-                }
+                let rd = realtime_request(r, &ty);
                 workspaces[wi].items.push(Item {
                     id: s(r, "_id"),
                     parent,
@@ -110,59 +83,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                 });
             }
             "request" => {
-                let mut rd = RequestData::default();
-                rd.method = if s(r, "method").is_empty() {
-                    "GET".into()
-                } else {
-                    s(r, "method")
-                };
-                rd.url = s(r, "url");
-                rd.description = s(r, "description");
-                rd.pre_script = s(r, "preRequestScript");
-                rd.post_script = s(r, "afterResponseScript");
-                rd.params = pairs(r, "parameters");
-                rd.path_params = pairs(r, "pathParameters");
-                rd.headers = pairs(r, "headers");
-                rd.follow_redirects = s(r, "settingFollowRedirects") != "off";
-                rd.send_cookies = r.get("settingSendCookies").and_then(|v| v.as_bool()).unwrap_or(true);
-                rd.store_cookies = r.get("settingStoreCookies").and_then(|v| v.as_bool()).unwrap_or(true);
-                if let Some(b) = r.get("body") {
-                    let mime = s(b, "mimeType");
-                    let text = s(b, "text");
-                    if mime.contains("json") {
-                        rd.body_kind = BodyKind::Json;
-                        rd.body_text = text;
-                    } else if mime.contains("graphql") {
-                        rd.body_kind = BodyKind::Graphql;
-                        if let Ok(g) = serde_json::from_str::<Value>(&text) {
-                            rd.body_text = s(&g, "query");
-                            rd.body_vars = g
-                                .get("variables")
-                                .map(|v| serde_json::to_string_pretty(v).unwrap_or_default())
-                                .unwrap_or_default();
-                        } else {
-                            rd.body_text = text;
-                        }
-                    } else if mime.contains("x-www-form-urlencoded") {
-                        rd.body_kind = BodyKind::FormUrlEncoded;
-                        rd.body_form = pairs(b, "params");
-                    } else if mime.contains("multipart") {
-                        rd.body_kind = BodyKind::Multipart;
-                        rd.body_form = pairs(b, "params");
-                    } else if mime.contains("xml") {
-                        rd.body_kind = BodyKind::Xml;
-                        rd.body_text = text;
-                    } else if mime.contains("yaml") {
-                        rd.body_kind = BodyKind::Yaml;
-                        rd.body_text = text;
-                    } else if !mime.is_empty() || !text.is_empty() {
-                        rd.body_kind = BodyKind::Text;
-                        rd.body_text = text;
-                    }
-                }
-                if let Some(a) = r.get("authentication") {
-                    apply_auth(&mut rd, a);
-                }
+                let rd = http_request(r);
                 workspaces[wi].items.push(Item {
                     id: s(r, "_id"),
                     parent,
@@ -204,33 +125,140 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
         workspaces[wi].folders.entry(folder).or_default().environment = data;
     }
     for w in &mut workspaces {
-        let ids: std::collections::HashSet<String> = w.environments.iter().map(|e| e.id.clone()).collect();
-        for e in &mut w.environments {
-            if e.parent.as_ref().is_some_and(|p| !ids.contains(p)) {
-                e.parent = None;
-            }
-        }
-    }
-    // Fresh ids avoid collisions with already-imported copies.
-    for w in &mut workspaces {
-        let mut map = std::collections::HashMap::new();
-        for it in &w.items {
-            map.insert(it.id.clone(), new_id(if it.is_folder() { "fld" } else { "req" }));
-        }
-        for it in &mut w.items {
-            it.id = map[&it.id].clone();
-            if let Some(p) = &it.parent {
-                it.parent = map.get(p).cloned();
-            }
-        }
-        // Folder settings follow their folders to the new ids.
-        w.folders = std::mem::take(&mut w.folders)
-            .into_iter()
-            .filter_map(|(old_id, settings)| map.get(&old_id).map(|new_id| (new_id.clone(), settings)))
-            .collect();
-        w.id = new_id("wrk");
+        drop_unknown_env_parents(w);
+        give_fresh_ids(w);
     }
     Ok(workspaces)
+}
+
+/// A bare curl command becomes one workspace with one request.
+fn import_curl(text: &str) -> Result<Vec<Workspace>, String> {
+    let r = crate::http::from_curl(text).ok_or("Could not parse curl command")?;
+    let mut w = Workspace::new("Imported from curl");
+    let name = if r.url.is_empty() {
+        "curl request".to_string()
+    } else {
+        r.url.clone()
+    };
+    w.items.push(Item {
+        id: new_id("req"),
+        parent: None,
+        name,
+        expanded: true,
+        kind: ItemKind::Request(Box::new(r)),
+    });
+    Ok(vec![w])
+}
+
+/// A `websocket_request` or `grpc_request` resource.
+fn realtime_request(r: &Value, ty: &str) -> RequestData {
+    let mut rd = RequestData::default();
+    rd.url = s(r, "url");
+    rd.description = s(r, "description");
+    if ty == "websocket_request" {
+        rd.proto = ReqProto::Ws;
+        rd.headers = pairs(r, "headers");
+        rd.body_text = s(r, "message");
+    } else {
+        rd.proto = ReqProto::Grpc;
+        rd.headers = pairs(r, "metadata");
+        rd.body_text = r.get("body").map(|b| s(b, "text")).unwrap_or_default();
+        rd.grpc_proto = s(r, "protoFilePath");
+        rd.grpc_method = s(r, "protoMethodName");
+    }
+    rd
+}
+
+/// An HTTP `request` resource: method, URL, scripts, params, headers, per-request settings, body and auth.
+fn http_request(r: &Value) -> RequestData {
+    let mut rd = RequestData::default();
+    rd.method = if s(r, "method").is_empty() {
+        "GET".into()
+    } else {
+        s(r, "method")
+    };
+    rd.url = s(r, "url");
+    rd.description = s(r, "description");
+    rd.pre_script = s(r, "preRequestScript");
+    rd.post_script = s(r, "afterResponseScript");
+    rd.params = pairs(r, "parameters");
+    rd.path_params = pairs(r, "pathParameters");
+    rd.headers = pairs(r, "headers");
+    rd.follow_redirects = s(r, "settingFollowRedirects") != "off";
+    rd.send_cookies = r.get("settingSendCookies").and_then(|v| v.as_bool()).unwrap_or(true);
+    rd.store_cookies = r.get("settingStoreCookies").and_then(|v| v.as_bool()).unwrap_or(true);
+    if let Some(b) = r.get("body") {
+        apply_body(&mut rd, b);
+    }
+    if let Some(a) = r.get("authentication") {
+        apply_auth(&mut rd, a);
+    }
+    rd
+}
+
+/// Set a request's body from an Insomnia `body` object, choosing the body kind from its MIME type.
+fn apply_body(rd: &mut RequestData, b: &Value) {
+    let mime = s(b, "mimeType");
+    let text = s(b, "text");
+    if mime.contains("json") {
+        rd.body_kind = BodyKind::Json;
+        rd.body_text = text;
+    } else if mime.contains("graphql") {
+        rd.body_kind = BodyKind::Graphql;
+        if let Ok(g) = serde_json::from_str::<Value>(&text) {
+            rd.body_text = s(&g, "query");
+            rd.body_vars = g
+                .get("variables")
+                .map(|v| serde_json::to_string_pretty(v).unwrap_or_default())
+                .unwrap_or_default();
+        } else {
+            rd.body_text = text;
+        }
+    } else if mime.contains("x-www-form-urlencoded") {
+        rd.body_kind = BodyKind::FormUrlEncoded;
+        rd.body_form = pairs(b, "params");
+    } else if mime.contains("multipart") {
+        rd.body_kind = BodyKind::Multipart;
+        rd.body_form = pairs(b, "params");
+    } else if mime.contains("xml") {
+        rd.body_kind = BodyKind::Xml;
+        rd.body_text = text;
+    } else if mime.contains("yaml") {
+        rd.body_kind = BodyKind::Yaml;
+        rd.body_text = text;
+    } else if !mime.is_empty() || !text.is_empty() {
+        rd.body_kind = BodyKind::Text;
+        rd.body_text = text;
+    }
+}
+
+/// A sub-environment whose parent was not imported sits directly under the base environment.
+fn drop_unknown_env_parents(w: &mut Workspace) {
+    let ids: std::collections::HashSet<String> = w.environments.iter().map(|e| e.id.clone()).collect();
+    for e in &mut w.environments {
+        if e.parent.as_ref().is_some_and(|p| !ids.contains(p)) {
+            e.parent = None;
+        }
+    }
+}
+
+/// Fresh ids avoid collisions with already-imported copies. Folder settings follow their folders to the new ids.
+fn give_fresh_ids(w: &mut Workspace) {
+    let mut map = std::collections::HashMap::new();
+    for it in &w.items {
+        map.insert(it.id.clone(), new_id(if it.is_folder() { "fld" } else { "req" }));
+    }
+    for it in &mut w.items {
+        it.id = map[&it.id].clone();
+        if let Some(p) = &it.parent {
+            it.parent = map.get(p).cloned();
+        }
+    }
+    w.folders = std::mem::take(&mut w.folders)
+        .into_iter()
+        .filter_map(|(old_id, settings)| map.get(&old_id).map(|new_id| (new_id.clone(), settings)))
+        .collect();
+    w.id = new_id("wrk");
 }
 
 /// Set a request's auth from an Insomnia `authentication` object. Unknown types leave the auth as it is.

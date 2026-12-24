@@ -1,5 +1,5 @@
 use crate::app::*;
-use crate::http::Response;
+use crate::http::{ImageKind, Response};
 use crate::icons::*;
 use crate::model::*;
 use crate::ui::*;

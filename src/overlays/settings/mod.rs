@@ -265,6 +265,35 @@ impl Insomnia {
             .collect()
     }
 
+    /// While a shortcut is being changed, the next key press becomes its new key. Escape cancels, and a key that
+    /// another shortcut already uses is refused so another can be tried.
+    fn capture_shortcut_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        let Some(name) = self.shortcut_capture else { return };
+        cx.stop_propagation();
+        if ev.keystroke.key == "escape" {
+            self.shortcut_capture = None;
+            cx.notify();
+            return;
+        }
+        let Some(text) = crate::bootstrap::keystroke_text(&ev.keystroke) else {
+            return;
+        };
+        if let Some(other) = crate::bootstrap::shortcut_in_use(name, &text, &self.data.settings.shortcuts) {
+            // Keep capturing so another key can be tried; Escape still cancels.
+            self.toast(
+                format!("{text} is already used by {other}. Press another key, or Escape."),
+                cx,
+            );
+            cx.notify();
+            return;
+        }
+        self.shortcut_capture = None;
+        self.data.settings.shortcuts.insert(name.to_string(), text.clone());
+        self.data.save();
+        self.toast(format!("Saved {text} for {name}. Restart to apply it."), cx);
+        cx.notify();
+    }
+
     pub(super) fn render_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.pal;
         let s = self.data.settings.clone();
@@ -280,32 +309,7 @@ impl Insomnia {
                 .h(px(440.))
                 .overflow_y_scroll()
                 .track_focus(&self.focus)
-                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _w, cx| {
-                    let Some(name) = this.shortcut_capture else { return };
-                    cx.stop_propagation();
-                    if ev.keystroke.key == "escape" {
-                        this.shortcut_capture = None;
-                        cx.notify();
-                        return;
-                    }
-                    let Some(text) = crate::bootstrap::keystroke_text(&ev.keystroke) else {
-                        return;
-                    };
-                    if let Some(other) = crate::bootstrap::shortcut_in_use(name, &text, &this.data.settings.shortcuts) {
-                        // Keep capturing so another key can be tried; Escape still cancels.
-                        this.toast(
-                            format!("{text} is already used by {other}. Press another key, or Escape."),
-                            cx,
-                        );
-                        cx.notify();
-                        return;
-                    }
-                    this.shortcut_capture = None;
-                    this.data.settings.shortcuts.insert(name.to_string(), text.clone());
-                    this.data.save();
-                    this.toast(format!("Saved {text} for {name}. Restart to apply it."), cx);
-                    cx.notify();
-                }))
+                .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _w, cx| this.capture_shortcut_key(ev, cx)))
                 .child(settings_row(
                     &p,
                     "Dark theme",

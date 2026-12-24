@@ -37,7 +37,7 @@ impl Insomnia {
                             })),
                     ),
             )
-            .child(match (self.resp_raw, res.image_format()) {
+            .child(match (self.resp_raw, res.image_kind().map(gpui_image_format)) {
                 (false, None) if res.content_type().contains("application/pdf") => v_flex()
                     .flex_1()
                     .min_h_0()
@@ -298,5 +298,37 @@ impl Insomnia {
             )
             .child(div().flex_1().min_h_0().child(timeline_view(p, res, full)))
             .into_any_element()
+    }
+}
+
+/// gpui's image format for a response image kind.
+fn gpui_image_format(kind: ImageKind) -> ImageFormat {
+    match kind {
+        ImageKind::Png => ImageFormat::Png,
+        ImageKind::Jpeg => ImageFormat::Jpeg,
+        ImageKind::Gif => ImageFormat::Gif,
+        ImageKind::Webp => ImageFormat::Webp,
+        ImageKind::Svg => ImageFormat::Svg,
+        ImageKind::Bmp => ImageFormat::Bmp,
+    }
+}
+
+#[cfg(test)]
+mod image_format_tests {
+    use super::{ImageFormat, ImageKind, gpui_image_format};
+
+    #[test]
+    fn every_image_kind_maps_to_its_gpui_format() {
+        let pairs = [
+            (ImageKind::Png, ImageFormat::Png),
+            (ImageKind::Jpeg, ImageFormat::Jpeg),
+            (ImageKind::Gif, ImageFormat::Gif),
+            (ImageKind::Webp, ImageFormat::Webp),
+            (ImageKind::Svg, ImageFormat::Svg),
+            (ImageKind::Bmp, ImageFormat::Bmp),
+        ];
+        for (kind, format) in pairs {
+            assert_eq!(gpui_image_format(kind), format);
+        }
     }
 }

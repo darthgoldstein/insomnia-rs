@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// An image format the response preview can show. The view maps it to gpui's own type, so this module stays
+/// free of UI types.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageKind {
+    Png,
+    Jpeg,
+    Gif,
+    Webp,
+    Svg,
+    Bmp,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Response {
     pub status: u16,
@@ -40,20 +52,21 @@ impl Response {
             .map(|(_, v)| v.to_lowercase())
             .unwrap_or_default()
     }
-    pub fn image_format(&self) -> Option<gpui::ImageFormat> {
+    /// The image kind named by the content type, or `None` when the body is not an image the preview can show.
+    pub fn image_kind(&self) -> Option<ImageKind> {
         let ct = self.content_type();
         Some(if ct.contains("image/png") {
-            gpui::ImageFormat::Png
+            ImageKind::Png
         } else if ct.contains("image/jpeg") || ct.contains("image/jpg") {
-            gpui::ImageFormat::Jpeg
+            ImageKind::Jpeg
         } else if ct.contains("image/gif") {
-            gpui::ImageFormat::Gif
+            ImageKind::Gif
         } else if ct.contains("image/webp") {
-            gpui::ImageFormat::Webp
+            ImageKind::Webp
         } else if ct.contains("image/svg") {
-            gpui::ImageFormat::Svg
+            ImageKind::Svg
         } else if ct.contains("image/bmp") {
-            gpui::ImageFormat::Bmp
+            ImageKind::Bmp
         } else {
             return None;
         })
