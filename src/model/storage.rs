@@ -79,7 +79,7 @@ pub enum LoadResult {
     },
 }
 
-/// Version of the on-disk layout. Bump it with a migration step in [`migrate`] whenever the shape changes.
+/// Version of the on-disk layout. Bump it with a migration step in `migrate` whenever the shape changes.
 /// Files without a `format_version` field are version 0 (everything written before versioning).
 pub const FORMAT_VERSION: u32 = 1;
 
