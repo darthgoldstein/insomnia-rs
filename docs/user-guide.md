@@ -55,19 +55,19 @@ Insomnia.
 
 ## Keyboard shortcuts
 
-| Action | Default | Name in `data.json` |
-| --- | --- | --- |
-| Send request | `cmd-enter` | `SendRequest` |
-| New request | `cmd-n` | `NewRequest` |
-| New folder | `cmd-shift-n` | `NewFolder` |
-| Focus the URL bar | `cmd-l` | `FocusUrl` |
-| Preferences | `cmd-,` | `OpenSettings` |
-| Show or hide the sidebar | `cmd-\` | `ToggleSidebar` |
-| Duplicate request | `cmd-d` | `DuplicateRequest` |
-| Close a dialog | `escape` | `CloseOverlay` |
-| Dashboard | `cmd-shift-d` | `GoDashboard` |
-| Quick open | `cmd-p` | `QuickOpen` |
-| Quit | `cmd-q` | `Quit` |
+| Action                   | Default       | Name in `data.json` |
+| ------------------------ | ------------- | ------------------- |
+| Send request             | `cmd-enter`   | `SendRequest`       |
+| New request              | `cmd-n`       | `NewRequest`        |
+| New folder               | `cmd-shift-n` | `NewFolder`         |
+| Focus the URL bar        | `cmd-l`       | `FocusUrl`          |
+| Preferences              | `cmd-,`       | `OpenSettings`      |
+| Show or hide the sidebar | `cmd-\`       | `ToggleSidebar`     |
+| Duplicate request        | `cmd-d`       | `DuplicateRequest`  |
+| Close a dialog           | `escape`      | `CloseOverlay`      |
+| Dashboard                | `cmd-shift-d` | `GoDashboard`       |
+| Quick open               | `cmd-p`       | `QuickOpen`         |
+| Quit                     | `cmd-q`       | `Quit`              |
 
 Change a shortcut in Preferences → Keyboard shortcuts: choose **Change**, press the new keys, and press
 Escape to cancel. Changes take effect after you restart the app. A shortcut that does not parse is ignored and

@@ -17,17 +17,21 @@ A plugin exports any of these:
 
 ```js
 module.exports.requestHooks = [
-  (context) => { context.request.setHeader('X-Trace', '1'); },
+  (context) => {
+    context.request.setHeader("X-Trace", "1");
+  },
 ];
 module.exports.responseHooks = [
-  (context) => { console.log(context.response.getStatusCode()); },
+  (context) => {
+    console.log(context.response.getStatusCode());
+  },
 ];
 module.exports.templateTags = [
   {
-    name: 'shout',
-    displayName: 'Shout',
+    name: "shout",
+    displayName: "Shout",
     args: [],
-    run: (context, text) => String(text || '').toUpperCase(),  // args after context
+    run: (context, text) => String(text || "").toUpperCase(), // args after context
   },
 ];
 ```
@@ -41,13 +45,13 @@ Hooks run file by file, in the order the files were loaded, and within a file in
 
 ## The context
 
-| Object | What it holds |
-| --- | --- |
-| `request` | The request being sent: `getUrl`/`setUrl`, `getMethod`/`setMethod`, `getHeader`/`getHeaders`/`hasHeader`/`setHeader`/`addHeader`/`removeHeader`, `getBody`/`setBody`. It also has `getEnvironmentVariable`, `getEnvironment` and `setEnvironmentVariable` for the active environment. |
-| `response` | Response hooks only: `getStatusCode`, `getStatusMessage`, `getTime`, `getBytesRead`, `getHeader`/`getHeaders`, `getBody`. It is `null` in request hooks. |
-| `store` | Key-value storage with `getItem`, `setItem` and `hasItem`. The methods return promises. |
-| `app` | `alert(title, message)` adds a line to the plugin log. `prompt` returns `null` and `getPath` returns `''`; plugins cannot open dialogs or read paths. |
-| `console` | `log`, `info`, `warn`, `error`. Output appears in the request's console. |
+| Object     | What it holds                                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`  | The request being sent: `getUrl`/`setUrl`, `getMethod`/`setMethod`, `getHeader`/`getHeaders`/`hasHeader`/`setHeader`/`addHeader`/`removeHeader`, `getBody`/`setBody`. It also has `getEnvironmentVariable`, `getEnvironment` and `setEnvironmentVariable` for the active environment. |
+| `response` | Response hooks only: `getStatusCode`, `getStatusMessage`, `getTime`, `getBytesRead`, `getHeader`/`getHeaders`, `getBody`. It is `null` in request hooks.                                                                                                                              |
+| `store`    | Key-value storage with `getItem`, `setItem` and `hasItem`. The methods return promises.                                                                                                                                                                                               |
+| `app`      | `alert(title, message)` adds a line to the plugin log. `prompt` returns `null` and `getPath` returns `''`; plugins cannot open dialogs or read paths.                                                                                                                                 |
+| `console`  | `log`, `info`, `warn`, `error`. Output appears in the request's console.                                                                                                                                                                                                              |
 
 Header names are matched without regard to case.
 
