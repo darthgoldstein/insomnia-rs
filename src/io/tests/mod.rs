@@ -17,3 +17,6 @@ mod export;
 
 #[cfg(test)]
 mod importer_breadth;
+
+#[cfg(test)]
+mod upstream_fixtures;

@@ -1,0 +1,92 @@
+name: Upstream sync
+
+# Weekly comparison with the latest Insomnia release, for compatibility data only (file formats, importer fixtures,
+# theme names and the `insomnia.*` script API). It writes a drift report to the job summary and as an artifact.
+# It never opens pull requests or pushes: a person reads the report and decides what to change.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Insomnia tag to compare with (default: the latest core@ release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  drift:
+    name: drift report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pick the Insomnia release
+        id: tag
+        env:
+          REQUESTED: ${{ inputs.tag }}
+        run: |
+          tag="$REQUESTED"
+          if [ -z "$tag" ]; then
+            # Stable core@X.Y.Z releases; the three-digit major leaves out the old calendar-versioned tags.
+            tag="$(git ls-remote --tags --refs https://github.com/Kong/insomnia 'core@*' |
+              sed 's|.*refs/tags/||' | grep -E '^core@[0-9]{1,3}\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Sparse checkout of the files the report reads
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch "$TAG" https://github.com/Kong/insomnia upstream
+          git -C upstream sparse-checkout set --no-cone /LICENSE \
+            /packages/insomnia/src/plugins/themes/ \
+            /packages/insomnia-scripting-environment/src/objects/ \
+            /packages/insomnia/src/main/importers/importers/fixtures/
+          git -C upstream checkout --quiet
+      - name: Drift report (fails if upstream's licence changed)
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          status=0
+          python3 scripts/sync-upstream.py upstream --tag "$TAG" > drift.md || status=$?
+          cat drift.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Linux system libraries for gpui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Import every upstream importer fixture
+        run: |
+          status=0
+          UPSTREAM_FIXTURES="$PWD/upstream/packages/insomnia/src/main/importers/importers/fixtures" \
+            cargo test --locked --lib upstream_fixtures -- --ignored --nocapture > fixtures.txt 2>&1 || status=$?
+          {
+            echo '## Importer fixtures'
+            echo
+            echo '```'
+            grep -E 'expected fixtures|new:|no longer import|test result' fixtures.txt || tail -20 fixtures.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-drift
+          path: |
+            drift.md
+            fixtures.txt
+          if-no-files-found: ignore

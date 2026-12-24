@@ -1,0 +1,8 @@
+# The Insomnia release this app was last compared against. Only compatibility data is read from it: file formats,
+# importer fixtures, theme names and the `insomnia.*` script API. No Insomnia code or artwork is copied.
+# scripts/sync-upstream.py reports what changed since; .github/workflows/upstream-sync.yml runs it weekly.
+repository = "https://github.com/Kong/insomnia"
+tag = "core@13.5.0"
+commit = "69daa66f21d733c7eca583f4ee36cc21526c9691"
+license = "Apache-2.0"
+license_sha256 = "4197d1eeea274289901dc8b68e16f538ceb535ce1ff592f6895c0a7439908ca2"

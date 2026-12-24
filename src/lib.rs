@@ -32,6 +32,7 @@ pub mod script;
 #[cfg(test)]
 mod test_util;
 pub mod ui;
+pub mod upstream;
 #[cfg(test)]
 mod view_tests;
 pub mod views;

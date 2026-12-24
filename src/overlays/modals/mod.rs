@@ -85,7 +85,11 @@ impl Insomnia {
                     .text_xs()
                     .text_color(p.muted)
                     .child("A native API client written in Rust."),
-            );
+            )
+            .child(div().text_xs().text_color(p.muted).child(format!(
+                "File formats checked against Insomnia {}",
+                crate::upstream::tag()
+            )));
         self.modal_shell("About", 380.0, body, None, cx)
     }
 
