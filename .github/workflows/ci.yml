@@ -225,3 +225,50 @@ jobs:
         run: |
           bin="$(go env GOPATH)/bin/gitleaks"
           "$bin" git . --config .gitleaks.toml --no-banner --redact
+
+  vet:
+    name: cargo vet (supply chain)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-vet@0.10.5
+      # Every dependency in Cargo.lock must be audited or listed as an exemption in supply-chain/.
+      - run: cargo vet --locked
+
+  quality:
+    name: quality report
+    if: always()
+    needs: [fmt, clippy, test, lint, deny, audit, coverage, secrets, docs, vet]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: lcov
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Node tooling (pinned in package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Measure duplicate code
+        run: npx --no-install jscpd --reporters json --output jscpd-report || true
+      - name: Write quality.md
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$NEEDS" > needs.json
+          python3 scripts/quality-report.py needs.json lcov.info jscpd-report/jscpd-report.json > quality.md
+          cat quality.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality
+          path: quality.md
+      - name: Fail when any check failed
+        run: "! grep -q '^Failed:' quality.md"

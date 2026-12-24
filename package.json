@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@taplo/cli": "0.7.0",
+    "jscpd": "4.3.0",
     "markdownlint-cli2": "0.18.1",
     "prettier": "3.6.2"
   },

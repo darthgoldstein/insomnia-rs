@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every formatter and linter the project uses, over every tracked file. CI, lefthook and `just lint` all run this.
-# Needs: cargo (nightly from rust-toolchain.toml), `npm ci` for the Node tools, shellcheck, shfmt, actionlint, typos, zizmor.
+# Needs: cargo (nightly from rust-toolchain.toml), `npm ci` for the Node tools (prettier, taplo, markdownlint, jscpd), shellcheck, shfmt, actionlint, typos, zizmor.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -48,6 +48,7 @@ step "shellcheck (shell)" shellcheck scripts/*.sh
 step "actionlint (workflows)" actionlint -no-color
 step "zizmor (workflow security)" zizmor --offline .github/workflows
 step "layering (logic modules free of the UI)" scripts/check-layers.sh
+step "jscpd (duplicate code, threshold in .jscpd.json)" npx --no-install jscpd
 step "typos (spelling)" typos
 step "just (justfile)" just --fmt --check --unstable
 step "whitespace and final newline (all text files)" check_whitespace
