@@ -8,3 +8,7 @@ wrk = "wrk"
 pn = "pn"
 PN = "PN"
 fo = "fo"
+# Crate names in THIRD_PARTY_LICENSES.md (flate2, writeable, zed-scap).
+flate = "flate"
+writeable = "writeable"
+scap = "scap"
