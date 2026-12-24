@@ -6,4 +6,5 @@ type-complexity-threshold = 300
 disallowed-methods = [
     { path = "std::env::set_var", reason = "not thread-safe; pass configuration explicitly" },
     { path = "std::env::remove_var", reason = "not thread-safe; pass configuration explicitly" },
+    { path = "std::fs::remove_dir_all", reason = "deletes a whole tree; only the data-directory cleanup and test_util::remove_tree may call it" },
 ]

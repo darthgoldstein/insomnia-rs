@@ -55,13 +55,7 @@ impl Insomnia {
                                 None => format!("{}", r.status),
                             }),
                     )
-                    .child(
-                        div()
-                            .w(px(64.))
-                            .text_xs()
-                            .text_color(p.muted)
-                            .child(crate::ui::format_time(r.ms)),
-                    )
+                    .child(div().w(px(64.)).text_xs().text_color(p.muted).child(format_time(r.ms)))
                     .when(r.pass + r.fail > 0, |d| {
                         d.child(
                             div()

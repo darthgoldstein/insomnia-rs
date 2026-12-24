@@ -64,7 +64,7 @@ fn the_auth_fields_report_their_edits(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_request_url_sends_on_enter_and_refreshes_on_edit(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    let id = super::sending_paths::new_request(window, &mut vcx, "Enter", ReqProto::Http);
+    let id = sending_paths::new_request(window, &mut vcx, "Enter", ReqProto::Http);
     focus_input(window, &mut vcx, |app| app.url.clone());
     vcx.simulate_input("http://127.0.0.1:1/enter");
     frame(window, &mut vcx);
@@ -187,7 +187,7 @@ fn the_ca_input_saves_the_certificate_path(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_grpc_path_loads_its_proto_on_enter(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    let _ = super::sending_paths::new_request(window, &mut vcx, "Proto", ReqProto::Grpc);
+    let _ = sending_paths::new_request(window, &mut vcx, "Proto", ReqProto::Grpc);
     act(window, &mut vcx, |app, _, _| app.req_tab = ReqTab::Proto);
     frame(window, &mut vcx);
     let path = crate::grpc::tests::proto_file("inputs", crate::grpc::tests::PROTO)

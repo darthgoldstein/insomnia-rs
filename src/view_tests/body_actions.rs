@@ -96,7 +96,7 @@ fn save_response_writes_each_kind_of_body_to_the_downloads_folder(cx: &mut TestA
             .expect("a saved file with that extension");
         assert_eq!(std::fs::read_to_string(saved).expect("saved body"), reply);
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    crate::test_util::remove_tree(&dir);
 }
 
 #[gpui::test]
@@ -271,7 +271,7 @@ fn the_verify_switch_is_offered_for_an_http_request_too(cx: &mut TestAppContext)
     let id = new_request(window, &mut vcx, "Secure", ReqProto::Http);
     act(window, &mut vcx, {
         let id = id.clone();
-        move |app, window, cx| app.run_action(crate::app::MenuAction::ItemSettings(id), window, cx)
+        move |app, window, cx| app.run_action(MenuAction::ItemSettings(id), window, cx)
     });
     frame(window, &mut vcx);
     click(window, &mut vcx, "rq-verify");

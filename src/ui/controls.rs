@@ -176,7 +176,7 @@ pub fn tab_dot(p: &Pal) -> Div {
 pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
     let mut d = div()
         .id(id)
-        .role(accesskit::Role::CheckBox)
+        .role(Role::CheckBox)
         .flex()
         .items_center()
         .justify_center()
@@ -198,6 +198,7 @@ pub fn checkbox(id: impl Into<ElementId>, on: bool, p: &Pal) -> Stateful<Div> {
 }
 
 /// The focus handle a switch keeps between frames, so the switch can be reached with Tab.
+#[derive(Debug)]
 pub struct SwitchFocus(pub FocusHandle);
 
 /// An on/off switch. It is a tab stop with its own focus handle; a focused switch fires its click handler
@@ -209,13 +210,13 @@ pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal, window: &mut Window, 
         .read(cx)
         .0
         .clone();
-    let knob = div().size(px(12.)).rounded_full().bg(gpui::white());
+    let knob = div().size(px(12.)).rounded_full().bg(white());
     let mut d = div()
         .id(id)
         .track_focus(&focus)
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
-        .role(accesskit::Role::Switch)
+        .role(Role::Switch)
         .flex()
         .items_center()
         .w(px(30.))

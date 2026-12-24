@@ -133,8 +133,7 @@ impl Insomnia {
                                         let missing = ev.token().id().as_ref() == "missing";
                                         let _ = me.update(cx, |this, cx| {
                                             let env = this.env_value();
-                                            this.pill_preview =
-                                                hovered.then(|| crate::app::pill_preview_text(&raw, missing, &env));
+                                            this.pill_preview = hovered.then(|| pill_preview_text(&raw, missing, &env));
                                             cx.notify();
                                         });
                                     }

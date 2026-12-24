@@ -218,7 +218,7 @@ fn each_body_kind_sets_its_content_type_unless_one_is_already_set() {
 
 #[test]
 fn digest_sha256_matches_the_rfc_7616_example() {
-    let r = crate::http::digest_response(
+    let r = digest_response(
         "SHA-256",
         "Mufasa",
         "Circle of Life",
@@ -239,7 +239,7 @@ fn digest_sha256_matches_the_rfc_7616_example() {
 /// The RFC 7616 example inputs, reused for each algorithm below. Expected values come from
 /// Python's hashlib, independently of this code.
 fn rfc7616_inputs(alg: &str) -> Result<String, String> {
-    crate::http::digest_response(
+    digest_response(
         alg,
         "Mufasa",
         "Circle of Life",
@@ -292,9 +292,9 @@ fn digest_algorithm_names_are_case_insensitive() {
 
 #[test]
 fn digest_refuses_an_unsupported_algorithm_instead_of_using_md5() {
-    let err = crate::http::digest_response("SHA-1", "u", "p", "r", "n", "GET", "/", "", "", "").unwrap_err();
+    let err = digest_response("SHA-1", "u", "p", "r", "n", "GET", "/", "", "", "").unwrap_err();
     assert_eq!(err, "Digest algorithm SHA-1 is not supported");
-    let err = crate::http::digest_header(
+    let err = digest_header(
         "Digest realm=\"r\", nonce=\"n\", algorithm=SHA-1",
         "u",
         "p",
@@ -307,7 +307,7 @@ fn digest_refuses_an_unsupported_algorithm_instead_of_using_md5() {
 
 #[test]
 fn digest_refuses_qop_it_cannot_answer() {
-    let err = crate::http::digest_header(
+    let err = digest_header(
         "Digest realm=\"r\", nonce=\"n\", qop=\"auth-int\"",
         "u",
         "p",
@@ -320,7 +320,7 @@ fn digest_refuses_qop_it_cannot_answer() {
 
 #[test]
 fn digest_without_qop_uses_the_older_formula() {
-    let r = crate::http::digest_response(
+    let r = digest_response(
         "MD5",
         "Mufasa",
         "Circle Of Life",
@@ -338,7 +338,7 @@ fn digest_without_qop_uses_the_older_formula() {
 #[test]
 fn digest_header_is_consistent_with_its_own_parameters() {
     let challenge = "Digest realm=\"testrealm@host.com\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\", qop=\"auth,auth-int\", algorithm=MD5, opaque=\"o-1\"";
-    let header = crate::http::digest_header(
+    let header = digest_header(
         challenge,
         "Mufasa",
         "Circle Of Life",
@@ -366,7 +366,7 @@ fn digest_header_is_consistent_with_its_own_parameters() {
     assert_eq!(field("nc"), "00000001");
     assert_eq!(field("opaque"), "o-1");
     let cnonce = field("cnonce");
-    let expected = crate::http::digest_response(
+    let expected = digest_response(
         "MD5",
         "Mufasa",
         "Circle Of Life",
@@ -384,9 +384,9 @@ fn digest_header_is_consistent_with_its_own_parameters() {
 
 #[test]
 fn digest_header_needs_a_realm_and_a_nonce() {
-    let no_nonce = crate::http::digest_header("Digest realm=\"r\"", "u", "p", "GET", "https://h.test/");
+    let no_nonce = digest_header("Digest realm=\"r\"", "u", "p", "GET", "https://h.test/");
     assert_eq!(no_nonce.unwrap_err(), "Server sent no usable Digest challenge");
-    let no_realm = crate::http::digest_header("Digest nonce=\"n\"", "u", "p", "GET", "https://h.test/");
+    let no_realm = digest_header("Digest nonce=\"n\"", "u", "p", "GET", "https://h.test/");
     assert_eq!(no_realm.unwrap_err(), "Server sent no usable Digest challenge");
 }
 
@@ -450,7 +450,7 @@ fn a_server_slower_than_the_timeout_is_reported_as_an_error() {
         timeout_secs: 1,
         ..Settings::default()
     };
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     let res = send(
         prepared(format!("http://{addr}/slow")),
         &settings,

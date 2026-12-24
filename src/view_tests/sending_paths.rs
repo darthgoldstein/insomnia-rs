@@ -65,7 +65,7 @@ pub(super) fn finished_response(
 
 fn plugin_folder(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("insomnia-plugins-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    crate::test_util::remove_tree(&dir);
     std::fs::create_dir_all(&dir).expect("plugin folder");
     dir
 }
@@ -266,7 +266,7 @@ fn request_and_response_plugins_run_around_the_send(cx: &mut TestAppContext) {
     assert!(logs.iter().any(|m| m.contains("request hooked")), "{logs:?}");
     assert!(logs.iter().any(|m| m.contains("response hooked 200")), "{logs:?}");
     assert!(logs.iter().any(|m| m.contains("hook failed")), "{logs:?}");
-    let _ = std::fs::remove_dir_all(&folder);
+    crate::test_util::remove_tree(&folder);
 }
 
 #[gpui::test]
@@ -284,7 +284,7 @@ fn a_request_plugin_that_fails_stops_the_send_with_its_reason(cx: &mut TestAppCo
     set_url(window, &mut vcx, "http://127.0.0.1:1/never");
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     frame(window, &mut vcx);
-    let _ = std::fs::remove_dir_all(&folder);
+    crate::test_util::remove_tree(&folder);
     let res = act(window, &mut vcx, |app, _, _| app.responses.get(&id).cloned()).expect("response");
     assert!(
         res.timeline.iter().any(|(_, m)| m.contains("plugin stopped")),
@@ -308,7 +308,7 @@ fn a_response_plugin_error_is_listed_in_the_timeline(cx: &mut TestAppContext) {
     set_url(window, &mut vcx, &base);
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     let res = finished_response(window, &mut vcx, &id).expect("response stored");
-    let _ = std::fs::remove_dir_all(&folder);
+    crate::test_util::remove_tree(&folder);
     assert!(
         res.timeline.iter().any(|(_, m)| m.contains("late failure")),
         "{:?}",
@@ -367,7 +367,7 @@ fn a_plugin_that_never_finishes_is_stopped_and_reported_before_and_after_the_sen
     set_url(window, &mut vcx, &base);
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     let res = finished_response(window, &mut vcx, &id).expect("response stored");
-    let _ = std::fs::remove_dir_all(&folder);
+    crate::test_util::remove_tree(&folder);
     let errors = res
         .timeline
         .iter()

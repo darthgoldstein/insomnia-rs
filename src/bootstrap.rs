@@ -190,6 +190,10 @@ pub fn start(cx: &mut App) {
 }
 
 /// Diagnostic: list the installed fonts whose names suggest the icon font.
+#[allow(
+    clippy::print_stderr,
+    reason = "font diagnostics are printed only when asked for with an environment variable"
+)]
 fn log_icon_fonts(names: &[String], enabled: bool) {
     if !enabled {
         return;
@@ -255,6 +259,10 @@ pub fn write_crash_report(dir: &Path, now: u64, report: &str) -> Option<PathBuf>
 
 /// On panic, write a crash report to the app directory before the default message is printed.
 /// The report holds the panic message, location and a backtrace, so a user can attach it to an issue.
+#[allow(
+    clippy::print_stderr,
+    reason = "the crash report path is printed as the app goes down, when no window can show it"
+)]
 pub fn install_crash_log() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -277,6 +285,10 @@ pub fn install_crash_log() {
 mod screenshots {
     use super::*;
 
+    #[allow(
+        clippy::print_stderr,
+        reason = "scripts/screenshots-xvfb.sh reads these markers from stderr"
+    )]
     pub fn maybe_run(view: &Entity<Insomnia>, window: &mut Window, cx: &mut App) {
         if let Ok(dir) = std::env::var("INSOMNIA_SHOT") {
             let scenes = scenes_from_env(&std::env::var("INSOMNIA_SCENES").unwrap_or_default());
@@ -395,10 +407,10 @@ mod tests {
         o.insert("SendRequest".to_string(), "cmd-shift-s".to_string());
         o.insert("NewRequest".to_string(), "cmd-x-y".to_string());
         o.insert("NewFolder".to_string(), "   ".to_string());
-        assert_eq!(super::shortcut("SendRequest", "cmd-enter", &o), "cmd-shift-s");
-        assert_eq!(super::shortcut("NewRequest", "cmd-n", &o), "cmd-n");
-        assert_eq!(super::shortcut("NewFolder", "cmd-shift-n", &o), "cmd-shift-n");
-        assert_eq!(super::shortcut("FocusUrl", "cmd-l", &o), "cmd-l");
+        assert_eq!(shortcut("SendRequest", "cmd-enter", &o), "cmd-shift-s");
+        assert_eq!(shortcut("NewRequest", "cmd-n", &o), "cmd-n");
+        assert_eq!(shortcut("NewFolder", "cmd-shift-n", &o), "cmd-shift-n");
+        assert_eq!(shortcut("FocusUrl", "cmd-l", &o), "cmd-l");
         assert_eq!(key_bindings(&o).len(), 11);
     }
 

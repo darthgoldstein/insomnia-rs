@@ -80,7 +80,7 @@ fn the_history_menu_lists_past_responses_and_shows_the_chosen_one(cx: &mut TestA
     frame(window, &mut vcx);
     // The menu lists the two history entries first, then the copy actions.
     click(window, &mut vcx, "resp-history");
-    click(window, &mut vcx, super::request_view::MENU_ITEMS[1]);
+    click(window, &mut vcx, request_view::MENU_ITEMS[1]);
     let status = act(window, &mut vcx, {
         let id = id.clone();
         move |app, _, _| app.responses.get(&id).map(|r| r.status)
@@ -145,7 +145,7 @@ fn the_grpc_method_menu_picks_a_loaded_method(cx: &mut TestAppContext) {
     });
     frame(window, &mut vcx);
     click(window, &mut vcx, "grpc-method");
-    click(window, &mut vcx, super::request_view::MENU_ITEMS[1]);
+    click(window, &mut vcx, request_view::MENU_ITEMS[1]);
     let (chosen, methods) = act(window, &mut vcx, |app, _, _| {
         (
             app.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default(),

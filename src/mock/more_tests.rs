@@ -129,9 +129,9 @@ fn a_garbage_request_is_answered_without_crashing_the_server() {
 
 #[test]
 fn a_busy_port_is_reported_not_panicked_on() {
-    let blocker = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let blocker = TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = blocker.local_addr().expect("addr").port();
-    let err = MockServer::start(port, vec![]).err().expect("second listener fails");
+    let err = MockServer::start(port, vec![]).expect_err("second listener fails");
     assert!(err.contains(&format!("cannot listen on port {port}")), "{err}");
 }
 
@@ -141,7 +141,7 @@ fn dropping_the_server_frees_its_port() {
     let port = srv.port;
     drop(srv);
     for _ in 0..40 {
-        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
             return;
         }
         std::thread::sleep(Duration::from_millis(50));

@@ -72,7 +72,7 @@ fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut 
                     .child(
                         div()
                             .text_xs()
-                            .font_family(crate::ui::MONO)
+                            .font_family(MONO)
                             .text_color(p.muted)
                             .child(key.to_string()),
                     )
@@ -179,11 +179,11 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
         .py_3()
         .border_b_1()
         .border_color(p.border.opacity(0.5));
-    let current = crate::app::effective_theme(s, system_dark);
-    for (i, t) in crate::ui::themes().iter().enumerate() {
+    let current = effective_theme(s, system_dark);
+    for (i, t) in themes().iter().enumerate() {
         let sel = t.name == current;
         let name = t.name.clone();
-        let swatch = |col: &str| div().w(px(10.)).h(px(18.)).bg(crate::ui::hex(col));
+        let swatch = |col: &str| div().w(px(10.)).h(px(18.)).bg(hex(col));
         grid = grid.child(
             h_flex()
                 .id(("theme", i))
@@ -209,11 +209,7 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
                 .child(div().text_size(fs_sm()).child(t.display.clone()))
                 .on_click(cx.listener(move |this, _, w, cx| {
                     if this.data.settings.auto_theme {
-                        let dark = crate::ui::themes()
-                            .iter()
-                            .find(|x| x.name == name)
-                            .map(|x| x.dark)
-                            .unwrap_or(true);
+                        let dark = themes().iter().find(|x| x.name == name).map(|x| x.dark).unwrap_or(true);
                         if dark {
                             this.data.settings.dark_theme = name.clone()
                         } else {
@@ -472,7 +468,7 @@ impl Insomnia {
                     "Sent with every request unless a header overrides it",
                     div()
                         .text_xs()
-                        .font_family(crate::ui::MONO)
+                        .font_family(MONO)
                         .text_color(p.muted)
                         .child(s.user_agent.clone()),
                 ));

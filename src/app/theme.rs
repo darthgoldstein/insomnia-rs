@@ -36,11 +36,11 @@ impl Insomnia {
     }
 }
 
-pub fn apply_theme(pal: &Pal, cx: &mut gpui::App) {
+pub fn apply_theme(pal: &Pal, cx: &mut App) {
     let theme = gpui_component::Theme::global_mut(cx);
     theme.font_size = crate::ui::rem(1.0);
     theme.mono_font_size = crate::ui::rem(1.0);
-    theme.radius = gpui::px(1.4);
+    theme.radius = px(1.4);
     theme.background = pal.bg;
     theme.foreground = pal.text;
     theme.border = pal.hl_sm;

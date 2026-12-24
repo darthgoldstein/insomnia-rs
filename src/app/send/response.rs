@@ -6,13 +6,13 @@ impl Insomnia {
     pub(crate) fn on_response(&mut self, id: String, mut res: Response, window: &mut Window, cx: &mut Context<Self>) {
         self.sending.remove(&id);
         // The console keeps what was sent and said, but never the values of secret-looking variables.
-        let secrets = crate::model::secret_values(&self.env_value_for(Some(&id)));
+        let secrets = secret_values(&self.env_value_for(Some(&id)));
         if !secrets.is_empty() {
             for (_, line) in &mut res.timeline {
-                *line = crate::model::mask_secrets(line, &secrets);
+                *line = mask_secrets(line, &secrets);
             }
             let sent = String::from_utf8_lossy(&res.sent_body).into_owned();
-            res.sent_body = crate::model::mask_secrets(&sent, &secrets).into_bytes();
+            res.sent_body = mask_secrets(&sent, &secrets).into_bytes();
         }
         let request_stores = self
             .ws()
@@ -236,7 +236,7 @@ mod runner_row_tests {
 impl Insomnia {
     /// Delete the spilled body files of responses that have left the history. A file is kept while any history
     /// entry or shown response still uses it, so a response that was shown again is not lost.
-    pub(crate) fn release_spilled(&self, gone: Vec<crate::http::Response>) {
+    pub(crate) fn release_spilled(&self, gone: Vec<Response>) {
         for r in gone {
             let Some(path) = r.body_file else { continue };
             let still_used = self

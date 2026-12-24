@@ -113,7 +113,7 @@ fn the_runner_lists_requests_and_runs_again(cx: &mut TestAppContext) {
         app.create_workspace("Runner", window, cx)
     });
     act(window, &mut vcx, |app, window, cx| {
-        app.create_request("Runnable", None, crate::model::ReqProto::Http, window, cx)
+        app.create_request("Runnable", None, ReqProto::Http, window, cx)
     });
     act(window, &mut vcx, |app, _, _| app.modal = Some(Modal::Runner));
     frame(window, &mut vcx);

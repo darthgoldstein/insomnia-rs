@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[derive(Debug)]
 pub struct MockServer {
     pub port: u16,
     stop: Arc<AtomicBool>,

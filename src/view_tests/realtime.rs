@@ -250,7 +250,7 @@ fn clearing_the_websocket_log_empties_it(cx: &mut TestAppContext) {
         })
     }));
     frame(window, &mut vcx);
-    super::request_view::click(window, &mut vcx, "ws-clear");
+    click(window, &mut vcx, "ws-clear");
     let remaining = act(window, &mut vcx, {
         let id = id.clone();
         move |app, _, _| {

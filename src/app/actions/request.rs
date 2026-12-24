@@ -90,7 +90,7 @@ impl Insomnia {
             }
             MenuAction::SaveResponse => {
                 if let Some(r) = self.active_id().and_then(|id| self.responses.get(&id)) {
-                    let dir = crate::model::downloads_dir();
+                    let dir = downloads_dir();
                     let path = dir.join(format!("response-{}.{}", r.at, response_ext(r)));
                     match std::fs::write(&path, r.body_bytes()) {
                         Ok(_) => self.toast(format!("Saved to {}", path.display()), cx),
@@ -101,7 +101,7 @@ impl Insomnia {
             MenuAction::SaveResponseAs => {
                 let r = self.active_id().and_then(|id| self.responses.get(&id)).cloned()?;
                 let name = format!("response-{}.{}", r.at, response_ext(&r));
-                let rx = cx.prompt_for_new_path(&crate::model::downloads_dir(), Some(&name));
+                let rx = cx.prompt_for_new_path(&downloads_dir(), Some(&name));
                 cx.spawn_in(window, async move |this, cx| {
                     if let Ok(Ok(Some(path))) = rx.await {
                         let _ = this.update_in(cx, |this, _w, cx| this.write_response_to(&path, &r.body_bytes(), cx));
@@ -139,7 +139,7 @@ impl Insomnia {
 }
 
 /// File extension for a saved response, from the first bytes: JSON, HTML/XML or plain text.
-pub(crate) fn response_ext(r: &crate::http::Response) -> &'static str {
+pub(crate) fn response_ext(r: &Response) -> &'static str {
     let bytes = r.body_bytes();
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(64)]);
     let head = head.trim_start();

@@ -16,7 +16,7 @@ pub(super) fn logo(p: &Pal) -> Div {
                 .top(px(5.))
                 .size(px(14.))
                 .rounded_full()
-                .bg(gpui::white()),
+                .bg(white()),
         )
         .child(
             div()

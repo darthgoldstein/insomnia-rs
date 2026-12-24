@@ -34,9 +34,7 @@ fn the_code_dialog_switches_language_copies_and_closes(cx: &mut TestAppContext) 
 #[gpui::test]
 fn the_import_dialog_pastes_from_the_clipboard(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    act(window, &mut vcx, |app, _, _| {
-        app.modal = Some(crate::app::Modal::Import)
-    });
+    act(window, &mut vcx, |app, _, _| app.modal = Some(Modal::Import));
     frame(window, &mut vcx);
     act(window, &mut vcx, |_, _, cx| {
         cx.write_to_clipboard(ClipboardItem::new_string("pasted text".into()))
@@ -66,7 +64,7 @@ fn the_cookie_dialog_lists_and_removes_cookies(cx: &mut TestAppContext) {
                 value: "dark".into(),
             },
         ];
-        app.modal = Some(crate::app::Modal::Cookies);
+        app.modal = Some(Modal::Cookies);
     });
     frame(window, &mut vcx);
     click(window, &mut vcx, COOKIE_DELETES[0]);
@@ -79,9 +77,7 @@ fn the_cookie_dialog_lists_and_removes_cookies(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_cookie_dialog_says_when_there_are_none(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    act(window, &mut vcx, |app, _, _| {
-        app.modal = Some(crate::app::Modal::Cookies)
-    });
+    act(window, &mut vcx, |app, _, _| app.modal = Some(Modal::Cookies));
     frame(window, &mut vcx);
     assert!(act(window, &mut vcx, |app, _, _| app.data.cookies.is_empty()));
 }

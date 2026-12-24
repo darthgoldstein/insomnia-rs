@@ -303,7 +303,7 @@ impl Insomnia {
             }
             let query = before[start + 2..].trim().trim_start_matches("_.").to_lowercase();
             let items: Vec<String> = if tag {
-                crate::model::BUILT_IN_TAGS
+                BUILT_IN_TAGS
                     .iter()
                     .filter(|t| t.contains(&query))
                     .map(|t| t.to_string())

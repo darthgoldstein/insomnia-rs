@@ -59,7 +59,7 @@ fn a_valid_ca_certificate_is_trusted_and_named_in_the_timeline() {
     );
     assert!(timeline_has(&res, "Using CA certificate"), "{:?}", res.timeline);
     server.join().unwrap();
-    let _ = std::fs::remove_dir_all(dir);
+    crate::test_util::remove_tree(dir);
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn client_certificates_load_from_matching_files_and_fail_cleanly_otherwise() {
         "{:?}",
         res.timeline
     );
-    let _ = std::fs::remove_dir_all(dir);
+    crate::test_util::remove_tree(dir);
 }
 
 #[test]
@@ -206,6 +206,7 @@ fn a_digest_probe_that_cannot_connect_is_recorded_and_the_request_fails() {
 }
 
 /// A browser stand-in that answers the authorization redirect with `code=abc` and the state it was given.
+#[derive(Debug)]
 struct AnsweringBrowser {
     port: u16,
 }
@@ -398,7 +399,7 @@ fn serve_https_once(body: &'static str) -> (String, std::thread::JoinHandle<()>)
     let port = listener.local_addr().expect("addr").port();
     let handle = std::thread::spawn(move || {
         let Ok((sock, _)) = listener.accept() else { return };
-        let _ = sock.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+        let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
         let Ok(conn) = rustls::ServerConnection::new(config) else {
             return;
         };
@@ -523,12 +524,12 @@ fn a_pkcs12_bundle_or_an_encrypted_key_gets_a_conversion_hint() {
         &Recorder::default(),
     );
     assert!(timeline_has(&res, "passphrase-protected"), "{:?}", res.timeline);
-    let _ = std::fs::remove_dir_all(dir);
+    crate::test_util::remove_tree(dir);
 }
 
 #[test]
 fn a_body_past_the_spill_limit_is_read_back_whole_from_its_file() {
-    let body = "a".repeat(super::super::send::SPILL_BYTES + 4096);
+    let body = "a".repeat(SPILL_BYTES + 4096);
     let (base, server) = serve(vec![ok(&body)]);
     let res = send(
         prepared(format!("{base}/big")),

@@ -37,7 +37,7 @@ impl Insomnia {
                 .when(active, |d| d.bg(p.active))
                 .when(!active, |d| d.hover(move |s| s.bg(p.hover)))
                 .when_some(dot, |d, c| {
-                    d.child(div().size(px(8.)).rounded_full().flex_none().bg(gpui::rgb(c)))
+                    d.child(div().size(px(8.)).rounded_full().flex_none().bg(rgb(c)))
                 })
                 .child(label)
                 .on_click(cx.listener(move |this, _, w, cx| {
@@ -218,7 +218,7 @@ impl Insomnia {
                     .debug_selector(move || format!("env-color-{i}"))
                     .size(px(16.))
                     .rounded_full()
-                    .bg(gpui::rgb(c))
+                    .bg(rgb(c))
                     .border_2()
                     .border_color(if c == color { p.text } else { p.border })
                     .cursor_pointer()

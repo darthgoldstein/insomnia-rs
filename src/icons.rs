@@ -7,7 +7,7 @@ use gpui::*;
 pub const FA_TTF: &[u8] = include_bytes!("../assets/fa-solid-900.ttf");
 pub const FA_FAMILY: &str = "Font Awesome 6 Free";
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub enum Ic {
     Plus,
     ChevronRight,

@@ -83,7 +83,7 @@ fn the_rename_item_dialog_renames_a_request(cx: &mut TestAppContext) {
         app.create_workspace("Rename", window, cx)
     });
     act(window, &mut vcx, |app, window, cx| {
-        app.create_request("Before", None, crate::model::ReqProto::Http, window, cx)
+        app.create_request("Before", None, ReqProto::Http, window, cx)
     });
     let id = act(window, &mut vcx, |app, _, _| app.active_id().expect("active"));
     open_name(window, &mut vcx, NameKind::RenameItem(id.clone()));

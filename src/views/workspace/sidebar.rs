@@ -255,7 +255,7 @@ impl Insomnia {
             .child(div().absolute().top_0().left_0().h_full().w(px(2.)).bg(if is_active {
                 p.accent
             } else {
-                gpui::transparent_black()
+                transparent_black()
             }))
             .child(toggle)
             .child(

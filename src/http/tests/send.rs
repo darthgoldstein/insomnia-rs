@@ -232,7 +232,7 @@ fn request_bodies_are_sent_in_each_form() {
         seen[1]
     );
     assert!(seen[2].contains("FILECONTENT") && seen[2].contains("hello"));
-    std::fs::remove_dir_all(&dir).ok();
+    crate::test_util::remove_tree(&dir);
 }
 
 #[test]

@@ -12,10 +12,10 @@ pub fn send(
 ) -> Response {
     let mut res = Response {
         url: p.url.clone(),
-        at: crate::model::now_secs(),
+        at: now_secs(),
         sent_body: match &p.body {
             PreparedBody::File(path) => format!("<file {path}>").into_bytes(),
-            other => crate::http::body_text(other).into_bytes(),
+            other => body_text(other).into_bytes(),
         },
         ..Default::default()
     };
@@ -360,7 +360,7 @@ pub(crate) fn read_body(r: &mut impl std::io::Read) -> Result<(usize, Vec<u8>, O
         }
         total += n;
         if spill.is_none() && mem.len() + n > SPILL_BYTES {
-            let dir = crate::model::app_dir().join("responses");
+            let dir = app_dir().join("responses");
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let seq = SPILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = dir.join(format!("body-{}-{seq}.bin", std::process::id()));
@@ -379,8 +379,12 @@ pub(crate) fn read_body(r: &mut impl std::io::Read) -> Result<(usize, Vec<u8>, O
 
 /// Remove the spilled response bodies left by an earlier run. Responses are not saved, so nothing refers to
 /// these files once the app has started; errors are ignored because a missing folder is the normal case.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the responses folder inside the app's data directory belongs to this module"
+)]
 pub fn clear_spilled_bodies() {
-    let _ = std::fs::remove_dir_all(crate::model::app_dir().join("responses"));
+    let _ = std::fs::remove_dir_all(app_dir().join("responses"));
 }
 
 #[cfg(test)]
@@ -389,7 +393,7 @@ mod spill_cleanup_tests {
 
     #[test]
     fn clearing_removes_spilled_bodies_from_an_earlier_run() {
-        let dir = crate::model::app_dir().join("responses");
+        let dir = app_dir().join("responses");
         std::fs::create_dir_all(&dir).expect("folder");
         let file = dir.join("body-old-test.bin");
         std::fs::write(&file, b"old body").expect("write");

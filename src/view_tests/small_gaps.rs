@@ -54,7 +54,7 @@ fn a_light_theme_chosen_while_auto_theme_is_on_is_stored_as_the_light_theme(cx: 
 
 #[gpui::test]
 fn the_response_history_lists_a_failed_send_as_an_error(cx: &mut TestAppContext) {
-    let good = super::serve(vec![super::ok_reply("{}")]);
+    let good = serve(vec![ok_reply("{}")]);
     let (window, mut vcx) = open_app(cx);
     let id = new_request(window, &mut vcx, "History", ReqProto::Http);
     // A closed port fails, then the next send replaces that response and keeps it in the history.
@@ -80,7 +80,7 @@ fn the_response_history_lists_a_failed_send_as_an_error(cx: &mut TestAppContext)
 fn keys_the_autocomplete_list_does_not_use_leave_it_open(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     new_http(window, &mut vcx, "Keys");
-    super::rows::env_with_host(window, &mut vcx);
+    rows::env_with_host(window, &mut vcx);
     set_url(window, &mut vcx, "https://{{ ho");
     act(window, &mut vcx, |app, _, cx| app.update_autocomplete(cx));
     assert!(act(window, &mut vcx, |app, _, _| app.ac.is_some()));

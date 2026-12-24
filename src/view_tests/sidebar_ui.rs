@@ -176,7 +176,7 @@ fn click_menu_items_rename(window: WindowHandle<Insomnia>, vcx: &mut VisualTestC
             .and_then(|m| m.items.iter().position(|i| i.label == "Rename"))
             .expect("Rename in the item menu")
     });
-    click(window, vcx, super::request_view::MENU_ITEMS[index]);
+    click(window, vcx, request_view::MENU_ITEMS[index]);
 }
 
 #[gpui::test]
@@ -198,7 +198,7 @@ fn click_menu_items_new_folder(window: WindowHandle<Insomnia>, vcx: &mut VisualT
             .and_then(|m| m.items.iter().position(|i| i.label == "New Folder"))
             .expect("New Folder in the folder menu")
     });
-    click(window, vcx, super::request_view::MENU_ITEMS[index]);
+    click(window, vcx, request_view::MENU_ITEMS[index]);
 }
 
 #[gpui::test]
@@ -268,7 +268,7 @@ fn click_menu_label(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext,
                 .expect("the menu has the item")
         }
     });
-    click(window, vcx, super::request_view::MENU_ITEMS[index]);
+    click(window, vcx, request_view::MENU_ITEMS[index]);
 }
 
 #[gpui::test]

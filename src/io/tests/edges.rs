@@ -81,7 +81,7 @@ fn graphql_bodies_without_variables_export_without_them() {
         }],
         ..Workspace::new("W")
     };
-    let json = crate::io::insomnia::export_workspace(&w);
+    let json = export_workspace(&w);
     assert!(json.contains("application/graphql"));
     assert!(!json.contains("\\\"variables\\\""), "{json}");
     r.body_vars = "{\"id\": 1}".into();
@@ -95,7 +95,7 @@ fn graphql_bodies_without_variables_export_without_them() {
         }],
         ..Workspace::new("W")
     };
-    assert!(crate::io::insomnia::export_workspace(&w2).contains("variables"));
+    assert!(export_workspace(&w2).contains("variables"));
 }
 
 #[test]

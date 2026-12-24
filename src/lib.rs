@@ -5,7 +5,13 @@
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
 #![cfg_attr(
     test,
-    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::print_stdout,
+        clippy::print_stderr
+    )
 )]
 
 pub mod app;
@@ -23,6 +29,8 @@ pub mod plugins;
 #[cfg(test)]
 mod property;
 pub mod script;
+#[cfg(test)]
+mod test_util;
 pub mod ui;
 #[cfg(test)]
 mod view_tests;

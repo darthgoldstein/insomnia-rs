@@ -84,6 +84,7 @@ pub fn hex_preview(b: &[u8]) -> String {
     s
 }
 
+#[derive(Debug)]
 pub struct WsConn {
     tx: Sender<Out>,
     pub log: Arc<Mutex<Vec<(Dir, String)>>>,
@@ -225,8 +226,8 @@ impl WsConn {
                 Ok(mut r) => {
                     for (k, v) in &headers {
                         if let (Ok(n), Ok(v)) = (
-                            tungstenite::http::HeaderName::from_bytes(k.as_bytes()),
-                            tungstenite::http::HeaderValue::from_str(v),
+                            http::HeaderName::from_bytes(k.as_bytes()),
+                            http::HeaderValue::from_str(v),
                         ) {
                             r.headers_mut().insert(n, v);
                         }
@@ -401,7 +402,7 @@ mod tests {
         hit.expect("condition never reached")
     }
 
-    fn serve_once(script: impl FnOnce(tungstenite::WebSocket<std::net::TcpStream>) + Send + 'static) -> u16 {
+    fn serve_once(script: impl FnOnce(WebSocket<TcpStream>) + Send + 'static) -> u16 {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -467,8 +468,8 @@ mod tests {
 
     /// Serve one connection; hand the handshake headers to `seen` and run `script` on the socket.
     fn serve_recording_headers(
-        seen: std::sync::mpsc::Sender<Vec<(String, String)>>,
-        script: impl FnOnce(tungstenite::WebSocket<std::net::TcpStream>) + Send + 'static,
+        seen: Sender<Vec<(String, String)>>,
+        script: impl FnOnce(WebSocket<TcpStream>) + Send + 'static,
     ) -> u16 {
         use tungstenite::handshake::server::{Request, Response};
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -492,7 +493,7 @@ mod tests {
 
     #[test]
     fn custom_headers_reach_the_server_during_the_handshake() {
-        let (seen_tx, seen_rx) = std::sync::mpsc::channel();
+        let (seen_tx, seen_rx) = channel();
         let port = serve_recording_headers(seen_tx, |mut ws| while ws.read().is_ok() {});
         let c = conn(
             format!("ws://127.0.0.1:{port}/"),
@@ -512,7 +513,7 @@ mod tests {
 
     #[test]
     fn a_header_with_an_invalid_name_is_skipped_and_the_connection_still_opens() {
-        let (seen_tx, seen_rx) = std::sync::mpsc::channel();
+        let (seen_tx, seen_rx) = channel();
         let port = serve_recording_headers(seen_tx, |mut ws| while ws.read().is_ok() {});
         let c = conn(
             format!("ws://127.0.0.1:{port}/"),
@@ -526,8 +527,8 @@ mod tests {
 
     #[test]
     fn outbound_messages_are_sent_in_order_and_logged_as_sent() {
-        let (seen_tx, _seen) = std::sync::mpsc::channel();
-        let (got_tx, got_rx) = std::sync::mpsc::channel();
+        let (seen_tx, _seen) = channel();
+        let (got_tx, got_rx) = channel();
         let port = serve_recording_headers(seen_tx, move |mut ws| {
             while let Ok(m) = ws.read() {
                 if let Message::Text(t) = m {
@@ -676,7 +677,7 @@ mod tests {
 
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
-        let (verdict_tx, verdict_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let (verdict_tx, verdict_rx) = channel::<Result<(), String>>();
         std::thread::spawn(move || {
             let Ok((mut sock, _)) = l.accept() else { return };
             let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
@@ -710,7 +711,7 @@ mod tests {
         let tcp = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let conn = rustls::ClientConnection::new(Arc::new(config), "localhost".try_into().unwrap()).unwrap();
         let stream = rustls::StreamOwned::new(conn, tcp);
-        let mut ws = tungstenite::WebSocket::from_raw_socket(
+        let mut ws = WebSocket::from_raw_socket(
             MaybeTlsStream::Rustls(stream),
             tungstenite::protocol::Role::Client,
             None,
@@ -822,7 +823,7 @@ mod tests {
     #[test]
     fn subprotocols_are_offered_and_the_server_choice_is_logged() {
         use tungstenite::handshake::server::{Request, Response};
-        let (seen_tx, seen_rx) = std::sync::mpsc::channel::<String>();
+        let (seen_tx, seen_rx) = channel::<String>();
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -835,10 +836,8 @@ mod tests {
                     .unwrap_or("")
                     .to_string();
                 let _ = seen_tx.send(offered);
-                resp.headers_mut().insert(
-                    "sec-websocket-protocol",
-                    tungstenite::http::HeaderValue::from_static("chat"),
-                );
+                resp.headers_mut()
+                    .insert("sec-websocket-protocol", http::HeaderValue::from_static("chat"));
                 Ok(resp)
             };
             if let Ok(mut ws) = tungstenite::accept_hdr(s, callback) {

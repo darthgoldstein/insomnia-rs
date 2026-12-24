@@ -140,9 +140,7 @@ impl Insomnia {
     pub fn send_after(&mut self, secs: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.toast(format!("Sending in {secs}s…"), cx);
         cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(secs))
-                .await;
+            cx.background_executor().timer(Duration::from_secs(secs)).await;
             let _ = this.update_in(cx, |this, w, cx| this.send(w, cx));
         })
         .detach();
@@ -156,9 +154,7 @@ impl Insomnia {
         self.send(window, cx);
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(secs))
-                    .await;
+                cx.background_executor().timer(Duration::from_secs(secs)).await;
                 let go = this.update_in(cx, |this, w, cx| {
                     if this.repeat_gen != g {
                         return false;

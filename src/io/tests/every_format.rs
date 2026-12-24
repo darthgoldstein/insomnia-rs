@@ -37,7 +37,7 @@ fn documents() -> Vec<(&'static str, String)> {
 fn request_count(ws: &[Workspace]) -> usize {
     ws.iter()
         .flat_map(|w| w.items.iter())
-        .filter(|i| matches!(i.kind, crate::model::ItemKind::Request(_)))
+        .filter(|i| matches!(i.kind, ItemKind::Request(_)))
         .count()
 }
 
@@ -78,7 +78,7 @@ fn a_curl_command_without_a_url_imports_as_an_empty_request() {
     let ws = import_any("curl -H 'x: y'").expect("imports");
     let item = &ws[0].items[0];
     assert_eq!(item.name, "curl request");
-    let crate::model::ItemKind::Request(r) = &item.kind else {
+    let ItemKind::Request(r) = &item.kind else {
         panic!("a request")
     };
     assert!(r.url.is_empty());

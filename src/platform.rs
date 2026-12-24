@@ -12,7 +12,7 @@ pub struct Output {
     pub stderr: String,
 }
 
-pub trait Host: Send + Sync {
+pub trait Host: Send + Sync + std::fmt::Debug {
     /// Run `program` with `args` in `dir` and collect its output. `Err` means it could not be started.
     fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output>;
     /// Open a file or folder with the system's default application, without waiting for it.

@@ -59,7 +59,7 @@ pub enum KvKind {
     Form,
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct KvRow {
     pub id: String,
     pub name: Entity<InputState>,
@@ -170,6 +170,7 @@ impl MenuItemDef {
     }
 }
 
+#[derive(Debug)]
 pub struct MenuState {
     pub pos: Point<Pixels>,
     pub items: Vec<MenuItemDef>,
@@ -212,7 +213,7 @@ pub enum Modal {
     About,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Drag {
     Sidebar,
     Pane,
@@ -240,6 +241,7 @@ pub struct Autocomplete {
     pub tag: bool,
 }
 
+#[derive(Debug)]
 pub struct Insomnia {
     pub data: Data,
     /// The operating system, behind a trait so tests can record calls.
@@ -318,7 +320,7 @@ pub struct Insomnia {
     /// Messages sent per WebSocket request, newest last, for the "recent" row.
     pub ws_history: HashMap<String, Vec<String>>,
     /// Scroll position of the message log (WebSocket and gRPC call); it follows new rows while at the bottom.
-    pub log_scroll: gpui::ScrollHandle,
+    pub log_scroll: ScrollHandle,
     /// Rows the message log showed on its last render.
     pub log_seen: usize,
     /// Live client-streaming and bidirectional gRPC calls, one per request.
@@ -354,6 +356,7 @@ pub struct Insomnia {
     pub shortcut_capture: Option<&'static str>,
 }
 
+#[derive(Debug)]
 pub struct DragItem {
     pub id: String,
     pub label: String,

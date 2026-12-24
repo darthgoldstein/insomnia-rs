@@ -12,6 +12,7 @@ use tokio_stream::wrappers::UnboundedReceiverStream;
 
 type Log = Arc<Mutex<Vec<(Dir, String)>>>;
 
+#[derive(Debug)]
 pub struct GrpcStream {
     /// `Some(json)` queues a message; `None` ends the sending side.
     tx: UnboundedSender<Option<String>>,

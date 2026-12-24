@@ -26,7 +26,7 @@ fn the_nested_in_menu_sets_a_parent_and_offers_no_loop(cx: &mut TestAppContext) 
         let w = app.ws_mut().expect("workspace");
         w.environments.push(env("env_outer", None, "{}"));
         w.environments.push(env("env_inner", None, "{}"));
-        app.modal = Some(crate::app::Modal::Env);
+        app.modal = Some(Modal::Env);
         app.env_sel = Some("env_inner".into());
     });
     frame(window, &mut vcx);

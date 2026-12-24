@@ -59,13 +59,7 @@ impl Insomnia {
                     .min_h_0()
                     .overflow_scroll()
                     .p(pad_md())
-                    .child(
-                        img(std::sync::Arc::new(gpui::Image::from_bytes(
-                            fmt,
-                            res.body_bytes().to_vec(),
-                        )))
-                        .max_w_full(),
-                    )
+                    .child(img(std::sync::Arc::new(Image::from_bytes(fmt, res.body_bytes().to_vec()))).max_w_full())
                     .into_any_element(),
                 _ => div()
                     .flex_1()

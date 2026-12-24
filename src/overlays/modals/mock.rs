@@ -103,7 +103,7 @@ impl Insomnia {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .font_family(crate::ui::MONO)
+                            .font_family(MONO)
                             .text_sm()
                             .child(r.path.clone()),
                     )

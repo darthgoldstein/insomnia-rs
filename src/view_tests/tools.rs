@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// A fresh scratch directory for one test.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("insomnia-tools-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    crate::test_util::remove_tree(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
 }
@@ -115,8 +115,8 @@ fn git_commit_pull_push_and_status_run_against_a_real_repository(cx: &mut TestAp
     act(window, &mut vcx, |app, window, cx| app.git_run("push", window, cx));
     wait_for_git(window, &mut vcx);
     assert!(act(window, &mut vcx, |app, _, _| app.git_log.starts_with("$ git push")));
-    let _ = std::fs::remove_dir_all(&remote);
-    let _ = std::fs::remove_dir_all(&repo);
+    crate::test_util::remove_tree(&remote);
+    crate::test_util::remove_tree(&repo);
 }
 
 #[gpui::test]
@@ -137,7 +137,7 @@ fn git_pull_refuses_a_file_that_is_not_a_collection(cx: &mut TestAppContext) {
     assert!(act(window, &mut vcx, |app, _, _| app
         .ws()
         .is_some_and(|w| w.name == "Garbage")));
-    let _ = std::fs::remove_dir_all(&repo);
+    crate::test_util::remove_tree(&repo);
 }
 
 #[gpui::test]
@@ -155,7 +155,7 @@ fn git_pull_without_the_collection_file_says_which_file_is_missing(cx: &mut Test
     assert!(act(window, &mut vcx, |app, _, _| app
         .ws()
         .is_some_and(|w| w.name == "Missing")));
-    let _ = std::fs::remove_dir_all(&repo);
+    crate::test_util::remove_tree(&repo);
 }
 
 #[gpui::test]
@@ -182,7 +182,7 @@ fn git_reports_a_write_failure_and_a_program_that_will_not_start(cx: &mut TestAp
     act(window, &mut vcx, |app, window, cx| app.git_run("status", window, cx));
     wait_for_git(window, &mut vcx);
     assert!(act(window, &mut vcx, |app, _, _| app.git_log.contains("not found")));
-    let _ = std::fs::remove_dir_all(&repo);
+    crate::test_util::remove_tree(&repo);
 }
 
 #[gpui::test]
@@ -371,7 +371,7 @@ fn a_merge_conflict_is_reported_and_keep_mine_or_take_theirs_resolves_it(cx: &mu
     assert!(act(window, &mut vcx, |app, _, _| app
         .ws()
         .is_some_and(|w| w.name == "Mine")));
-    let _ = std::fs::remove_dir_all(remote.parent().expect("base"));
+    crate::test_util::remove_tree(remote.parent().expect("base"));
 }
 
 #[gpui::test]
@@ -409,5 +409,5 @@ fn take_theirs_resolves_a_merge_conflict_to_the_remote_version(cx: &mut TestAppC
     assert!(act(window, &mut vcx, |app, _, _| app
         .ws()
         .is_some_and(|w| w.name == "Theirs")));
-    let _ = std::fs::remove_dir_all(remote.parent().expect("base"));
+    crate::test_util::remove_tree(remote.parent().expect("base"));
 }

@@ -48,9 +48,7 @@ impl Insomnia {
         // The view reads the connection log every 100 ms while it is live, then stops polling once it ends.
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(100))
-                    .await;
+                cx.background_executor().timer(Duration::from_millis(100)).await;
                 let alive = this.update_in(cx, |this, _w, cx| {
                     cx.notify();
                     this.ws_live(&id)
@@ -186,9 +184,7 @@ impl Insomnia {
     fn grpc_stream_tick(&self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(100))
-                    .await;
+                cx.background_executor().timer(Duration::from_millis(100)).await;
                 let alive = this.update_in(cx, |this, _w, cx| {
                     cx.notify();
                     this.grpc_stream_live(&id)

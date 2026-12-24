@@ -47,7 +47,7 @@ impl Insomnia {
     /// A status tag, the message count and the rows of a message log, with a Clear button.
     fn message_log(
         &mut self,
-        (label, color): (&str, gpui::Hsla),
+        (label, color): (&str, Hsla),
         log: Option<Log>,
         empty: &str,
         clear_id: &'static str,
