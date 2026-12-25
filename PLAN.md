@@ -180,8 +180,9 @@ Goal: it is safe to keep real credentials in the app.
 - [x] Store OAuth tokens, passwords, API keys, proxy passwords and certificate passphrases in the OS secret store (macOS Keychain,
       Windows Credential Manager, the Secret Service on Linux), not in plain `data.json`, with a migration for existing files.
       — `src/model/secrets.rs`; private environments go there too. OAuth access tokens are fetched per send and never saved.
-- [ ] A written review of the `boa_engine` configuration for scripts and plugins, and a way to stop an abandoned script thread
-      before it reaches the loop limit.
+- [x] A written review of the `boa_engine` configuration for scripts and plugins, and a way to stop an abandoned script thread
+      before it reaches the loop limit. — `docs/architecture/script-engine-review.md`; scripts and plugins run in a worker
+      process (`src/sandbox.rs`) that is killed at the time limit, tested in `tests/worker.rs`.
 - [ ] Close the open gaps marked in `SECURITY.md`'s threat model.
 - [ ] An outside security review before the first release, and a README note that says when it happened.
 

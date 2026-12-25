@@ -35,16 +35,19 @@ What the app does with data, and what it trusts. Items marked **open** are known
 
 ### Plugin and script sandbox
 
-Scripts run in `boa_engine`, an in-process JavaScript interpreter, on a dedicated thread.
+Scripts and plugins run in `boa_engine`, a JavaScript interpreter, inside a worker process: the app starts its own
+executable with `--script-worker` for each job. `docs/architecture/script-engine-review.md` is the written review of
+this setup.
 
 - No `fetch` and no process access. Pre- and post-request scripts have no `require`. Plugins get a `require` shim
   with `path`, `crypto` (hashes, HMAC, random bytes) and a read-only `fs` that only reads inside the plugins
   folder: paths are resolved and symlinks followed before the check, and every write throws. Any other module is
   refused.
 - Scripts see a snapshot of the request and the environment; changes come back only through the returned values.
-- Limits: a loop-iteration limit and a recursion limit (both tested), and a 10 s wall-clock limit after which the run is
-  reported as timed out. **Open:** a formal review of the boa configuration, and stopping the abandoned thread earlier than
-  the loop limit.
+- Limits: a loop-iteration limit and a recursion limit (both tested), and a 10 s wall-clock limit after which the
+  worker is killed, so a script that never ends stops at once (tested in `tests/worker.rs`). An engine crash or a
+  runaway allocation ends the worker, not the app. Where no worker can be started the job runs on a thread of the
+  app instead, and only the loop limit stops it.
 
 ### TLS
 

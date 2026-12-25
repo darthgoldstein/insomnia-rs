@@ -382,3 +382,29 @@ fn editor_settings_have_their_defaults_in_old_settings_files() {
         "a size under 8px is read as 8px"
     );
 }
+
+#[gpui::test]
+fn a_key_another_shortcut_uses_is_refused_and_capture_goes_on(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    reveal_and_click(window, &mut vcx, "sc-edit-QuickOpen");
+    vcx.simulate_keystrokes("cmd-shift-j");
+    frame(window, &mut vcx);
+
+    reveal_and_click(window, &mut vcx, "sc-edit-NewFolder");
+    vcx.simulate_keystrokes("cmd-shift-j");
+    frame(window, &mut vcx);
+    let toast = act(window, &mut vcx, |app, _, _| app.toast.clone()).unwrap_or_default();
+    assert!(toast.contains("is already used by"), "{toast}");
+    assert_eq!(
+        act(window, &mut vcx, |app, _, _| app.shortcut_capture),
+        Some("NewFolder"),
+        "still capturing, so another key can be tried"
+    );
+    assert!(!act(window, &mut vcx, |app, _, _| app
+        .data
+        .settings
+        .shortcuts
+        .contains_key("NewFolder")));
+}

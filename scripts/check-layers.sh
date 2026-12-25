@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 pattern='\bgpui(_[a-z]+)?::|\buse gpui|crate::(app|bootstrap|icons|overlays|ui|views)\b'
 status=0
-for module in model io http script codegen gitsync tls; do
+for module in model io http script codegen gitsync tls sandbox; do
     while IFS= read -r file; do
         case "$file" in
         */tests/* | *tests.rs | */golden.rs) continue ;;

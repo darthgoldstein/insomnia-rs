@@ -69,7 +69,7 @@ pub fn load_from(folder: &std::path::Path) -> Vec<(String, String)> {
     v
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct PluginOut {
     pub request: Value,
     pub env: Value,
@@ -79,35 +79,77 @@ pub struct PluginOut {
     pub error: Option<String>,
 }
 
-fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut {
+/// How long plugin hooks or a tag may run before their worker is stopped.
+pub const PLUGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+fn run(phase: &str, plugins: &[(String, String)], input: Value) -> PluginOut {
+    let job = crate::sandbox::Job::Plugin {
+        phase: phase.into(),
+        plugins: plugins.to_vec(),
+        input: input.clone(),
+        root: dir(),
+    };
+    from_worker(crate::sandbox::run(&job, PLUGIN_TIMEOUT), phase, plugins, input)
+}
+
+/// A plugin result from what its worker did; with no worker, the plugins run on a thread instead.
+fn from_worker(outcome: crate::sandbox::Outcome, phase: &str, plugins: &[(String, String)], input: Value) -> PluginOut {
+    let fallback = |error: String| PluginOut {
+        error: Some(error),
+        request: input["request"].clone(),
+        env: input["environment"].clone(),
+        ..Default::default()
+    };
+    match outcome {
+        crate::sandbox::Outcome::Done(out) => {
+            serde_json::from_str(&out).unwrap_or_else(|e| fallback(format!("plugin result unreadable: {e}")))
+        }
+        crate::sandbox::Outcome::TimedOut => fallback(format!(
+            "plugins timed out after {} s and were stopped",
+            PLUGIN_TIMEOUT.as_secs()
+        )),
+        crate::sandbox::Outcome::Crashed => crashed(&input),
+        crate::sandbox::Outcome::Unavailable => run_on_thread(phase, plugins, input),
+    }
+}
+
+/// Run plugins on a large-stack thread of this process, for when no worker process can be started.
+fn run_on_thread(phase: &str, plugins: &[(String, String)], input: Value) -> PluginOut {
+    let (phase, plugins, root) = (phase.to_string(), plugins.to_vec(), dir());
+    let fallback = input.clone();
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(move || run_inner(&phase, &plugins, input, &root))
+        .ok()
+        .and_then(|h| h.join().ok())
+        .unwrap_or_else(|| crashed(&fallback))
+}
+
+/// Evaluate the plugins for one phase in the engine, on the calling thread, with `fs` limited to `root`.
+pub(crate) fn run_inner(
+    phase: &str,
+    plugins: &[(String, String)],
+    mut input: Value,
+    root: &std::path::Path,
+) -> PluginOut {
     input["phase"] = json!(phase);
-    let root = dir();
     input["pluginDir"] = json!(root.display().to_string().replace('\\', "/"));
     let sources = Value::Array(plugins.iter().map(|(n, c)| json!([n, c])).collect());
     let src = PRELUDE
         .replace("__INPUT__", &js_string(&input.to_string()))
         .replace("__SOURCES__", &js_string(&sources.to_string()));
-    let fallback = input.clone();
-    let worker_fallback = fallback.clone();
-    std::thread::Builder::new()
-        .stack_size(256 * 1024 * 1024)
-        .spawn(move || {
-            let mut ctx = Context::default();
-            ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
-            ctx.runtime_limits_mut().set_recursion_limit(256);
-            let prelude = native::install(&mut ctx, &root)
-                .and_then(|()| ctx.eval(Source::from_bytes(src.as_bytes())))
-                .map(|_| ());
-            let _ = ctx.run_jobs();
-            let finished = prelude.and_then(|()| ctx.eval(Source::from_bytes("__finish()")));
-            finish(
-                finished.map(|v| v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()),
-                &worker_fallback,
-            )
-        })
-        .ok()
-        .and_then(|h| h.join().ok())
-        .unwrap_or_else(|| crashed(&fallback))
+    let mut ctx = Context::default();
+    ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
+    ctx.runtime_limits_mut().set_recursion_limit(256);
+    let prelude = native::install(&mut ctx, root)
+        .and_then(|()| ctx.eval(Source::from_bytes(src.as_bytes())))
+        .map(|_| ());
+    let _ = ctx.run_jobs();
+    let finished = prelude.and_then(|()| ctx.eval(Source::from_bytes("__finish()")));
+    finish(
+        finished.map(|v| v.as_string().map(|s| s.to_std_string_escaped()).unwrap_or_default()),
+        &input,
+    )
 }
 
 /// Turn the engine's final output, or the error that stopped it, into a plugin result.
@@ -164,6 +206,30 @@ mod outcome_tests {
             &json!({"request": {"url": "u"}, "environment": {"k": 1}}),
         );
         assert_eq!(out.error.as_deref(), Some("boom"));
+    }
+
+    #[test]
+    fn each_worker_outcome_becomes_a_plugin_result() {
+        use crate::sandbox::Outcome;
+        let input = json!({"request": {"url": "u"}, "environment": {"k": 1}});
+        let done = from_worker(
+            Outcome::Done(
+                r#"{"request":{"url":"v"},"env":{},"logs":[],"result":null,"found":false,"error":null}"#.into(),
+            ),
+            "request",
+            &[],
+            input.clone(),
+        );
+        assert_eq!(done.request["url"], "v");
+        let bad = from_worker(Outcome::Done("nope".into()), "request", &[], input.clone());
+        assert!(bad.error.unwrap().starts_with("plugin result unreadable"));
+        let stopped = from_worker(Outcome::TimedOut, "request", &[], input.clone());
+        assert!(stopped.error.unwrap().contains("were stopped"));
+        assert_eq!(stopped.request["url"], "u", "the request goes ahead unchanged");
+        let crashed = from_worker(Outcome::Crashed, "request", &[], input.clone());
+        assert_eq!(crashed.env["k"], 1);
+        let here = from_worker(Outcome::Unavailable, "request", &[], input);
+        assert_eq!(here.request["url"], "u");
     }
 
     #[test]

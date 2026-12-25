@@ -160,3 +160,21 @@ fn failure_messages_say_what_was_expected() {
     );
     assert_eq!(out.tests[0].2, "expected x to equal y");
 }
+
+/// The globals a script can reach, as `docs/architecture/script-engine-review.md` lists them. A change here is a
+/// change to the sandbox and belongs in that review.
+#[test]
+fn the_reachable_globals_match_the_review() {
+    let out = run(
+        "console.log([typeof eval, typeof Function, typeof Date.now(), typeof Math.random(), typeof Intl,
+          typeof WebAssembly, typeof SharedArrayBuffer, typeof Atomics, typeof setTimeout, typeof fetch,
+          typeof XMLHttpRequest, typeof process, typeof globalThis.require].join(','));",
+        &input(),
+    );
+    assert_eq!(
+        out.logs,
+        [
+            "function,function,number,number,undefined,undefined,function,object,undefined,undefined,undefined,undefined,undefined"
+        ]
+    );
+}

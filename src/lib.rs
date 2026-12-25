@@ -29,6 +29,7 @@ pub mod platform;
 pub mod plugins;
 #[cfg(test)]
 mod property;
+pub mod sandbox;
 pub mod script;
 #[cfg(test)]
 mod test_util;

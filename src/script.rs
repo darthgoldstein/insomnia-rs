@@ -4,7 +4,7 @@ use boa_engine::{Context, Source};
 use serde_json::{Value, json};
 use std::sync::mpsc::RecvTimeoutError;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ScriptOut {
     pub request: Value,
     pub env: Value,
@@ -121,6 +121,38 @@ pub fn run(code: &str, input: &Value) -> ScriptOut {
 }
 
 fn run_with_timeout(code: &str, input: &Value, limit: std::time::Duration) -> ScriptOut {
+    if code.trim().is_empty() {
+        return run_inner(code, input);
+    }
+    let job = crate::sandbox::Job::Script {
+        code: code.to_string(),
+        input: input.clone(),
+    };
+    from_worker(crate::sandbox::run(&job, limit), code, input, limit)
+}
+
+/// A script result from what its worker did; with no worker, the script runs on a thread instead.
+fn from_worker(outcome_: crate::sandbox::Outcome, code: &str, input: &Value, limit: std::time::Duration) -> ScriptOut {
+    match outcome_ {
+        crate::sandbox::Outcome::Done(out) => serde_json::from_str(&out).unwrap_or_else(|e| ScriptOut {
+            error: Some(format!("script result unreadable: {e}")),
+            ..Default::default()
+        }),
+        crate::sandbox::Outcome::TimedOut => ScriptOut {
+            error: Some(format!(
+                "script timed out after {} s and was stopped",
+                limit.as_secs_f32()
+            )),
+            ..Default::default()
+        },
+        crate::sandbox::Outcome::Crashed => outcome(Err(RecvTimeoutError::Disconnected), limit),
+        crate::sandbox::Outcome::Unavailable => run_on_thread(code, input, limit),
+    }
+}
+
+/// Run a script on a thread of this process, for when no worker process can be started. A script that never
+/// ends keeps its thread busy until the engine's loop limit stops it.
+fn run_on_thread(code: &str, input: &Value, limit: std::time::Duration) -> ScriptOut {
     let (code, input) = (code.to_string(), input.clone());
     let (tx, rx) = std::sync::mpsc::channel();
     // A failed spawn drops the sender, which reads as a crashed worker.
@@ -150,7 +182,7 @@ fn outcome(received: Result<ScriptOut, RecvTimeoutError>, limit: std::time::Dura
     }
 }
 
-fn run_inner(code: &str, input: &Value) -> ScriptOut {
+pub(crate) fn run_inner(code: &str, input: &Value) -> ScriptOut {
     if code.trim().is_empty() {
         return ScriptOut {
             request: input["request"].clone(),
@@ -314,6 +346,31 @@ mod outcome_tests {
     fn a_worker_that_sent_nothing_reads_as_crashed() {
         let out = outcome(Err(RecvTimeoutError::Disconnected), Duration::from_secs(1));
         assert_eq!(out.error.as_deref(), Some("script engine crashed"));
+    }
+
+    #[test]
+    fn each_worker_outcome_becomes_a_script_result() {
+        use crate::sandbox::Outcome;
+        let input = json!({"request": request_json("http://a", "GET", &[], ""), "environment": {}});
+        let limit = Duration::from_secs(2);
+        let done = from_worker(
+            Outcome::Done(r#"{"request":{},"env":{"k":1},"logs":["hi"],"tests":[],"error":null}"#.into()),
+            "x",
+            &input,
+            limit,
+        );
+        assert_eq!((done.env["k"].clone(), done.logs), (json!(1), vec!["hi".to_string()]));
+        let bad = from_worker(Outcome::Done("nope".into()), "x", &input, limit);
+        assert!(bad.error.unwrap().starts_with("script result unreadable"));
+        let stopped = from_worker(Outcome::TimedOut, "x", &input, limit);
+        assert_eq!(
+            stopped.error.as_deref(),
+            Some("script timed out after 2 s and was stopped")
+        );
+        let crashed = from_worker(Outcome::Crashed, "x", &input, limit);
+        assert_eq!(crashed.error.as_deref(), Some("script engine crashed"));
+        let here = from_worker(Outcome::Unavailable, "insomnia.environment.set('t', 3);", &input, limit);
+        assert_eq!(here.env["t"], 3, "with no worker the script runs on a thread");
     }
 
     #[test]
