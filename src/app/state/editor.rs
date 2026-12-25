@@ -28,8 +28,10 @@ impl Insomnia {
         });
         self.grpc_input
             .update(cx, |s, cx| s.set_value(r.grpc_proto.clone(), window, cx));
+        self.grpc_include_input
+            .update(cx, |s, cx| s.set_value(r.grpc_includes.clone(), window, cx));
         if r.proto == ReqProto::Grpc {
-            self.grpc_ensure(&r.grpc_proto);
+            self.grpc_ensure(&r);
         }
         // keep the selected tab valid for this request type
         if !tab_shown_for(r.proto, self.req_tab) {
@@ -116,11 +118,13 @@ impl Insomnia {
             .collect();
         let bulk = self.bulk;
         let proto_path = self.grpc_input.read(cx).value().trim().to_string();
+        let includes = self.grpc_include_input.read(cx).value().trim().to_string();
         let Some(ws) = self.ws_mut() else { return };
         let Some(item) = ws.item_mut(&loaded) else { return };
         let Some(r) = item.req_mut() else { return };
         if r.proto == ReqProto::Grpc {
             r.grpc_proto = proto_path;
+            r.grpc_includes = includes;
         }
         r.url = url;
         r.body_text = body;

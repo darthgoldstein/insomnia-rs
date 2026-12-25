@@ -131,7 +131,7 @@ impl Insomnia {
     }
 
     /// Note a sent message for the "recent" row. A repeat of the newest entry is not added again.
-    fn ws_remember(&mut self, id: &str, text: String) {
+    pub(crate) fn ws_remember(&mut self, id: &str, text: String) {
         const KEEP: usize = 20;
         let list = self.ws_history.entry(id.to_string()).or_default();
         if list.last() != Some(&text) {
@@ -197,45 +197,126 @@ impl Insomnia {
         .detach();
     }
 
-    /// Compile (and cache) a `.proto` file.
-    pub fn grpc_ensure(&mut self, path: &str) {
-        if path.is_empty() || self.grpc_cache.contains_key(path) {
+    /// Compile (and cache) a request's proto files. Reflection is fetched by `grpc_reflect_load`, not here.
+    pub fn grpc_ensure(&mut self, r: &RequestData) {
+        let key = r.grpc_source_key();
+        if r.grpc_reflect || r.grpc_proto.trim().is_empty() || self.grpc_cache.contains_key(&key) {
             return;
         }
-        self.grpc_cache.insert(path.to_string(), crate::grpc::load_proto(path));
+        let files = crate::grpc::split_paths(&r.grpc_proto);
+        let includes = crate::grpc::split_paths(&r.grpc_includes);
+        self.grpc_cache.insert(key, crate::grpc::load_protos(&files, &includes));
     }
 
-    /// Methods of the active request's proto file.
+    /// Methods of the active request's proto files or server.
     pub fn grpc_methods(&self) -> Vec<crate::grpc::MethodInfo> {
-        let path = self.active_req().map(|r| r.grpc_proto.clone()).unwrap_or_default();
-        match self.grpc_cache.get(&path) {
+        let key = self.active_req().map(RequestData::grpc_source_key).unwrap_or_default();
+        match self.grpc_cache.get(&key) {
             Some(Ok((_, m))) => m.clone(),
             _ => vec![],
         }
     }
 
     pub fn grpc_note(&self) -> Option<(String, bool)> {
-        let path = self.active_req().map(|r| r.grpc_proto.clone()).unwrap_or_default();
-        match self.grpc_cache.get(&path) {
-            Some(Err(e)) => Some((format!("Could not load proto: {e}"), true)),
+        let r = self.active_req()?;
+        if r.grpc_reflect && self.grpc_reflecting.is_some() {
+            return Some(("Asking the server for its services…".into(), false));
+        }
+        let from = if r.grpc_reflect { "the server" } else { "proto" };
+        match self.grpc_cache.get(&r.grpc_source_key()) {
+            Some(Err(e)) => Some((format!("Could not load {from}: {e}"), true)),
             Some(Ok((_, m))) => Some((format!("Loaded {} methods", m.len()), false)),
             None => None,
         }
     }
 
-    /// (Re)compile the proto file typed into the Proto tab and pick its first method when none is selected.
+    /// (Re)compile the proto files typed into the Proto tab, or ask the server again when the request uses
+    /// reflection, and pick the first method when none is selected.
     pub fn grpc_load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let path = self.grpc_input.read(cx).value().trim().to_string();
-        self.grpc_cache.remove(&path);
         self.commit(cx);
-        self.grpc_ensure(&path);
+        let Some(r) = self.active_req().cloned() else { return };
+        self.grpc_cache.remove(&r.grpc_source_key());
+        if r.grpc_reflect {
+            self.grpc_reflect_load(window, cx);
+            return;
+        }
+        self.grpc_ensure(&r);
+        self.grpc_pick_first(window, cx);
+        self.data.save();
+        cx.notify();
+    }
+
+    /// Select the first method when the selected one is not among the loaded ones.
+    fn grpc_pick_first(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let methods = self.grpc_methods();
         let current = self.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default();
         if !methods.is_empty() && !methods.iter().any(|m| m.path == current) {
             self.grpc_select(0, window, cx);
         }
-        self.data.save();
+    }
+
+    /// Choose where the active request's services come from: proto files (`false`) or server reflection (`true`).
+    pub fn grpc_set_reflect(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.commit(cx);
+        self.mutate_req(cx, |r| r.grpc_reflect = on);
+        let loaded = self
+            .active_req()
+            .is_some_and(|r| self.grpc_cache.contains_key(&r.grpc_source_key()));
+        if on && !loaded {
+            self.grpc_reflect_load(window, cx);
+        }
         cx.notify();
+    }
+
+    /// Ask the active request's server for its services through reflection, with the request's metadata and TLS
+    /// settings, and keep them for the request.
+    pub fn grpc_reflect_load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
+        let Some(r) = self.active_req().cloned() else { return };
+        if r.url.trim().is_empty() {
+            self.toast("Enter the server address first", cx);
+            return;
+        }
+        let key = r.grpc_source_key();
+        let opts = self.grpc_options(&id, &r);
+        let addr = interpolate(r.url.trim(), &self.env_value_for(Some(&id)));
+        self.grpc_reflecting = Some(key.clone());
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async move { crate::grpc::reflect(addr, opts) })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.grpc_reflecting = None;
+                this.grpc_cache.insert(key, found);
+                this.grpc_pick_first(window, cx);
+                this.data.save();
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The metadata and TLS settings a request's calls use: its enabled header rows, the collection's CA and
+    /// client certificate, and the request's own certificate switch.
+    fn grpc_options(&self, id: &str, r: &RequestData) -> crate::grpc::CallOptions {
+        let env = self.env_value_for(Some(id));
+        let addr = interpolate(r.url.trim(), &env);
+        let tls = tls_for(self.ws(), &addr);
+        crate::grpc::CallOptions {
+            metadata: r
+                .headers
+                .iter()
+                .filter(|h| h.enabled && !h.name.is_empty())
+                .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
+                .collect(),
+            tls: crate::tls::TlsSettings {
+                ca: tls.ca,
+                client: tls.client,
+                verify: r.verify_tls,
+            },
+        }
     }
 
     pub fn grpc_select(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -243,7 +324,7 @@ impl Insomnia {
         let Some(m) = methods.get(i).cloned() else { return };
         self.commit(cx);
         let Some(r) = self.active_req().cloned() else { return };
-        let Some(Ok((pool, _))) = self.grpc_cache.get(&r.grpc_proto) else {
+        let Some(Ok((pool, _))) = self.grpc_cache.get(&r.grpc_source_key()) else {
             return;
         };
         let old_tpl = if r.grpc_method.is_empty() {
@@ -272,14 +353,16 @@ impl Insomnia {
         if self.grpc_busy.contains(&id) {
             return;
         }
-        self.grpc_ensure(&r.grpc_proto);
-        let (pool, methods) = match self.grpc_cache.get(&r.grpc_proto) {
+        self.grpc_ensure(&r);
+        let (pool, methods) = match self.grpc_cache.get(&r.grpc_source_key()) {
             Some(Ok((p, m))) => (p.clone(), m.clone()),
             _ => {
-                self.grpc_results.insert(
-                    id,
-                    ("Load a .proto file first (Proto tab).".into(), String::new(), true),
-                );
+                let what = if r.grpc_reflect {
+                    "Load the server's services first (Proto tab)."
+                } else {
+                    "Load a .proto file first (Proto tab)."
+                };
+                self.grpc_results.insert(id, (what.into(), String::new(), true));
                 self.show_response(window, cx);
                 cx.notify();
                 return;
@@ -299,20 +382,18 @@ impl Insomnia {
         let env = self.env_value_for(Some(&id));
         let json = interpolate(&r.body_text, &env);
         let addr = interpolate(r.url.trim(), &env);
-        let meta: Vec<(String, String)> = r
-            .headers
-            .iter()
-            .filter(|h| h.enabled && !h.name.is_empty())
-            .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
-            .collect();
+        self.ws_remember(&id, r.body_text.clone());
+        let opts = self.grpc_options(&id, &r);
         if m.client_streaming {
             // Client-streaming and bidirectional calls stay open: Send queues a message into the live call,
             // opening the call first when it is not live.
+            // Checked before the call is taken out of the map: once it is out, it no longer counts as live.
+            let live = self.grpc_stream_live(&id);
             let stream = match self.grpc_streams.remove(&id) {
-                Some(s) if self.grpc_stream_live(&id) && s.accepting() => s,
+                Some(s) if live && s.accepting() => s,
                 _ => {
                     self.grpc_stream_tick(id.clone(), window, cx);
-                    crate::grpc::GrpcStream::open(pool, m.path.clone(), addr, meta)
+                    crate::grpc::GrpcStream::open_with(pool, m.path.clone(), addr, opts)
                 }
             };
             stream.send(json);
@@ -321,6 +402,8 @@ impl Insomnia {
             return;
         }
         self.grpc_busy.insert(id.clone());
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.grpc_cancel.insert(id.clone(), cancel.clone());
         self.grpc_results
             .insert(id.clone(), (format!("Calling {}…", m.label), String::new(), false));
         self.show_response(window, cx);
@@ -328,10 +411,11 @@ impl Insomnia {
         cx.spawn_in(window, async move |this, cx| {
             let res = cx
                 .background_executor()
-                .spawn(async move { crate::grpc::call(pool, m.path, addr, json, meta) })
+                .spawn(async move { crate::grpc::call_with(pool, m.path, addr, json, opts, cancel) })
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.grpc_busy.remove(&id);
+                this.grpc_cancel.remove(&id);
                 let out = match res {
                     Ok(r) => (
                         format!(
@@ -355,5 +439,31 @@ impl Insomnia {
             });
         })
         .detach();
+    }
+
+    /// Stop the active request's running call: a unary or server-streaming call ends as cancelled, and an open
+    /// stream is closed.
+    pub fn grpc_cancel(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.active_id() else { return };
+        if let Some(flag) = self.grpc_cancel.get(&id) {
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        if let Some(s) = self.grpc_streams.get(&id).filter(|_| self.grpc_stream_live(&id)) {
+            s.cancel();
+        }
+        cx.notify();
+    }
+
+    /// Put a message from the call's log in the editor, to change it or send it again.
+    pub fn grpc_edit_message(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.body.update(cx, |s, cx| s.set_value(text, window, cx));
+        self.on_edit(cx);
+        cx.notify();
+    }
+
+    /// Send a message from the call's log again: into the open call, or as a new call when it has ended.
+    pub fn grpc_resend(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.grpc_edit_message(text, window, cx);
+        self.grpc_send(window, cx);
     }
 }

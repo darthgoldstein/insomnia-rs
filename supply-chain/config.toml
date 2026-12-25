@@ -2378,6 +2378,14 @@ criteria = "safe-to-deploy"
 version = "0.14.11"
 criteria = "safe-to-deploy"
 
+[[exemptions.tonic-prost]]
+version = "0.14.11"
+criteria = "safe-to-run"
+
+[[exemptions.tonic-reflection]]
+version = "0.14.11"
+criteria = "safe-to-run"
+
 [[exemptions.tower]]
 version = "0.5.3"
 criteria = "safe-to-deploy"

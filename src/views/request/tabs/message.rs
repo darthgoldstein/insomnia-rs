@@ -19,7 +19,11 @@ impl Insomnia {
         } else {
             "Request message as JSON · variables like {{ _.x }} are expanded."
         };
-        let controls = (proto == ReqProto::Ws).then(|| self.ws_controls(p, ws_live, cx));
+        let controls = match proto {
+            ReqProto::Ws => Some(self.ws_controls(p, ws_live, cx)),
+            ReqProto::Grpc => self.grpc_recent_bar(p, cx),
+            ReqProto::Http => None,
+        };
         v_flex()
             .size_full()
             .children(controls)
@@ -76,6 +80,7 @@ impl Insomnia {
                                 .child(
                                     div()
                                         .id("grpc-end")
+                                        .debug_selector(|| "grpc-end".into())
                                         .flex()
                                         .items_center()
                                         .h_full()
@@ -90,7 +95,24 @@ impl Insomnia {
                                                 this.grpc_stream_end(cx);
                                             }
                                         })),
-                                ),
+                                )
+                                .when(stream_live, |d| {
+                                    d.child(
+                                        div()
+                                            .id("grpc-cancel")
+                                            .debug_selector(|| "grpc-cancel".into())
+                                            .flex()
+                                            .items_center()
+                                            .h_full()
+                                            .px(sp(4.))
+                                            .text_size(fs_xs())
+                                            .cursor_pointer()
+                                            .bg(p.danger)
+                                            .text_color(p.accent_text)
+                                            .child("Cancel")
+                                            .on_click(cx.listener(|this, _, _w, cx| this.grpc_cancel(cx))),
+                                    )
+                                }),
                         )
                     }),
             )
@@ -147,19 +169,67 @@ impl Insomnia {
                     .on_click(cx.listener(|this, _, _w, cx| this.ws_ping(cx))),
             );
         }
-        if !recent.is_empty() {
-            bar = bar.child(div().text_size(fs_xs()).text_color(p.muted).child("Recent"));
-        }
-        for (i, text) in recent.iter().enumerate() {
-            let first = text.lines().next().unwrap_or("");
-            let label: String = first.chars().take(24).collect();
-            bar = bar.child(
-                chip(label, false)
-                    .id(("ws-recent", i))
-                    .debug_selector(move || format!("ws-recent-{i}"))
-                    .on_click(cx.listener(move |this, _, w, cx| this.ws_recall(i, w, cx))),
-            );
-        }
-        bar.into_any_element()
+        bar.children(recent_chips(p, &recent, cx)).into_any_element()
     }
+
+    /// For gRPC, the messages sent recently, newest first; a click puts one back in the editor to change or send
+    /// again. Nothing when none were sent.
+    fn grpc_recent_bar(&mut self, p: Pal, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let id = self.active_id().unwrap_or_default();
+        let recent: Vec<String> = self
+            .ws_history
+            .get(&id)
+            .map(|l| l.iter().rev().take(5).cloned().collect())
+            .unwrap_or_default();
+        if recent.is_empty() {
+            return None;
+        }
+        Some(
+            h_flex()
+                .h(lh_sm())
+                .flex_none()
+                .items_center()
+                .gap(sp(2.))
+                .px(sp(2.))
+                .border_b_1()
+                .border_color(p.hl_md)
+                .children(recent_chips(p, &recent, cx))
+                .into_any_element(),
+        )
+    }
+}
+
+/// "Recent" and one chip for each recent message; a click puts it back in the editor.
+fn recent_chips(p: Pal, recent: &[String], cx: &mut Context<Insomnia>) -> Vec<AnyElement> {
+    let mut out = vec![];
+    if !recent.is_empty() {
+        out.push(
+            div()
+                .text_size(fs_xs())
+                .text_color(p.muted)
+                .child("Recent")
+                .into_any_element(),
+        );
+    }
+    for (i, text) in recent.iter().enumerate() {
+        let compact: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let label: String = compact.chars().take(24).collect();
+        out.push(
+            div()
+                .id(("ws-recent", i))
+                .debug_selector(move || format!("ws-recent-{i}"))
+                .flex()
+                .items_center()
+                .h(lh_xs())
+                .px(sp(3.))
+                .text_size(fs_xs())
+                .cursor_pointer()
+                .bg(p.hl_sm)
+                .text_color(p.text)
+                .child(label)
+                .on_click(cx.listener(move |this, _, w, cx| this.ws_recall(i, w, cx)))
+                .into_any_element(),
+        );
+    }
+    out
 }

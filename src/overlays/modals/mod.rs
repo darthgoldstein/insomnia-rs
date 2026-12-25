@@ -251,9 +251,13 @@ impl Insomnia {
                     .on_click(cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&rid, field, cx))),
             ));
         }
-        if r.proto != ReqProto::Grpc {
+        {
             let rid = id.to_string();
-            let what = if r.proto == ReqProto::Ws { "wss://" } else { "https://" };
+            let what = match r.proto {
+                ReqProto::Ws => "wss://",
+                ReqProto::Grpc => "https:// and grpcs://",
+                ReqProto::Http => "https://",
+            };
             body = body.child(settings::settings_row(
                 &p,
                 "Verify TLS certificate",

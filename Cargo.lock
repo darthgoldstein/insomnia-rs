@@ -3788,6 +3788,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "hayro",
  "http",
+ "hyper-util",
  "image",
  "lsp-types",
  "md-5",
@@ -3803,8 +3804,11 @@ dependencies = [
  "serde_yaml_ng",
  "sha2",
  "tokio",
+ "tokio-rustls",
  "tokio-stream",
  "tonic",
+ "tonic-reflection",
+ "tower",
  "tungstenite",
  "uuid",
  "webpki-roots 0.26.11",
@@ -7189,7 +7193,7 @@ version = "0.2.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6f621388fa1ef631c2d6e6349da3c850ef3a06df6b8c883b4ae7073046cde8e"
 dependencies = [
- "skrifa 0.44.0",
+ "skrifa 0.50.0",
  "yazi",
  "zeno",
 ]
@@ -7712,6 +7716,31 @@ dependencies = [
  "tower-service",
  "tracing",
  "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "tonic-prost"
+version = "0.14.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b9b1c05c69c6c411668895468406dc13fe15785ca349e50d3817ccc24b21dbc"
+dependencies = [
+ "bytes",
+ "prost",
+ "tonic",
+]
+
+[[package]]
+name = "tonic-reflection"
+version = "0.14.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7b13c34193bfe6b8dd545925430bf94fe489b41b0bc59a46f0f75ddbbc53839"
+dependencies = [
+ "prost",
+ "prost-types",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
 ]
 
 [[package]]

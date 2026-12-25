@@ -710,6 +710,8 @@
   "toml_parser@1.1.7+spec-1.1.0": 51,
   "toml_write@0.1.2": 0,
   "toml_writer@1.2.0+spec-1.1.0": 0,
+  "tonic-prost@0.14.11": 0,
+  "tonic-reflection@0.14.11": 0,
   "tonic@0.14.11": 13,
   "tower-http@0.6.11": 1,
   "tower-layer@0.3.3": 0,

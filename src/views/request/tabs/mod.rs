@@ -72,7 +72,7 @@ impl Insomnia {
                     "t-proto",
                     "Proto",
                     None,
-                    !req.grpc_proto.is_empty(),
+                    !req.grpc_proto.is_empty() || req.grpc_reflect,
                     ReqTab::Proto,
                     cx,
                 ))

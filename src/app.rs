@@ -346,10 +346,16 @@ pub struct Insomnia {
     pub grpc_streams: HashMap<String, crate::grpc::GrpcStream>,
     /// gRPC: `.proto` path input of the active request
     pub grpc_input: Entity<InputState>,
+    /// The import folders of a gRPC request's proto files.
+    pub grpc_include_input: Entity<InputState>,
     pub ac: Option<Autocomplete>,
     /// compiled protos by path (descriptor pool + methods) or the compile error
     pub grpc_cache: HashMap<String, Result<(prost_reflect::DescriptorPool, Vec<crate::grpc::MethodInfo>), String>>,
     pub grpc_busy: HashSet<String>,
+    /// The source key whose services are being fetched through server reflection.
+    pub grpc_reflecting: Option<String>,
+    /// The cancel switch of each request's unary or server-streaming call while it runs.
+    pub grpc_cancel: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// last gRPC result per request: (status line, body text, is_error)
     pub grpc_results: HashMap<String, (String, String, bool)>,
     pub runner: Vec<RunRow>,

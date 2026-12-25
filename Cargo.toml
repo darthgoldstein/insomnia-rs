@@ -44,6 +44,10 @@ bytes = "1.12.2"
 http = "1.6.0"
 tokio = { version = "1.54.2", features = ["rt", "net", "time", "sync"] }
 tokio-stream = "0.1.19"
+# gRPC over TLS with the app's own certificate settings: a rustls connector handed to tonic.
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+tower = { version = "0.5.3", features = ["util"] }
 futures = "0.3"
 # wss connections with a workspace CA certificate or with certificate verification off (src/ws.rs).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
@@ -61,6 +65,8 @@ gpui_platform = { version = "0.3.0", features = ["test-support"] }
 proptest = "1.12.0"
 # TLS test server for the wss tests: a self-signed certificate generated at test time.
 rcgen = "0.14"
+# A real reflection server for the gRPC reflection tests.
+tonic-reflection = "0.14.11"
 # Builds gzip bodies for the decoding test; the same version reqwest already uses.
 flate2 = "1.1.11"
 # Headless rendering for the snapshot tests (src/view_tests/snapshots.rs): the same versions gpui already uses.

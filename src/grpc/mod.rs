@@ -2,14 +2,18 @@
 //! `prost-reflect`, and calls go through tonic using a raw-bytes codec. Unary and server-streaming calls.
 
 mod codec;
+mod reflection;
 mod stream;
 use codec::*;
 
+pub use reflection::reflect;
 pub use stream::GrpcStream;
 
 use bytes::{Buf, BufMut};
 use prost::Message;
 use prost_reflect::{DescriptorPool, DynamicMessage};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use tonic::Status;
 use tonic::codec::{Codec, DecodeBuf, Decoder, EncodeBuf, Encoder};
@@ -32,14 +36,49 @@ pub struct GrpcResult {
     pub log: Vec<String>,
 }
 
+/// The paths in a list typed as one line: separated by `;`, commas or new lines, blanks dropped.
+pub fn split_paths(list: &str) -> Vec<String> {
+    list.split([';', '\n', ','])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Compile one or more `.proto` files, listed as [`split_paths`] reads them.
 pub fn load_proto(path: &str) -> Result<(DescriptorPool, Vec<MethodInfo>), String> {
-    let p = std::path::Path::new(path);
-    let dir = p.parent().unwrap_or(std::path::Path::new("."));
-    let file = p.file_name().and_then(|f| f.to_str()).ok_or("invalid proto path")?;
-    let fds = protox::compile([file], [dir]).map_err(|e| format!("{e}"))?;
+    load_protos(&split_paths(path), &[])
+}
+
+/// Compile `.proto` files. Their imports are looked up in `includes`, then in the folder of each file.
+pub fn load_protos(files: &[String], includes: &[String]) -> Result<(DescriptorPool, Vec<MethodInfo>), String> {
+    if files.is_empty() {
+        return Err("no proto file given".into());
+    }
+    let mut dirs: Vec<std::path::PathBuf> = includes.iter().map(std::path::PathBuf::from).collect();
+    for f in files {
+        let parent = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new("."));
+        let parent = if parent.as_os_str().is_empty() {
+            std::path::Path::new(".")
+        } else {
+            parent
+        };
+        if !dirs.iter().any(|d| d == parent) {
+            dirs.push(parent.to_path_buf());
+        }
+    }
+    let fds = protox::compile(files, &dirs).map_err(|e| format!("{e}"))?;
     let pool = DescriptorPool::from_file_descriptor_set(fds).map_err(|e| format!("{e}"))?;
+    methods_of(pool, "no services found in the proto files")
+}
+
+/// Every method of every service in a pool.
+fn methods_of(pool: DescriptorPool, none: &str) -> Result<(DescriptorPool, Vec<MethodInfo>), String> {
     let mut methods = vec![];
     for svc in pool.services() {
+        if svc.full_name().starts_with("grpc.reflection.") {
+            continue;
+        }
         for m in svc.methods() {
             methods.push(MethodInfo {
                 path: format!("/{}/{}", svc.full_name(), m.name()),
@@ -50,7 +89,7 @@ pub fn load_proto(path: &str) -> Result<(DescriptorPool, Vec<MethodInfo>), Strin
         }
     }
     if methods.is_empty() {
-        return Err("no services found in the proto file".into());
+        return Err(none.into());
     }
     Ok((pool, methods))
 }
@@ -85,7 +124,14 @@ fn to_json(msg: &DynamicMessage) -> String {
     }
 }
 
-/// Blocking call (runs its own runtime on a dedicated thread).
+/// What a call sends besides its message: metadata, and the TLS settings for `https://` and `grpcs://` addresses.
+#[derive(Clone, Debug, Default)]
+pub struct CallOptions {
+    pub metadata: Vec<(String, String)>,
+    pub tls: crate::tls::TlsSettings,
+}
+
+/// Blocking call with the default TLS settings (runs its own runtime on a dedicated thread).
 pub fn call(
     pool: DescriptorPool,
     path: String,
@@ -93,13 +139,45 @@ pub fn call(
     json: String,
     metadata: Vec<(String, String)>,
 ) -> Result<GrpcResult, String> {
+    let opts = CallOptions {
+        metadata,
+        ..CallOptions::default()
+    };
+    call_with(pool, path, address, json, opts, Arc::new(AtomicBool::new(false)))
+}
+
+/// Blocking call with its own options. Setting `cancel` stops the call; it then ends with the `Cancelled` status.
+pub fn call_with(
+    pool: DescriptorPool,
+    path: String,
+    address: String,
+    json: String,
+    opts: CallOptions,
+    cancel: Arc<AtomicBool>,
+) -> Result<GrpcResult, String> {
     spawn_worker(16 * 1024 * 1024, move || {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|e| e.to_string())?;
-        rt.block_on(call_async(pool, path, address, json, metadata))
+        rt.block_on(async move {
+            tokio::select! {
+                r = call_async(pool, path, address, json, opts) => r,
+                () = cancelled(&cancel) => Ok(GrpcResult {
+                    status: "Cancelled".into(),
+                    detail: "The call was cancelled".into(),
+                    ..GrpcResult::default()
+                }),
+            }
+        })
     })
+}
+
+/// Resolves once `flag` is set.
+async fn cancelled(flag: &AtomicBool) {
+    while !flag.load(Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
 }
 
 /// Run `job` on its own thread with the given stack size and wait for its result.
@@ -120,7 +198,7 @@ async fn call_async(
     path: String,
     address: String,
     json: String,
-    metadata: Vec<(String, String)>,
+    opts: CallOptions,
 ) -> Result<GrpcResult, String> {
     let m = find_method(&pool, &path).ok_or_else(|| format!("method {path} not found in the proto"))?;
     if m.is_client_streaming() {
@@ -128,16 +206,10 @@ async fn call_async(
     }
     let req_msg = message_from_json(m.input(), &json)?;
     let mut request = tonic::Request::new(req_msg.encode_to_vec());
-    apply_metadata(&mut request, &metadata)?;
+    apply_metadata(&mut request, &opts.metadata)?;
 
-    let (uri, ep) = endpoint(&address)?;
-    let ep = ep.timeout(std::time::Duration::from_secs(60));
     let mut res = GrpcResult::default();
-    res.log.push(format!("Connecting to {uri}"));
-    let channel = ep
-        .connect()
-        .await
-        .map_err(|e| format!("connection failed: {}", explain(&e)))?;
+    let channel = connect(&address, &opts.tls, &mut res.log).await?;
     let mut client = tonic::client::Grpc::new(channel);
     client.ready().await.map_err(|e| format!("connection not ready: {e}"))?;
 
@@ -212,25 +284,65 @@ fn apply_metadata<T>(request: &mut tonic::Request<T>, metadata: &[(String, Strin
     Ok(())
 }
 
-/// The URI and channel endpoint for an address. `https://` and `grpcs://` use TLS with the webpki roots;
-/// an address without a scheme is plain HTTP.
-fn endpoint(address: &str) -> Result<(String, tonic::transport::Endpoint), String> {
+/// Open a channel to an address. `https://` and `grpcs://` use TLS with `tls`; an address without a scheme, or with
+/// `http://` or `grpc://`, is plain HTTP/2. Notes on what was used go to `log`.
+async fn connect(
+    address: &str,
+    tls: &crate::tls::TlsSettings,
+    log: &mut Vec<String>,
+) -> Result<tonic::transport::Channel, String> {
     let addr = address.trim();
-    let tls = addr.starts_with("https://") || addr.starts_with("grpcs://");
+    let secure = addr.starts_with("https://") || addr.starts_with("grpcs://");
     let uri = if addr.contains("://") {
         addr.replace("grpcs://", "https://").replace("grpc://", "http://")
     } else {
         format!("http://{addr}")
     };
-    let mut ep = tonic::transport::Endpoint::from_shared(uri.clone())
-        .map_err(|e| format!("bad address: {e}"))?
-        .connect_timeout(std::time::Duration::from_secs(10));
-    if tls {
-        ep = ep
-            .tls_config(tonic::transport::ClientTlsConfig::new().with_webpki_roots())
-            .map_err(|e| e.to_string())?;
+    let parsed: http::Uri = uri.parse().map_err(|e| format!("bad address: {e}"))?;
+    let host = parsed
+        .host()
+        .ok_or("bad address: no host")?
+        .trim_matches(['[', ']'])
+        .to_string();
+    let port = parsed.port_u16().unwrap_or(if secure { 443 } else { 80 });
+    log.push(format!("Connecting to {uri}"));
+    // The connection itself is made below, so the endpoint carries the plain form of the address.
+    let ep = tonic::transport::Endpoint::from_shared(format!(
+        "http://{}",
+        parsed.authority().map(|a| a.as_str()).unwrap_or("")
+    ))
+    .map_err(|e| format!("bad address: {e}"))?
+    .connect_timeout(std::time::Duration::from_secs(10))
+    .timeout(std::time::Duration::from_secs(60));
+    if !secure {
+        return ep
+            .connect()
+            .await
+            .map_err(|e| format!("connection failed: {}", explain(&e)));
     }
-    Ok((uri, ep))
+    if !tls.verify {
+        log.push("Certificate checking is off for this call: any server certificate is accepted".into());
+    }
+    if !tls.ca.trim().is_empty() {
+        log.push(format!("Using CA certificate {}", tls.ca.trim()));
+    }
+    if let Some((cert, _)) = &tls.client {
+        log.push(format!("Using client certificate {cert}"));
+    }
+    let config = crate::tls::client_config(tls, &[b"h2"])?;
+    let connector = tower::service_fn(move |_: http::Uri| {
+        let (config, host) = (config.clone(), host.clone());
+        async move {
+            let tcp = tokio::net::TcpStream::connect((host.as_str(), port)).await?;
+            let name = rustls::pki_types::ServerName::try_from(host)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
+            let stream = tokio_rustls::TlsConnector::from(config).connect(name, tcp).await?;
+            Ok::<_, std::io::Error>(hyper_util::rt::TokioIo::new(stream))
+        }
+    });
+    ep.connect_with_connector(connector)
+        .await
+        .map_err(|e| format!("connection failed: {}", explain(&e)))
 }
 
 /// An error with its whole chain of sources, joined with ": ".

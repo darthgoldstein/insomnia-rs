@@ -35,14 +35,18 @@ impl Insomnia {
                 let rx = cx.prompt_for_paths(PathPromptOptions {
                     files: true,
                     directories: false,
-                    multiple: false,
+                    multiple: true,
                     prompt: None,
                 });
                 cx.spawn_in(window, async move |this, cx| {
                     if let Ok(Ok(Some(paths))) = rx.await
-                        && let Some(p) = paths.first()
+                        && !paths.is_empty()
                     {
-                        let v = p.display().to_string();
+                        let v = paths
+                            .iter()
+                            .map(|p| p.display().to_string())
+                            .collect::<Vec<_>>()
+                            .join("; ");
                         let _ = this.update_in(cx, |this, w, cx| {
                             this.grpc_input.update(cx, |s, cx| s.set_value(v, w, cx));
                             this.grpc_load(w, cx);

@@ -31,6 +31,7 @@ mod property;
 pub mod script;
 #[cfg(test)]
 mod test_util;
+pub mod tls;
 pub mod ui;
 pub mod upstream;
 #[cfg(test)]

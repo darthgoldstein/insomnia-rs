@@ -45,6 +45,15 @@ struct Session {
 impl GrpcStream {
     /// Start a call to `path` on its own thread. Messages queued before the server accepts the call are sent once it does.
     pub fn open(pool: DescriptorPool, path: String, address: String, metadata: Vec<(String, String)>) -> GrpcStream {
+        let opts = CallOptions {
+            metadata,
+            ..CallOptions::default()
+        };
+        Self::open_with(pool, path, address, opts)
+    }
+
+    /// Start a call with its own options (metadata and TLS settings).
+    pub fn open_with(pool: DescriptorPool, path: String, address: String, opts: CallOptions) -> GrpcStream {
         let (tx, rx) = unbounded_channel();
         let log: Log = Arc::new(Mutex::new(vec![(Dir::Info, format!("Connecting to {address}…"))]));
         let (open, done, stop) = (
@@ -70,7 +79,7 @@ impl GrpcStream {
                 .enable_all()
                 .build()
                 .map_err(|e| e.to_string())
-                .and_then(|rt| rt.block_on(run(pool, path, address, metadata, rx, &session)));
+                .and_then(|rt| rt.block_on(run(pool, path, address, opts, rx, &session)));
             if let Err(e) = outcome {
                 push(&session.log, Dir::Err, e);
             }
@@ -100,6 +109,11 @@ impl GrpcStream {
             self.ended = true;
             let _ = self.tx.send(None);
         }
+    }
+
+    /// Stop the call now, without waiting for the server's reply.
+    pub fn cancel(&self) {
+        self.stop.store(true, Ordering::SeqCst);
     }
 
     /// Whether the sending side is still open.
@@ -133,7 +147,7 @@ async fn run(
     pool: DescriptorPool,
     path: String,
     address: String,
-    metadata: Vec<(String, String)>,
+    opts: CallOptions,
     rx: UnboundedReceiver<Option<String>>,
     session: &Session,
 ) -> Result<(), String> {
@@ -145,14 +159,15 @@ async fn run(
         .take_while(|m| std::future::ready(m.is_some()))
         .filter_map(move |m| std::future::ready(m.and_then(|json| encode_outgoing(&input, &json, &log))));
     let mut request = tonic::Request::new(outgoing);
-    apply_metadata(&mut request, &metadata)?;
+    apply_metadata(&mut request, &opts.metadata)?;
 
-    let (uri, ep) = endpoint(&address)?;
-    let channel = ep
-        .connect()
-        .await
-        .map_err(|e| format!("connection failed: {}", explain(&e)))?;
-    push(&session.log, Dir::Info, format!("Connected to {uri}"));
+    let mut notes = vec![];
+    let connected = connect(&address, &opts.tls, &mut notes).await;
+    for n in notes.into_iter().skip(1) {
+        push(&session.log, Dir::Info, n);
+    }
+    let channel = connected?;
+    push(&session.log, Dir::Info, format!("Connected to {address}"));
     let mut client = tonic::client::Grpc::new(channel);
     client.ready().await.map_err(|e| format!("connection not ready: {e}"))?;
 
@@ -288,5 +303,42 @@ mod tests {
         assert!(wait_for(|| s.done.load(Ordering::SeqCst)));
         assert!(has(&s, Dir::Err, "bad metadata key"));
         assert!(!has(&s, Dir::Info, "Connected"));
+    }
+
+    #[core::prelude::v1::test]
+    fn a_stream_over_tls_notes_that_certificate_checks_are_off() {
+        let (cert, key) = crate::tls::tests::self_signed();
+        let port = crate::grpc::tests::start_tls_echo_server(&cert, &key, None);
+        let mut s = GrpcStream::open_with(
+            pool_for("stream-tls.proto", PROTO),
+            "/t.Echo/Chat".into(),
+            format!("https://localhost:{port}"),
+            CallOptions {
+                metadata: vec![("x-token".into(), "t".into())],
+                tls: crate::tls::TlsSettings {
+                    verify: false,
+                    ..Default::default()
+                },
+            },
+        );
+        s.send(r#"{"a":"secret"}"#.into());
+        assert!(wait_for(|| has(&s, Dir::In, "secret")), "{:?}", entries(&s));
+        assert!(has(&s, Dir::Info, "Certificate checking is off"));
+        s.end();
+    }
+
+    #[core::prelude::v1::test]
+    fn a_stream_the_server_refuses_reports_its_status() {
+        let port = start_echo_server();
+        let mut s = GrpcStream::open(
+            pool_for("stream-refused.proto", PROTO),
+            "/t.Echo/FailStream".into(),
+            format!("127.0.0.1:{port}"),
+            vec![],
+        );
+        s.send("{}".into());
+        s.end();
+        assert!(wait_for(|| s.done.load(Ordering::SeqCst)), "{:?}", entries(&s));
+        assert!(has(&s, Dir::Err, "PermissionDenied"), "{:?}", entries(&s));
     }
 }

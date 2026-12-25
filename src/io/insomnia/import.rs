@@ -164,6 +164,8 @@ fn realtime_request(r: &Value, ty: &str) -> RequestData {
         rd.headers = pairs(r, "metadata");
         rd.body_text = r.get("body").map(|b| s(b, "text")).unwrap_or_default();
         rd.grpc_proto = s(r, "protoFilePath");
+        rd.grpc_includes = s(r, "protoIncludePaths");
+        rd.grpc_reflect = r.get("serverReflection").and_then(Value::as_bool).unwrap_or(false);
         rd.grpc_method = s(r, "protoMethodName");
     }
     rd

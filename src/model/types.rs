@@ -218,13 +218,20 @@ pub struct RequestData {
     pub post_script: String,
     #[serde(default)]
     pub proto: ReqProto,
-    /// gRPC: path of the `.proto` file
+    /// gRPC: path of the `.proto` file, or several separated by `;`
     #[serde(default)]
     pub grpc_proto: String,
+    /// gRPC: folders where the proto files' imports are looked up, separated by `;`
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub grpc_includes: String,
+    /// gRPC: take the services from the server's reflection service instead of proto files
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grpc_reflect: bool,
     /// gRPC: selected method, e.g. "/pkg.Service/Method"
     #[serde(default)]
     pub grpc_method: String,
-    /// HTTP and WebSocket: check the server certificate (on by default). Off accepts any certificate for this request.
+    /// Check the server certificate (on by default) for HTTP, WebSocket and gRPC. Off accepts any certificate for
+    /// this request.
     #[serde(default = "yes", alias = "ws_verify_tls")]
     pub verify_tls: bool,
     /// HTTP: the proxy for this request. `None` uses the app's proxy setting, an empty string sends directly, and
@@ -234,6 +241,18 @@ pub struct RequestData {
 }
 
 impl RequestData {
+    /// The key a gRPC request's compiled services are kept under: its server for reflection, otherwise its proto
+    /// files and include folders.
+    pub fn grpc_source_key(&self) -> String {
+        if self.grpc_reflect {
+            format!("reflect:{}", self.url.trim())
+        } else if self.grpc_includes.trim().is_empty() {
+            self.grpc_proto.clone()
+        } else {
+            format!("{}|{}", self.grpc_proto, self.grpc_includes)
+        }
+    }
+
     /// The app settings with this request's own proxy choice applied.
     pub fn with_proxy(&self, settings: &Settings) -> Settings {
         let mut s = settings.clone();
@@ -278,6 +297,8 @@ impl Default for RequestData {
             post_script: String::new(),
             proto: ReqProto::Http,
             grpc_proto: String::new(),
+            grpc_includes: String::new(),
+            grpc_reflect: false,
             grpc_method: String::new(),
             verify_tls: true,
             proxy: None,

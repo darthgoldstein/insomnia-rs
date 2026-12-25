@@ -359,7 +359,7 @@ fn a_request_without_certificate_checks_says_so_until_they_are_turned_back_on(cx
     });
     assert_eq!(verify, Some(true));
 
-    // gRPC always checks certificates, so it never shows the warning.
+    // gRPC calls honour the switch too, so they show the warning.
     act(window, &mut vcx, |app, _, cx| {
         app.mutate_req(cx, |r| {
             r.proto = ReqProto::Grpc;
@@ -367,5 +367,5 @@ fn a_request_without_certificate_checks_says_so_until_they_are_turned_back_on(cx
         })
     });
     frame(window, &mut vcx);
-    assert!(vcx.debug_bounds("tls-off-warning").is_none());
+    assert!(vcx.debug_bounds("tls-off-warning").is_some());
 }

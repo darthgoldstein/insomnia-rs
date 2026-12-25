@@ -67,6 +67,25 @@ impl Insomnia {
                 if matches!(d, Dir::In | Dir::Out) {
                     count += 1;
                 }
+                // A message sent on a gRPC call can be put back in the editor or sent again.
+                let actions = (clear_id == "grpc-clear" && matches!(d, Dir::Out)).then(|| {
+                    let (edit, resend) = (m.clone(), m.clone());
+                    h_flex()
+                        .flex_none()
+                        .gap(sp(1.))
+                        .child(
+                            header_button(("grpc-edit", i), "Edit", &p)
+                                .debug_selector(move || format!("grpc-edit-{i}"))
+                                .on_click(
+                                    cx.listener(move |this, _, w, cx| this.grpc_edit_message(edit.clone(), w, cx)),
+                                ),
+                        )
+                        .child(
+                            header_button(("grpc-resend", i), "Send again", &p)
+                                .debug_selector(move || format!("grpc-resend-{i}"))
+                                .on_click(cx.listener(move |this, _, w, cx| this.grpc_resend(resend.clone(), w, cx))),
+                        )
+                });
                 rows.push(
                     h_flex()
                         .id((clear_id, i))
@@ -79,6 +98,7 @@ impl Insomnia {
                         .text_size(fs_sm())
                         .child(div().w(px(12.)).flex_none().text_color(col).child(glyph))
                         .child(div().flex_1().min_w_0().child(m.clone()))
+                        .children(actions)
                         .into_any_element(),
                 );
             }

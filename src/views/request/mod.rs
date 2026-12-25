@@ -475,12 +475,17 @@ impl Insomnia {
                         .flex()
                         .items_center()
                         .px(pad_md())
-                        .bg(p.accent)
+                        .bg(if grpc_busy { p.danger } else { p.accent })
                         .text_color(p.accent_text)
-                        .when(grpc_busy, |d| d.opacity(0.6))
                         .cursor_pointer()
-                        .child(if grpc_busy { "Calling…" } else { "Send" })
-                        .on_click(cx.listener(|this, _, w, cx| this.grpc_send(w, cx))),
+                        .child(if grpc_busy { "Cancel" } else { "Send" })
+                        .on_click(cx.listener(move |this, _, w, cx| {
+                            if grpc_busy {
+                                this.grpc_cancel(cx)
+                            } else {
+                                this.grpc_send(w, cx)
+                            }
+                        })),
                 )
                 .into_any_element(),
         }
@@ -513,9 +518,8 @@ fn empty_request_pane(p: Pal) -> AnyElement {
 }
 
 /// A warning under the URL bar while the request skips certificate checks, with a button that turns them back on.
-/// gRPC calls always check certificates, so they get none.
 fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>) -> Option<AnyElement> {
-    if req.verify_tls || req.proto == ReqProto::Grpc {
+    if req.verify_tls {
         return None;
     }
     let id = id.to_string();

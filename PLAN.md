@@ -157,7 +157,7 @@ Goal: the everyday request and response features match what Insomnia users expec
 
 Goal: gRPC, client certificates, Git sync and the Tools menu are complete, not partial.
 
-- [ ] gRPC: per-message editing and replay, cancelling a call, per-call TLS and CA options (including the per-request "Verify TLS
+- [x] gRPC: per-message editing and replay, cancelling a call, per-call TLS and CA options (including the per-request "Verify TLS
       certificate" switch), server reflection instead of a local `.proto`, and several proto files with imports and include paths.
 - [ ] Client certificates: PKCS#12 (`.p12`, `.pfx`) and passphrase-protected PEM keys.
 - [ ] Git sync: branches, a diff view, credentials from the system keychain, and tests against a bare remote.

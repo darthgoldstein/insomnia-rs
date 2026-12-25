@@ -66,7 +66,15 @@ pub fn export_workspace(w: &Workspace) -> String {
                     continue;
                 }
                 if r.proto == ReqProto::Grpc {
-                    res.push(json!({"_id": it.id, "_type": "grpc_request", "parentId": parent, "name": it.name, "url": r.url, "description": r.description, "metadata": plist(&r.headers), "body": {"text": r.body_text}, "protoFilePath": r.grpc_proto, "protoMethodName": r.grpc_method}));
+                    let mut grpc = json!({"_id": it.id, "_type": "grpc_request", "parentId": parent, "name": it.name, "url": r.url, "description": r.description, "metadata": plist(&r.headers), "body": {"text": r.body_text}, "protoFilePath": r.grpc_proto, "protoMethodName": r.grpc_method});
+                    // Not Insomnia fields; Insomnia ignores them, and they keep these choices through Git Sync.
+                    if !r.grpc_includes.is_empty() {
+                        grpc["protoIncludePaths"] = json!(r.grpc_includes);
+                    }
+                    if r.grpc_reflect {
+                        grpc["serverReflection"] = json!(true);
+                    }
+                    res.push(grpc);
                     continue;
                 }
                 let mut req = json!({

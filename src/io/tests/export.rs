@@ -170,3 +170,26 @@ fn a_request_proxy_survives_export_and_import() {
         assert_eq!(back[0].items[0].req().unwrap().proxy, proxy);
     }
 }
+
+#[test]
+fn grpc_import_folders_and_reflection_survive_export_and_import() {
+    let mut w = Workspace::new("G");
+    let mut r = RequestData::default();
+    r.proto = ReqProto::Grpc;
+    r.grpc_proto = "a.proto; b.proto".into();
+    r.grpc_includes = "/protos".into();
+    r.grpc_reflect = true;
+    w.items.push(Item {
+        id: "req_g".into(),
+        parent: None,
+        name: "G".into(),
+        expanded: true,
+        kind: ItemKind::Request(Box::new(r)),
+    });
+    let back = import_any(&export_workspace(&w)).unwrap();
+    let g = back[0].items[0].req().unwrap();
+    assert_eq!(
+        (g.grpc_proto.as_str(), g.grpc_includes.as_str(), g.grpc_reflect),
+        ("a.proto; b.proto", "/protos", true)
+    );
+}

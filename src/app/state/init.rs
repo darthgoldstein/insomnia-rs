@@ -18,6 +18,7 @@ struct Inputs {
     modal_input: Entity<InputState>,
     proxy_input: Entity<InputState>,
     grpc_input: Entity<InputState>,
+    grpc_include_input: Entity<InputState>,
     git_inputs: Vec<Entity<InputState>>,
     mock_inputs: Vec<Entity<InputState>>,
     cert_inputs: Vec<Entity<InputState>>,
@@ -68,7 +69,12 @@ impl Inputs {
             auth_f: input(cx, window, ""),
             modal_input: input(cx, window, "Name"),
             proxy_input: input(cx, window, "http://host:port"),
-            grpc_input: input(cx, window, "/path/to/service.proto"),
+            grpc_input: input(cx, window, "/path/to/service.proto; /path/to/other.proto"),
+            grpc_include_input: input(
+                cx,
+                window,
+                "Import folders, such as /path/to/protos; /path/to/third_party",
+            ),
             git_inputs: vec![
                 input(cx, window, "Path to a local git repository"),
                 input(cx, window, "Commit message"),
@@ -146,6 +152,7 @@ impl Insomnia {
             modal_input,
             proxy_input,
             grpc_input,
+            grpc_include_input,
             git_inputs,
             mock_inputs,
             cert_inputs,
@@ -245,9 +252,12 @@ impl Insomnia {
             log_seen: 0,
             grpc_streams: HashMap::new(),
             grpc_input,
+            grpc_include_input,
             ac: None,
             grpc_cache: HashMap::new(),
             grpc_busy: HashSet::new(),
+            grpc_reflecting: None,
+            grpc_cancel: HashMap::new(),
             grpc_results: HashMap::new(),
             runner: vec![],
             runner_running: false,
@@ -414,16 +424,14 @@ impl Insomnia {
             },
         );
         self.subs.push(s);
-        let s = cx.subscribe_in(
-            &self.grpc_input.clone(),
-            window,
-            |this, _, ev: &InputEvent, w, cx| match ev {
+        for e in [self.grpc_input.clone(), self.grpc_include_input.clone()] {
+            let s = cx.subscribe_in(&e, window, |this, _, ev: &InputEvent, w, cx| match ev {
                 InputEvent::Change => this.on_edit(cx),
                 InputEvent::PressEnter { .. } => this.grpc_load(w, cx),
                 _ => {}
-            },
-        );
-        self.subs.push(s);
+            });
+            self.subs.push(s);
+        }
         for which in 0..2 {
             let ent = if which == 0 {
                 self.proxy_input.clone()
