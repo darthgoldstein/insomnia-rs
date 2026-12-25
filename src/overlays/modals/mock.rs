@@ -15,8 +15,24 @@ impl Insomnia {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let body = self.mock_body(p, window, cx).h(px(500.));
+        let footer = primary_button("m-done", "Done", &p)
+            .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))
+            .into_any_element();
+        self.modal_shell("Mock Server", 680.0, body, Some(footer), cx)
+    }
+
+    /// The mock server's controls, routes and route form: the Mock Server dialog's body, and the whole page of a
+    /// mock server workspace.
+    pub(crate) fn mock_body(&mut self, p: Pal, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let routes = self.ws().map(|w| w.mock_routes.clone()).unwrap_or_default();
-        let running = self.mock.as_ref().map(|m| m.port);
+        // The server runs for one workspace at a time; another workspace's page shows it stopped.
+        let running = self
+            .mock
+            .as_ref()
+            .filter(|_| self.mock_ws.is_none() || self.mock_ws == self.cur_ws)
+            .map(|m| m.port);
+        let elsewhere = self.mock.is_some() && running.is_none();
         let port = self.data.settings.mock_port;
         let status_row = h_flex()
             .gap_3()
@@ -34,6 +50,7 @@ impl Insomnia {
             )
             .child(div().flex_1().text_sm().child(match running {
                 Some(pt) => format!("Listening on http://127.0.0.1:{pt}"),
+                None if elsewhere => "Stopped here: the mock server is running for another workspace".to_string(),
                 None => "Stopped".to_string(),
             }))
             .when(running.is_none(), |d| {
@@ -151,16 +168,12 @@ impl Insomnia {
                         .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::AddMockRoute, w, cx))),
                 ),
             );
-        let body = v_flex()
+        v_flex()
             .id("mock-body")
-            .h(px(500.))
+            .debug_selector(|| "mock-body".into())
             .overflow_y_scroll()
             .child(status_row)
             .child(list)
-            .child(form);
-        let footer = primary_button("m-done", "Done", &p)
-            .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))
-            .into_any_element();
-        self.modal_shell("Mock Server", 680.0, body, Some(footer), cx)
+            .child(form)
     }
 }

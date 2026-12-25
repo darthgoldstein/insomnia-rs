@@ -25,6 +25,7 @@ impl Insomnia {
     ) -> AnyElement {
         let (title, ok) = match &kind {
             NameKind::NewWorkspace => ("Create Collection", "Create"),
+            NameKind::NewMock => ("Create Mock Server", "Create"),
             NameKind::RenameWorkspace(_) => ("Rename Collection", "Rename"),
             NameKind::NewRequest(..) => ("New Request", "Create"),
             NameKind::NewFolder(_) => ("New Folder", "Create"),

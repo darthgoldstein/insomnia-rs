@@ -10,15 +10,19 @@ impl Insomnia {
     ) -> Option<MenuAction> {
         match a {
             MenuAction::MockToggle => {
-                if self.mock.is_some() {
+                if self.mock.is_some() && (self.mock_ws.is_none() || self.mock_ws == self.cur_ws) {
                     self.mock = None;
+                    self.mock_ws = None;
                     self.toast("Mock server stopped", cx);
                 } else {
+                    // Starting here stops it for any other workspace first, so the port is free.
+                    self.mock = None;
                     let routes = self.ws().map(|w| w.mock_routes.clone()).unwrap_or_default();
                     match crate::mock::MockServer::start(self.data.settings.mock_port, routes) {
                         Ok(m) => {
                             let port = m.port;
                             self.mock = Some(m);
+                            self.mock_ws = self.cur_ws.clone();
                             self.toast(format!("Mock server listening on http://127.0.0.1:{port}"), cx);
                         }
                         Err(e) => self.toast(e, cx),

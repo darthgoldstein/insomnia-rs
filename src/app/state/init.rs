@@ -268,6 +268,7 @@ impl Insomnia {
             cert_inputs,
             mock_inputs,
             mock: None,
+            mock_ws: None,
             ws_conns: HashMap::new(),
             ws_binary: HashSet::new(),
             ws_history: HashMap::new(),

@@ -229,3 +229,39 @@ fn client_certificates_survive_export_and_import_without_their_passphrase() {
     );
     assert!(back.iter().all(|c| c.passphrase.is_empty()));
 }
+
+#[test]
+fn a_mock_server_and_its_routes_survive_export_and_import() {
+    let mut w = Workspace::new_mock("Mocks");
+    w.mock_routes.push(MockRoute {
+        id: "mock_1".into(),
+        method: "POST".into(),
+        path: "/charges".into(),
+        status: 201,
+        body: "{\"ok\": true}".into(),
+        content_type: "application/json".into(),
+        enabled: false,
+    });
+    let text = export_workspace(&w);
+    assert!(text.contains("\"mock-server\""));
+    let back = import_any(&text).unwrap().remove(0);
+    assert!(back.is_mock());
+    let r = &back.mock_routes[0];
+    assert_eq!(
+        (r.method.as_str(), r.path.as_str(), r.status, r.enabled),
+        ("POST", "/charges", 201, false)
+    );
+    assert_eq!(r.content_type, "application/json");
+
+    // Insomnia's own files may leave out the method and the leading slash.
+    let insomnia = r#"{"_type":"export","__export_format":4,"resources":[
+        {"_id":"wrk_m","_type":"workspace","name":"M","scope":"mock-server"},
+        {"_id":"mr_1","_type":"mock_route","parentId":"wrk_m","name":"users","body":"[]"}]}"#;
+    let back = import_any(insomnia).unwrap().remove(0);
+    assert!(back.is_mock());
+    assert_eq!(
+        (back.mock_routes[0].method.as_str(), back.mock_routes[0].path.as_str()),
+        ("GET", "/users")
+    );
+    assert_eq!(back.mock_routes[0].status, 200);
+}

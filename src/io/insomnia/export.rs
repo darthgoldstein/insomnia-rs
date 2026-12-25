@@ -4,7 +4,15 @@ use super::*;
 
 pub fn export_workspace(w: &Workspace) -> String {
     let mut res: Vec<Value> = vec![];
-    res.push(json!({"_id": w.id, "_type": "workspace", "parentId": null, "name": w.name, "description": w.description, "scope": "collection"}));
+    let scope = if w.is_mock() { "mock-server" } else { "collection" };
+    res.push(json!({"_id": w.id, "_type": "workspace", "parentId": null, "name": w.name, "description": w.description, "scope": scope}));
+    // Mock routes as Insomnia writes them: the path is the route's name.
+    for r in &w.mock_routes {
+        res.push(json!({
+            "_id": r.id, "_type": "mock_route", "parentId": w.id, "name": r.path, "method": r.method,
+            "statusCode": r.status, "mimeType": r.content_type, "body": r.body, "disabled": !r.enabled,
+        }));
+    }
     let base_id = format!("env_base_{}", w.id);
     res.push(json!({
         "_id": base_id, "_type": "environment", "parentId": w.id, "name": "Base Environment",

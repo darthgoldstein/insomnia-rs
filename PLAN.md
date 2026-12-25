@@ -163,7 +163,7 @@ Goal: gRPC, client certificates, Git sync and the Tools menu are complete, not p
 - [x] Git sync: branches, a diff view, credentials from the system keychain, and tests against a bare remote.
 - [x] Collection Runner: iteration count, delay between requests, data-file iterations, and per-request pass and fail details in the
       results view.
-- [ ] Mock server: mocks as their own collection type, with a dashboard card.
+- [x] Mock server: mocks as their own collection type, with a dashboard card.
 - [ ] Plugins: decide between embedding Node and a sandboxed `require` shim (`path`, `crypto`, read-only `fs`), then build it.
 
 **Done when:** a gRPC call can use reflection and its own TLS settings, a `.p12` certificate works, Git sync can switch branches and

@@ -31,7 +31,11 @@ fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
 
     let mut workspaces: Vec<Workspace> = vec![];
     for r in resources.iter().filter(|r| s(r, "_type") == "workspace") {
-        let mut w = Workspace::new(&s(r, "name"));
+        let mut w = if s(r, "scope") == "mock-server" {
+            Workspace::new_mock(&s(r, "name"))
+        } else {
+            Workspace::new(&s(r, "name"))
+        };
         w.id = s(r, "_id");
         w.description = s(r, "description");
         workspaces.push(w);
@@ -130,6 +134,30 @@ fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
                         parent: Some(pid.clone()),
                     });
                 }
+            }
+            "mock_route" => {
+                let path = s(r, "name");
+                workspaces[wi].mock_routes.push(MockRoute {
+                    id: s(r, "_id"),
+                    method: if s(r, "method").is_empty() {
+                        "GET".into()
+                    } else {
+                        s(r, "method").to_uppercase()
+                    },
+                    path: if path.starts_with('/') {
+                        path
+                    } else {
+                        format!("/{path}")
+                    },
+                    status: r
+                        .get("statusCode")
+                        .and_then(Value::as_u64)
+                        .and_then(|n| u16::try_from(n).ok())
+                        .unwrap_or(200),
+                    body: s(r, "body"),
+                    content_type: s(r, "mimeType"),
+                    enabled: !r.get("disabled").and_then(Value::as_bool).unwrap_or(false),
+                });
             }
             "client_certificate" => {
                 // Insomnia keeps a bundle in `pfx` and PEM files in `cert` and `key`.

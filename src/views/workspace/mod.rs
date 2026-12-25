@@ -105,6 +105,16 @@ impl Insomnia {
             .ws()
             .cloned()
             .expect("render_workspace is only called with a selected workspace");
+        if ws.is_mock() {
+            // A mock server workspace is one page: its controls and routes.
+            return div()
+                .size_full()
+                .bg(p.panel)
+                .flex()
+                .justify_center()
+                .child(self.mock_body(p, window, cx).w_full().max_w(px(900.)).h_full())
+                .into_any_element();
+        }
 
         let tabstrip = self.render_tab_strip(&ws, cx);
         let pane_header = self.render_pane_header(&ws, cx);
@@ -117,21 +127,26 @@ impl Insomnia {
             split_panes(p, horizontal, ratio, request, response, cx)
         };
 
-        v_flex().size_full().child(tabstrip).child(pane_header).child(
-            h_flex()
-                .flex_1()
-                .min_h_0()
-                .when(self.sidebar_visible, |d| {
-                    d.child(div().w(px(sw)).h_full().flex_none().child(sidebar))
-                        .child(divider(
-                            p,
-                            ("sidebar-split", "sidebar-split-hit"),
-                            true,
-                            Drag::Sidebar,
-                            cx,
-                        ))
-                })
-                .child(div().flex_1().min_w_0().h_full().child(panes)),
-        )
+        v_flex()
+            .size_full()
+            .child(tabstrip)
+            .child(pane_header)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .when(self.sidebar_visible, |d| {
+                        d.child(div().w(px(sw)).h_full().flex_none().child(sidebar))
+                            .child(divider(
+                                p,
+                                ("sidebar-split", "sidebar-split-hit"),
+                                true,
+                                Drag::Sidebar,
+                                cx,
+                            ))
+                    })
+                    .child(div().flex_1().min_w_0().h_full().child(panes)),
+            )
+            .into_any_element()
     }
 }

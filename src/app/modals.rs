@@ -42,6 +42,7 @@ impl Insomnia {
                         _ => self.toast("Enter a whole number of seconds", cx),
                     },
                     NameKind::NewWorkspace => self.create_workspace(&name, window, cx),
+                    NameKind::NewMock => self.create_mock(&name, window, cx),
                     NameKind::RenameWorkspace(id) => {
                         if let Some(w) = self.data.workspaces.iter_mut().find(|w| w.id == id) {
                             w.name = name;

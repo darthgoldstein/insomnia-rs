@@ -136,7 +136,14 @@ impl Insomnia {
 
     /// Push the current collection's routes into the running mock server.
     pub(super) fn sync_mock(&mut self) {
-        let routes = self.ws().map(|w| w.mock_routes.clone()).unwrap_or_default();
+        let id = self.mock_ws.clone().or_else(|| self.cur_ws.clone());
+        let routes = self
+            .data
+            .workspaces
+            .iter()
+            .find(|w| Some(&w.id) == id.as_ref())
+            .map(|w| w.mock_routes.clone())
+            .unwrap_or_default();
         if let Some(m) = &self.mock {
             *m.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = routes;
         }

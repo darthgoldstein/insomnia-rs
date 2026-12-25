@@ -19,7 +19,14 @@ impl Insomnia {
         let cards: Vec<AnyElement> = list
             .iter()
             .enumerate()
-            .map(|(i, w)| Self::workspace_card(p, i, w, cx))
+            .map(|(i, w)| {
+                let running = self
+                    .mock
+                    .as_ref()
+                    .filter(|_| self.mock_ws.as_deref() == Some(w.id.as_str()))
+                    .map(|m| m.port);
+                Self::workspace_card(p, i, w, running, cx)
+            })
             .collect();
 
         h_flex().size_full().child(project_sidebar(p)).child(
@@ -47,12 +54,20 @@ impl Insomnia {
         )
     }
 
-    /// One clickable workspace card: name, request count and last-modified time.
-    fn workspace_card(p: Pal, i: usize, w: &Workspace, cx: &mut Context<Self>) -> AnyElement {
+    /// One clickable workspace card: name, what it holds (requests, or a mock server's routes and whether it is
+    /// running) and last-modified time.
+    fn workspace_card(p: Pal, i: usize, w: &Workspace, running: Option<u16>, cx: &mut Context<Self>) -> AnyElement {
         let id = w.id.clone();
         let id2 = w.id.clone();
         let id3 = w.id.clone();
         let nreq = w.items.iter().filter(|i| !i.is_folder()).count();
+        let mock = w.is_mock();
+        let nroutes = w.mock_routes.len();
+        let count = if mock {
+            format!("Mock server · {nroutes} route{}", if nroutes == 1 { "" } else { "s" })
+        } else {
+            format!("{nreq} request{}", if nreq == 1 { "" } else { "s" })
+        };
         div()
             .id(("ws-card", i))
             .debug_selector(move || format!("ws-card-{i}"))
@@ -91,10 +106,10 @@ impl Insomnia {
                                     .justify_center()
                                     .size(sp(5.))
                                     .rounded(sp(1.))
-                                    .bg(p.accent)
+                                    .bg(if mock { p.info } else { p.accent })
                                     .text_color(p.accent_text)
                                     .text_size(fs_xs())
-                                    .child("◫"),
+                                    .child(if mock { "⇄" } else { "◫" }),
                             )
                             .child(
                                 div()
@@ -118,7 +133,13 @@ impl Insomnia {
                     .gap(sp(1.))
                     .text_size(fs_sm())
                     .text_color(p.muted)
-                    .child(div().child(format!("{nreq} request{}", if nreq == 1 { "" } else { "s" })))
+                    .child(div().child(count))
+                    .children(running.map(|port| {
+                        div()
+                            .debug_selector(move || format!("ws-running-{i}"))
+                            .text_color(p.success)
+                            .child(format!("Running on port {port}"))
+                    }))
                     .child(div().child(format!("Modified {}", time_ago(w.updated)))),
             )
             .into_any_element()
@@ -152,7 +173,10 @@ impl Insomnia {
                     )
                     .child(
                         primary_button_i("dash-new", Ic::Plus, "Create", &p)
-                            .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::NewWorkspace, w, cx))),
+                            .debug_selector(|| "dash-new".into())
+                            .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                                this.open_menu(ev.position(), create_menu(), 180.0, cx)
+                            })),
                     ),
             )
     }

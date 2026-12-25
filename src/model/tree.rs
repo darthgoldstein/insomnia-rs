@@ -6,6 +6,9 @@ use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Workspace {
+    /// A request collection, or a mock server whose content is its routes.
+    #[serde(default, skip_serializing_if = "WorkspaceKind::is_collection")]
+    pub kind: WorkspaceKind,
     #[serde(default)]
     pub ca_cert: String,
     #[serde(default)]
@@ -36,6 +39,23 @@ pub struct Workspace {
     /// This collection's cookie jar: cookies its responses set, sent back with its requests.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cookies: Vec<Cookie>,
+}
+
+/// What a workspace holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkspaceKind {
+    /// Requests, folders and environments.
+    #[default]
+    Collection,
+    /// A mock server's routes.
+    Mock,
+}
+
+impl WorkspaceKind {
+    pub fn is_collection(&self) -> bool {
+        *self == WorkspaceKind::Collection
+    }
 }
 
 impl Workspace {
@@ -214,8 +234,22 @@ impl Workspace {
         Some(r)
     }
 
+    /// A mock server: a workspace whose content is its routes.
+    pub fn new_mock(name: &str) -> Self {
+        Workspace {
+            kind: WorkspaceKind::Mock,
+            id: new_id("mck"),
+            ..Workspace::new(name)
+        }
+    }
+
+    pub fn is_mock(&self) -> bool {
+        self.kind == WorkspaceKind::Mock
+    }
+
     pub fn new(name: &str) -> Self {
         Workspace {
+            kind: WorkspaceKind::Collection,
             ca_cert: String::new(),
             client_certs: vec![],
             mock_routes: vec![],

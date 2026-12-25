@@ -12,6 +12,14 @@ pub fn ws_menu(id: &str) -> Vec<MenuItemDef> {
     ]
 }
 
+/// The dashboard's Create menu.
+pub fn create_menu() -> Vec<MenuItemDef> {
+    vec![
+        MenuItemDef::new("Request Collection", MenuAction::NewWorkspace),
+        MenuItemDef::new("Mock Server", MenuAction::NewMock),
+    ]
+}
+
 pub fn new_request_items(parent: Option<String>) -> Vec<MenuItemDef> {
     vec![
         MenuItemDef::new("HTTP Request", MenuAction::NewRequestIn(parent.clone(), ReqProto::Http)),

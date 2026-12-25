@@ -17,7 +17,7 @@ mod response;
 mod tabs;
 mod workspace;
 use chrome::{header_button, logo, shortcut_row};
-pub use menus::{item_menu, new_request_items, ws_menu};
+pub use menus::{create_menu, item_menu, new_request_items, ws_menu};
 
 impl Render for Insomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

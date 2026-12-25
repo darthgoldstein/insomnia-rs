@@ -134,6 +134,7 @@ impl Insomnia {
                 ));
             }
             MenuAction::NewWorkspace => self.open_name_modal(NameKind::NewWorkspace, "My Collection", window, cx),
+            MenuAction::NewMock => self.open_name_modal(NameKind::NewMock, "My Mock Server", window, cx),
             MenuAction::MoveToWorkspace(id, target) => self.move_item_to_workspace(&id, &target, window, cx),
             MenuAction::SetEnvParent(id, parent) => {
                 self.with_ws(|w| {

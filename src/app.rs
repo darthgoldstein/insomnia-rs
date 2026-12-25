@@ -138,6 +138,8 @@ pub enum MenuAction {
     WsExport(String),
     WsDelete(String),
     NewWorkspace,
+    /// Ask for a name, then make a mock server workspace.
+    NewMock,
     ImportDialog,
     ImportClipboard,
     PrettifyBody,
@@ -197,6 +199,7 @@ pub struct MenuState {
 #[derive(Clone, Debug)]
 pub enum NameKind {
     NewWorkspace,
+    NewMock,
     RenameWorkspace(String),
     NewRequest(Option<String>, ReqProto),
     NewFolder(Option<String>),
@@ -346,6 +349,8 @@ pub struct Insomnia {
     pub cert_inputs: Vec<Entity<InputState>>,
     pub mock_inputs: Vec<Entity<InputState>>,
     pub mock: Option<crate::mock::MockServer>,
+    /// The workspace whose routes the running mock server serves.
+    pub mock_ws: Option<String>,
     /// live WebSocket connections, by request id
     pub ws_conns: HashMap<String, crate::ws::WsConn>,
     /// WebSocket requests whose message editor holds hex bytes for a binary frame.

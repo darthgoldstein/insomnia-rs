@@ -149,6 +149,17 @@ impl Insomnia {
         self.open_workspace(&id, window, cx);
     }
 
+    /// A new mock server workspace, opened on its routes.
+    pub fn create_mock(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let w = Workspace::new_mock(name);
+        let id = w.id.clone();
+        self.data.workspaces.insert(0, w);
+        self.data.save();
+        self.open_workspace(&id, window, cx);
+        self.mock_inputs[0].update(cx, |s, cx| s.set_value("GET".to_string(), window, cx));
+        self.mock_inputs[2].update(cx, |s, cx| s.set_value("200".to_string(), window, cx));
+    }
+
     pub fn import_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         // An environment file belongs in the open collection; with none open it becomes a collection of its own.
         if let Some(env) = io::postman_environment(text)
