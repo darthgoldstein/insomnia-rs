@@ -38,13 +38,109 @@ pub(super) const PRELUDE: &str = r#"
   const store = { _d: {}, getItem(k) { return Promise.resolve(this._d[k] === undefined ? null : this._d[k]); }, setItem(k, v) { this._d[k] = v; return Promise.resolve(); }, hasItem(k) { return Promise.resolve(k in this._d); }, removeItem(k) { delete this._d[k]; return Promise.resolve(); } };
   const app = { alert: (t, m) => { logs.push('alert: ' + t + (m ? ' ' + m : '')); return Promise.resolve(); }, prompt: () => Promise.resolve(null), getPath: () => '', showSaveDialog: () => Promise.resolve({ canceled: true }) };
 
+  // The require shim: path, crypto, a read-only fs limited to the plugins folder, and other plugin files.
+  const HEX = '\u0000hex:';
+  const path = (() => {
+    const norm = (p) => {
+      const abs = p.startsWith('/');
+      const out = [];
+      for (const part of p.split('/')) {
+        if (part === '' || part === '.') continue;
+        if (part === '..') { if (out.length && out[out.length - 1] !== '..') out.pop(); else if (!abs) out.push('..'); }
+        else out.push(part);
+      }
+      const s = (abs ? '/' : '') + out.join('/');
+      return s || (abs ? '/' : '.');
+    };
+    const fix = (p) => String(p).replace(/\\/g, '/');
+    const m = {
+      sep: '/', delimiter: ':',
+      normalize: (p) => { const t = fix(p); const n = norm(t); return t.endsWith('/') && n !== '/' ? n + '/' : n; },
+      join: (...ps) => norm(ps.map(fix).filter((p) => p !== '').join('/')),
+      resolve: (...ps) => { let r = input.pluginDir || '/'; for (const p of ps.map(fix)) r = p.startsWith('/') ? p : r + '/' + p; return norm(r); },
+      isAbsolute: (p) => fix(p).startsWith('/'),
+      basename: (p, ext) => { const b = fix(p).replace(/\/+$/, '').split('/').pop() || ''; return ext && b.endsWith(ext) ? b.slice(0, -ext.length) : b; },
+      dirname: (p) => { const t = fix(p).replace(/\/+$/, ''); const i = t.lastIndexOf('/'); return i < 0 ? '.' : i === 0 ? '/' : t.slice(0, i); },
+      extname: (p) => { const b = m.basename(p); const i = b.lastIndexOf('.'); return i <= 0 ? '' : b.slice(i); },
+    };
+    m.posix = m;
+    return m;
+  })();
+  const utf8Hex = (s) => __hex(String(s));
+  const Buffer = {
+    _hex(hex) { return { __hex: hex, length: hex.length / 2, toString: (enc) => __encode(hex, enc || 'utf8'), toJSON: () => ({ type: 'Buffer', hex }) }; },
+    from(v, enc) {
+      if (v && v.__hex !== undefined) return Buffer._hex(v.__hex);
+      const s = String(v);
+      if (enc === 'hex') return Buffer._hex(s.toLowerCase());
+      if (enc === 'base64' || enc === 'base64url') return Buffer._hex(__encode(__b64hex(s), 'hex'));
+      return Buffer._hex(utf8Hex(s));
+    },
+    isBuffer: (v) => !!(v && v.__hex !== undefined),
+  };
+  const b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const __b64hex = (s) => { const t = String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, ''); let bits = 0, n = 0, h = ''; for (const c of t) { n = (n << 6) | b64.indexOf(c); bits += 6; if (bits >= 8) { bits -= 8; h += ((n >> bits) & 255).toString(16).padStart(2, '0'); } } return h; };
+  const asData = (d, enc) => (d && d.__hex !== undefined ? HEX + d.__hex : enc === 'hex' ? HEX + String(d) : enc === 'base64' ? HEX + __b64hex(d) : String(d));
+  const crypto = {
+    createHash(alg) {
+      const parts = [];
+      return {
+        update(d, enc) { const a = asData(d, enc); parts.push(a.startsWith(HEX) ? a.slice(HEX.length) : utf8Hex(a)); return this; },
+        digest(enc) { const h = __hash(alg, HEX + parts.join('')); return enc ? __encode(h, enc) : Buffer._hex(h); },
+      };
+    },
+    createHmac(alg, key) {
+      const parts = [];
+      const k = asData(key);
+      return {
+        update(d, enc) { const a = asData(d, enc); parts.push(a.startsWith(HEX) ? a.slice(HEX.length) : utf8Hex(a)); return this; },
+        digest(enc) { const h = __hmac(alg, k, HEX + parts.join('')); return enc ? __encode(h, enc) : Buffer._hex(h); },
+      };
+    },
+    randomBytes: (n) => Buffer._hex(__random(n)),
+    randomUUID: () => { const h = __random(16).split(''); h[12] = '4'; h[16] = '89ab'[parseInt(h[16], 16) & 3]; const s = h.join(''); return s.slice(0, 8) + '-' + s.slice(8, 12) + '-' + s.slice(12, 16) + '-' + s.slice(16, 20) + '-' + s.slice(20); },
+    getHashes: () => ['md5', 'sha1', 'sha256', 'sha384', 'sha512'],
+  };
+  const readOnly = (op) => () => { throw new Error('fs.' + op + ' is not available: plugins can only read files'); };
+  const resolveIn = (p) => path.resolve(String(p));
+  const fs = {
+    readFileSync(p, opts) { const enc = typeof opts === 'string' ? opts : opts && opts.encoding; const full = resolveIn(p); return enc ? __encode(__read(full), enc) : Buffer._hex(__read(full)); },
+    existsSync: (p) => __stat(resolveIn(p)) !== 'null',
+    readdirSync: (p) => JSON.parse(__list(resolveIn(p))),
+    statSync(p) { const s = __stat(resolveIn(p)); if (s === 'null') throw new Error('ENOENT: no such file or directory, stat ' + p); const o = JSON.parse(s); return { size: o.size, isFile: () => o.file, isDirectory: () => o.dir }; },
+  };
+  for (const op of ['writeFileSync', 'appendFileSync', 'mkdirSync', 'rmSync', 'unlinkSync', 'renameSync', 'copyFileSync', 'writeFile', 'appendFile', 'mkdir', 'rm', 'unlink', 'rename']) fs[op] = readOnly(op);
+  fs.promises = {
+    readFile: (p, o) => new Promise((ok, no) => { try { ok(fs.readFileSync(p, o)); } catch (e) { no(e); } }),
+    readdir: (p) => new Promise((ok, no) => { try { ok(fs.readdirSync(p)); } catch (e) { no(e); } }),
+    stat: (p) => new Promise((ok, no) => { try { ok(fs.statSync(p)); } catch (e) { no(e); } }),
+    writeFile: () => Promise.reject(new Error('fs.writeFile is not available: plugins can only read files')),
+  };
+  const builtins = { path, crypto, fs, 'fs/promises': fs.promises, buffer: { Buffer } };
+  const byName = {};
+  for (const [name, code] of sources) byName[name] = code;
+  const loaded = {};
+  const load = (name, code) => {
+    if (loaded[name]) return loaded[name].exports;
+    const module = { exports: {} };
+    loaded[name] = module;
+    new Function('module', 'exports', 'require', 'console', 'Buffer', code)(module, module.exports, req, console, Buffer);
+    return module.exports;
+  };
+  const req = (m) => {
+    const name = String(m).replace(/^node:/, '');
+    if (builtins[name]) return builtins[name];
+    if (name.startsWith('./')) {
+      const file = name.slice(2);
+      for (const f of [file, file + '.js']) if (byName[f] !== undefined) return load(f, byName[f]);
+    }
+    throw new Error('require("' + m + '") is not available in insomnia-rs plugins; available: path, crypto, fs (read-only), and other plugin files as ./name');
+  };
+
   const plugins = [];
   for (const [name, code] of sources) {
     try {
-      const module = { exports: {} };
-      const require = (m) => { throw new Error('require("' + m + '") is not available in insomnia-rs plugins'); };
-      new Function('module', 'exports', 'require', 'console', code)(module, module.exports, require, console);
-      plugins.push({ name, exp: module.exports || {} });
+      plugins.push({ name, exp: load(name, code) || {} });
     } catch (e) { logs.push('plugin ' + name + ' failed to load: ' + (e && e.message ? e.message : e)); }
   }
   const asArray = (x) => (Array.isArray(x) ? x : x ? [x] : []);

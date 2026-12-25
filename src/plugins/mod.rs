@@ -1,8 +1,11 @@
 //! Plugins: `*.js` files in the plugins folder, run in the embedded JS engine. They follow the shape of Insomnia
 //! plugins (`module.exports.requestHooks / responseHooks / templateTags`) and get a context with the commonly used
-//! request/response helpers. There is no Node runtime, so `require()` is unavailable.
+//! request/response helpers. There is no Node runtime: `require()` gives a sandboxed `path`, a `crypto` with
+//! hashes, HMAC and random bytes, a read-only `fs` limited to the plugins folder, and the other plugin files by
+//! relative path. Any other module is refused.
 
 mod example;
+mod native;
 pub use example::*;
 mod prelude;
 #[cfg(test)]
@@ -78,6 +81,8 @@ pub struct PluginOut {
 
 fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut {
     input["phase"] = json!(phase);
+    let root = dir();
+    input["pluginDir"] = json!(root.display().to_string().replace('\\', "/"));
     let sources = Value::Array(plugins.iter().map(|(n, c)| json!([n, c])).collect());
     let src = PRELUDE
         .replace("__INPUT__", &js_string(&input.to_string()))
@@ -90,7 +95,9 @@ fn run(phase: &str, plugins: &[(String, String)], mut input: Value) -> PluginOut
             let mut ctx = Context::default();
             ctx.runtime_limits_mut().set_loop_iteration_limit(2_000_000);
             ctx.runtime_limits_mut().set_recursion_limit(256);
-            let prelude = ctx.eval(Source::from_bytes(src.as_bytes())).map(|_| ());
+            let prelude = native::install(&mut ctx, &root)
+                .and_then(|()| ctx.eval(Source::from_bytes(src.as_bytes())))
+                .map(|_| ());
             let _ = ctx.run_jobs();
             let finished = prelude.and_then(|()| ctx.eval(Source::from_bytes("__finish()")));
             finish(
@@ -322,7 +329,7 @@ mod tests {
     fn broken_plugins_do_not_break_others() {
         let p = vec![
             ("bad.js".into(), "this is not javascript (".into()),
-            ("req.js".into(), "require('fs')".into()),
+            ("req.js".into(), "require('child_process')".into()),
             (
                 "ok.js".into(),
                 "module.exports.requestHooks = [(c) => c.request.setHeader('A','1')];".into(),
@@ -331,6 +338,10 @@ mod tests {
         let o = request_hooks(&p, request_json("u", "GET", &[], ""), json!({}));
         assert_eq!(o.request["headers"][0][0], "A");
         assert!(o.logs.iter().any(|l| l.contains("bad.js failed to load")));
-        assert!(o.logs.iter().any(|l| l.contains("require(\"fs\") is not available")));
+        assert!(
+            o.logs
+                .iter()
+                .any(|l| l.contains("require(\"child_process\") is not available"))
+        );
     }
 }

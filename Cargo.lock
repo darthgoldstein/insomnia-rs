@@ -3876,6 +3876,7 @@ dependencies = [
 name = "insomnia-rs"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "boa_engine",
  "bytes",
  "dirs 7.0.0",
@@ -3886,6 +3887,7 @@ dependencies = [
  "gpui_platform",
  "gpui_renderer_wgpu",
  "hayro",
+ "hmac",
  "http",
  "hyper-util",
  "image",
@@ -3903,6 +3905,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "sha1",
  "sha2",
  "tokio",
  "tokio-rustls",

@@ -31,7 +31,10 @@ What the app does with data, and what it trusts. Items marked **open** are known
 
 Scripts run in `boa_engine`, an in-process JavaScript interpreter, on a dedicated thread.
 
-- No `require`, no `fetch`, no filesystem or process access. Plugins that call `require` get an error.
+- No `fetch` and no process access. Pre- and post-request scripts have no `require`. Plugins get a `require` shim
+  with `path`, `crypto` (hashes, HMAC, random bytes) and a read-only `fs` that only reads inside the plugins
+  folder: paths are resolved and symlinks followed before the check, and every write throws. Any other module is
+  refused.
 - Scripts see a snapshot of the request and the environment; changes come back only through the returned values.
 - Limits: a loop-iteration limit and a recursion limit (both tested), and a 10 s wall-clock limit after which the run is
   reported as timed out. **Open:** a formal review of the boa configuration, and stopping the abandoned thread earlier than

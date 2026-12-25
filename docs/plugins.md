@@ -55,10 +55,22 @@ Hooks run file by file, in the order the files were loaded, and within a file in
 
 Header names are matched without regard to case.
 
+## `require()`
+
+There is no Node runtime. `require()` gives a small set of modules instead, and refuses any other name:
+
+| Module                  | What it has                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path` (or `node:path`) | `join`, `resolve`, `normalize`, `basename`, `dirname`, `extname`, `isAbsolute`, `sep`. Paths use `/`; `resolve` starts at the plugins folder.               |
+| `crypto`                | `createHash` and `createHmac` (`md5`, `sha1`, `sha256`, `sha384`, `sha512`), `randomBytes`, `randomUUID`, `getHashes`.                                      |
+| `fs`, `fs/promises`     | Read-only: `readFileSync`, `existsSync`, `readdirSync`, `statSync` and their promise forms. Only files inside the plugins folder can be read; writes throw. |
+| `buffer`                | `Buffer.from(text, 'utf8' / 'hex' / 'base64')` and `toString` in those encodings. `Buffer` is also a global in plugin code.                                 |
+| `./name` or `./name.js` | Another plugin file in the plugins folder, loaded once and shared.                                                                                          |
+
 ## Limits
 
-- No `require()`. Only the plugin's own code and the built-in objects above are available.
-- No filesystem or network access from plugin code.
+- `require()` covers only the modules above. There is no `child_process`, `http`, `net` or `os`.
+- No network access, and no filesystem access outside the read-only `fs` above.
 - A loop may run at most 2,000,000 iterations and recursion is limited to 256 frames. A plugin that exceeds
   either is stopped and the error is recorded in the plugin log.
 - There is no separate wall-clock limit; the iteration limit is what stops a runaway plugin.
@@ -73,8 +85,9 @@ plugin cannot replace them.
 
 ## Compatibility with Insomnia plugins
 
-This is not a drop-in runtime. Plugins that use `require()`, Node built-ins, the Insomnia `app` dialogs or
-file access will not run here. Check a plugin against this document before relying on it.
+This is not a drop-in runtime. Plugins that use Node modules beyond the ones above, network access, the
+Insomnia `app` dialogs or file writes will not run here. Check a plugin against this document before relying
+on it.
 
 ## Example
 

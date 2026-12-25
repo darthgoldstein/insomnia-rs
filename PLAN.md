@@ -164,7 +164,9 @@ Goal: gRPC, client certificates, Git sync and the Tools menu are complete, not p
 - [x] Collection Runner: iteration count, delay between requests, data-file iterations, and per-request pass and fail details in the
       results view.
 - [x] Mock server: mocks as their own collection type, with a dashboard card.
-- [ ] Plugins: decide between embedding Node and a sandboxed `require` shim (`path`, `crypto`, read-only `fs`), then build it.
+- [x] Plugins: decide between embedding Node and a sandboxed `require` shim (`path`, `crypto`, read-only `fs`), then build it.
+      — chose the shim: no Node runtime to ship or sandbox. `fs` reads only inside the plugins folder, and other plugin
+      files load as `./name`; see `docs/plugins.md`.
 
 **Done when:** a gRPC call can use reflection and its own TLS settings, a `.p12` certificate works, Git sync can switch branches and
 show a diff, and the runner iterates over a data file.

@@ -80,7 +80,7 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 - Large responses: bodies over 8 MiB are written to a file in the app's `responses` folder instead of being held in memory.
   The files are cleared when the app starts and when a response leaves the history.
 - JavaScript plugins: drop `*.js` files in `~/Library/Application Support/insomnia-rs/plugins/` (`requestHooks`, `responseHooks`,
-  `templateTags`; no Node `require`).
+  `templateTags`; `require` gives a sandboxed `path`, `crypto`, read-only `fs` and other plugin files).
 
 ### Partial
 
@@ -117,7 +117,7 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 - **Import:** Insomnia v1 to v4, Postman v2.1 collections and environments, HAR, OpenAPI 3 and Swagger 2 (JSON or YAML), and cURL. Nested
   environments, private flags and folder environments survive an Insomnia export and import.
 - **Export:** Insomnia v4 only.
-- **Differences from Insomnia:** no cloud sync or teams; no Node `require` in plugins; the scripting API is a subset
+- **Differences from Insomnia:** no cloud sync or teams; plugins get a sandboxed `require` (`path`, `crypto`, read-only `fs`), not Node; the scripting API is a subset
   of Insomnia's `insomnia.*` surface (see `src/script.rs`); the UI is not pixel-identical.
 
 ## Security and privacy

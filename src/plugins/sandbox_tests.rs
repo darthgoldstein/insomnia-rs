@@ -82,3 +82,126 @@ fn environment_values_are_visible_to_tags() {
         "https://api.test/"
     );
 }
+
+/// Run one plugin's request hook and return what it logged.
+fn logs_of(code: &str) -> Vec<String> {
+    let p = vec![("t.js".to_string(), code.to_string())];
+    request_hooks(&p, request_json("http://x", "GET", &[], ""), json!({})).logs
+}
+
+#[test]
+fn path_joins_and_splits_like_node() {
+    let logs = logs_of(
+        "const path = require('path');
+         module.exports.requestHooks = [() => console.log([
+           path.join('a', 'b/../c', './d.js'), path.basename('/x/y/z.txt'), path.basename('z.txt', '.txt'),
+           path.dirname('/x/y/z.txt'), path.extname('a.tar.gz'), path.normalize('a//b/./c/'), path.isAbsolute('/a'),
+           path.join('a\\\\b', 'c'), path.dirname('top'), path.extname('.hidden'), require('node:path').sep,
+         ].join('|'))];",
+    );
+    assert_eq!(
+        logs,
+        ["a/c/d.js|z.txt|z|/x/y|.gz|a/b/c/|true|a/b/c|.||/"],
+        "a dot file has no extension"
+    );
+}
+
+#[test]
+fn crypto_hashes_macs_and_random_values() {
+    let logs = logs_of(
+        "const crypto = require('crypto');
+         module.exports.requestHooks = [() => {
+           console.log(crypto.createHash('md5').update('a').update('bc').digest('hex'));
+           console.log(crypto.createHash('sha256').update('abc').digest('base64'));
+           console.log(crypto.createHmac('sha256', 'Jefe').update('what do ya want for nothing?').digest('hex'));
+           console.log(crypto.createHash('sha1').update(Buffer.from('616263', 'hex')).digest().toString('hex'));
+           console.log(crypto.randomBytes(8).toString('hex').length, crypto.randomUUID().length);
+           console.log(Buffer.from('aGk=', 'base64').toString(), Buffer.from('hi').toString('base64'));
+           try { crypto.createHash('crc32'); crypto.createHash('crc32').digest('hex'); } catch (e) { console.log(e.message); }
+         }];",
+    );
+    assert_eq!(logs[0], "900150983cd24fb0d6963f7d28e17f72");
+    assert_eq!(logs[1], "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
+    assert_eq!(
+        logs[2],
+        "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+    );
+    assert_eq!(logs[3], "a9993e364706816aba3e25717850c26c9cd0d89d");
+    assert_eq!(logs[4], "16 36");
+    assert_eq!(logs[5], "hi aGk=");
+    assert!(logs[6].contains("Digest method not supported: crc32"), "{logs:?}");
+}
+
+#[test]
+fn fs_reads_only_inside_the_plugins_folder() {
+    let root = dir();
+    std::fs::create_dir_all(root.join("data")).unwrap();
+    std::fs::write(root.join("data/greeting.txt"), "hello").unwrap();
+    let logs = logs_of(
+        "const fs = require('fs');
+         module.exports.requestHooks = [async () => {
+           console.log(fs.readFileSync('data/greeting.txt', 'utf8'), fs.readFileSync('data/greeting.txt').toString('hex'));
+           console.log(fs.existsSync('data/greeting.txt'), fs.existsSync('data/nope.txt'), fs.readdirSync('data').join(','));
+           console.log(fs.statSync('data').isDirectory(), fs.statSync('data/greeting.txt').size);
+           for (const p of ['/etc/hostname', '../../outside.txt']) {
+             try { fs.readFileSync(p, 'utf8'); console.log('read', p); } catch (e) { console.log('refused'); }
+           }
+           try { fs.writeFileSync('data/x', 'y'); } catch (e) { console.log(e.message); }
+           try { fs.statSync('missing'); } catch (e) { console.log('no stat'); }
+           console.log(await require('fs/promises').readFile('data/greeting.txt', 'utf8'));
+         }];",
+    );
+    assert_eq!(logs[0], "hello 68656c6c6f");
+    assert_eq!(logs[1], "true false greeting.txt");
+    assert_eq!(logs[2], "true 5");
+    assert_eq!(&logs[3..5], ["refused", "refused"]);
+    assert!(logs[5].contains("plugins can only read files"), "{logs:?}");
+    assert_eq!(logs[6], "no stat");
+    assert_eq!(logs[7], "hello");
+    assert!(!root.join("data/x").exists());
+}
+
+#[test]
+fn a_plugin_can_require_another_plugin_file() {
+    let p = vec![
+        (
+            "helper.js".to_string(),
+            "module.exports.shout = (s) => s.toUpperCase();".to_string(),
+        ),
+        (
+            "main.js".to_string(),
+            "const { shout } = require('./helper');
+             module.exports.requestHooks = [(c) => c.request.setHeader('X', shout('hi'))];"
+                .to_string(),
+        ),
+    ];
+    let o = request_hooks(&p, request_json("http://x", "GET", &[], ""), json!({}));
+    assert_eq!(o.request["headers"][0], json!(["X", "HI"]));
+}
+
+#[test]
+fn unsupported_choices_in_the_shim_say_what_is_wrong() {
+    let root = dir();
+    std::fs::create_dir_all(root.join("dir")).unwrap();
+    std::fs::write(root.join("dir/file"), "x").unwrap();
+    let logs = logs_of(
+        "const crypto = require('crypto'); const fs = require('fs');
+         const tryIt = (f) => { try { console.log(f()); } catch (e) { console.log('error: ' + e.message); } };
+         module.exports.requestHooks = [() => {
+           tryIt(() => crypto.createHmac('crc', 'k').update('d').digest('hex'));
+           tryIt(() => crypto.randomBytes(-1));
+           tryIt(() => Buffer.from('hi').toString('base64url'));
+           tryIt(() => Buffer.from('é', 'utf8').toString('latin1').length);
+           tryIt(() => Buffer.from('hi').toString('ebcdic'));
+           tryIt(() => fs.readdirSync('dir/file'));
+           tryIt(() => crypto.getHashes().length);
+         }];",
+    );
+    assert!(logs[0].contains("Invalid digest: crc"), "{logs:?}");
+    assert!(logs[1].contains("randomBytes takes a size"), "{logs:?}");
+    assert_eq!(logs[2], "aGk");
+    assert_eq!(logs[3], "2");
+    assert!(logs[4].contains("Unknown encoding: ebcdic"), "{logs:?}");
+    assert!(logs[5].contains("ENOTDIR"), "{logs:?}");
+    assert_eq!(logs[6], "5");
+}
