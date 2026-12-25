@@ -59,24 +59,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # Both CPU architectures on Linux and macOS.
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Linux system libraries for gpui
+      - name: Linux system libraries for gpui, and a virtual display
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-            libfontconfig1-dev libasound2-dev libvulkan-dev
+            libfontconfig1-dev libasound2-dev libvulkan-dev xvfb
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: nightly-2026-12-16
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked
+      - name: Test
+        if: runner.os != 'Linux'
+        run: cargo test --locked
+      # Under a virtual X display, so anything that reaches for a real display finds one.
+      - name: Test (under xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum cargo test --locked
+      - name: Check the minimum macOS version
+        if: runner.os == 'macOS'
+        run: cargo build --locked && scripts/check-macos-min.sh target/debug/insomnia-rs
 
   lint:
     name: lint (all files)

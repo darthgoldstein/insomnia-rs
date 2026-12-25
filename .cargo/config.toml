@@ -1,0 +1,5 @@
+# The oldest macOS the app supports. Rust's aarch64-apple-darwin target cannot go lower than 11.0, and the Intel
+# build uses the same floor so both binaries run on the same systems. CI checks the built binary with
+# scripts/check-macos-min.sh; change both together.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "11.0"

@@ -202,8 +202,9 @@ Goal: the app feels native on Linux and Windows, and every control works from th
       platform writes it (`⇧ ⌘ N`, `Ctrl+Shift+N`).
 - [x] An in-window menu on Linux and Windows, where there is no global menu bar. — a Menu button in the title bar lists
       the menu bar's commands with their shortcuts and runs them (`views/menus.rs` `app_menu`).
-- [ ] Verify and document the minimum macOS version.
-- [ ] Add `ubuntu-24.04-arm` and `macos-15-intel` to the CI matrix, and run the Linux tests under `xvfb-run`.
+- [x] Verify and document the minimum macOS version. — macOS 11.0, pinned in `.cargo/config.toml` and checked on the
+      built binary in CI and releases (`scripts/check-macos-min.sh`). Not yet run on macOS 11 to 14 themselves.
+- [x] Add `ubuntu-24.04-arm` and `macos-15-intel` to the CI matrix, and run the Linux tests under `xvfb-run`.
 - [ ] Accessibility: keyboard-only operation of every control, VoiceOver (and other screen reader) labels everywhere, and reduced
       motion.
 - [ ] Localization scaffolding: all user-facing strings in one place.

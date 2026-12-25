@@ -10,13 +10,15 @@ with, endorsed by, or sponsored by Kong Inc. or the Insomnia project.
 
 ## Status
 
-Early and macOS-first. The app builds and tests on Linux, and CI also builds on macOS and Windows. Packaging, signing and
+Early and macOS-first. CI builds and tests on Linux (x86 and ARM), macOS (Apple silicon and Intel) and Windows. Packaging, signing and
 notarization are not done yet, so there is no installer or `.app` bundle to download.
 
 ## Requirements
 
 - **Rust:** the toolchain is pinned in `rust-toolchain.toml` to a dated nightly (gpui needs it). `rustup` installs it on first use.
-- **macOS:** the app is developed on macOS. The minimum macOS version has not been verified yet.
+- **macOS:** 11 (Big Sur) or later, on Apple silicon or Intel. The build targets macOS 11.0 (set in
+  `.cargo/config.toml`), and CI checks that the built binary says so. CI runs the tests on macOS 15; older versions
+  have not been run.
 - **Linux:** needs the system libraries listed in `.github/workflows/ci.yml` (xkbcommon, wayland, xcb, fontconfig, alsa, vulkan).
 - **Xcode:** the full Xcode app is not needed, because shaders compile at launch through gpui's `runtime_shaders` feature.
 

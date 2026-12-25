@@ -58,6 +58,10 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
 
+      - name: Check the minimum macOS version
+        if: runner.os == 'macOS'
+        run: scripts/check-macos-min.sh target/${{ matrix.target }}/release/insomnia-rs
+
       - name: Package
         id: package
         shell: bash
