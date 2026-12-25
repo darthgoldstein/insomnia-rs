@@ -23,6 +23,7 @@ impl Render for Insomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Interface zoom: gpui sizes every rem-based length from the window's rem size.
         window.set_rem_size(px(16.0 * self.data.settings.ui_scale.clamp(0.7, 2.0)));
+        self.apply_editor_options(window, cx);
         // A dialog opened by any path needs keys to reach the app's actions (Escape closes it), so when a
         // dialog is open and nothing has focus, focus the root.
         if self.modal.is_some() && window.focused(cx).is_none() {

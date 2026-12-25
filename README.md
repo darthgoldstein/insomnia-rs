@@ -68,7 +68,8 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
   and Git Sync (commit, pull and push through the `git` CLI).
 - WebSocket: text and binary (hex) messages, ping, subprotocols, message history, auto-following log, and a per-request TLS switch.
 - TLS: CA certificate and host-matched client certificates (PEM) per collection. Certificate checking is on by default; a request can turn it off.
-- Preferences: all 18 Insomnia themes (or follow the system appearance), interface zoom (70–200 %), redirects, SSL validation,
+- Preferences: all 18 Insomnia themes (or follow the system appearance), interface zoom (70–200 %), editor font size, tab width,
+  line wrapping and line numbers, redirects, SSL validation,
   cookies, timeout, proxy and no-proxy (a proxy address may include `user:pass@`), and layout.
 - Keyboard shortcuts can be changed in Preferences (a key already used by another shortcut is refused); they are saved in
   `settings.shortcuts` in `data.json`.

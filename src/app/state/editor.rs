@@ -161,6 +161,53 @@ impl Insomnia {
     }
 
     pub(crate) fn commit_noop(&mut self) {}
+    /// Every code editor, so the editor settings reach all of them.
+    fn code_editors(&self) -> [&Entity<EditorState>; 12] {
+        [
+            &self.body,
+            &self.gql_vars,
+            &self.docs,
+            &self.pre_script,
+            &self.post_script,
+            &self.resp_view,
+            &self.modal_editor,
+            &self.bulk_editor,
+            &self.folder_headers,
+            &self.folder_pre,
+            &self.folder_post,
+            &self.folder_env,
+        ]
+    }
+
+    /// Bring the code editors in line with the editor settings: text size, tab size, wrapping and line numbers.
+    /// Called on each frame; it changes nothing when the settings have not moved.
+    pub(crate) fn apply_editor_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let s = &self.data.settings;
+        let size = px(s.editor_font_px());
+        if gpui_component::Theme::global(cx).mono_font_size != size {
+            gpui_component::Theme::global_mut(cx).mono_font_size = size;
+        }
+        let want = (s.editor_tab_size.clamp(1, 8), s.editor_wrap, s.editor_line_numbers);
+        if self.editor_options == Some(want) {
+            return;
+        }
+        self.editor_options = Some(want);
+        let (tab_size, wrap, numbers) = want;
+        let editors: Vec<Entity<EditorState>> = self.code_editors().into_iter().cloned().collect();
+        for e in editors {
+            e.update(cx, |e, cx| {
+                e.set_tab_size(
+                    gpui_component::input::TabSize {
+                        tab_size,
+                        hard_tabs: false,
+                    },
+                    cx,
+                );
+                e.set_soft_wrap(wrap, window, cx);
+                e.set_line_number(numbers, window, cx);
+            });
+        }
+    }
 }
 
 /// Whether a request tab is shown for a request kind. Mirrors the tab strip in

@@ -213,6 +213,7 @@ impl Insomnia {
             body_hints,
             gql_schemas: HashMap::new(),
             gql_fetching: None,
+            editor_options: None,
             sending: HashSet::new(),
             send_gen: HashMap::new(),
             history: HashMap::new(),

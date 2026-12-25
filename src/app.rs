@@ -304,6 +304,8 @@ pub struct Insomnia {
     pub gql_schemas: HashMap<String, std::rc::Rc<http::GqlSchema>>,
     /// The request whose schema is being fetched.
     pub gql_fetching: Option<String>,
+    /// The editor options last applied to the code editors: tab size, wrap and line numbers.
+    pub editor_options: Option<(usize, bool, bool)>,
     pub sending: HashSet<String>,
     pub send_gen: HashMap<String, u64>,
     pub history: HashMap<String, Vec<Response>>,

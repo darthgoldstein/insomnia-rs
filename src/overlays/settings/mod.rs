@@ -170,6 +170,60 @@ fn stepper_row(
     )
 }
 
+/// The rows for the code editors: text size, tab width, wrapping and line numbers.
+fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Insomnia>) -> Vec<Div> {
+    vec![
+        stepper_row(
+            p,
+            cx,
+            "Editor font size",
+            "Text size in the body, script and response editors",
+            ("s-ef-", "s-ef+"),
+            (
+                |s| s.editor_font_size.clamp(8, 32) as u64,
+                |s, v| s.editor_font_size = v as u32,
+            ),
+            (1, 8, 32),
+            ("px", 56.),
+            s.editor_font_size.clamp(8, 32) as u64,
+        ),
+        stepper_row(
+            p,
+            cx,
+            "Editor tab width",
+            "Spaces a Tab inserts in the editors",
+            ("s-tab-", "s-tab+"),
+            (
+                |s| s.editor_tab_size.clamp(1, 8) as u64,
+                |s, v| s.editor_tab_size = v as usize,
+            ),
+            (1, 1, 8),
+            ("", 56.),
+            s.editor_tab_size.clamp(1, 8) as u64,
+        ),
+        flag_row(
+            p,
+            window,
+            cx,
+            "s-wrap",
+            "Wrap long lines",
+            "Wrap lines in the editors instead of scrolling sideways",
+            s.editor_wrap,
+            |s| &mut s.editor_wrap,
+        ),
+        flag_row(
+            p,
+            window,
+            cx,
+            "s-lines",
+            "Line numbers",
+            "Show line numbers in the editors",
+            s.editor_line_numbers,
+            |s| &mut s.editor_line_numbers,
+        ),
+    ]
+}
+
 /// The theme swatches. In auto mode a click assigns the theme to the matching light or dark slot.
 fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomnia>) -> impl IntoElement {
     let mut grid = h_flex()
@@ -349,6 +403,7 @@ impl Insomnia {
                     ("%", 56.),
                     (s.ui_scale * 100.0).round() as u64,
                 ))
+                .children(editor_rows(&p, &s, window, cx))
                 .child(flag_row(
                     &p,
                     window,

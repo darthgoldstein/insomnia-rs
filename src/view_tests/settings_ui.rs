@@ -303,3 +303,82 @@ fn escape_closes_each_dialog_opened_from_the_app(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_editor_settings_reach_every_code_editor(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    let mono = |vcx: &mut VisualTestContext| {
+        act(window, vcx, |_, _, cx| {
+            f32::from(gpui_component::Theme::global(cx).mono_font_size)
+        })
+    };
+    assert!(
+        (mono(&mut vcx) - 11.).abs() < 1e-3,
+        "the default matches the interface's base size"
+    );
+
+    reveal_and_click(window, &mut vcx, "s-ef-");
+    reveal_and_click(window, &mut vcx, "s-ef-");
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.data.settings.editor_font_size), 9);
+    frame(window, &mut vcx);
+    assert!(
+        (mono(&mut vcx) - 9.).abs() < 1e-3,
+        "the editors' text follows the setting"
+    );
+
+    reveal_and_click(window, &mut vcx, "s-tab+");
+    reveal_and_click(window, &mut vcx, "s-tab+");
+    frame(window, &mut vcx);
+    let tabs = act(window, &mut vcx, |app, _, cx| {
+        [&app.body, &app.pre_script, &app.resp_view].map(|e| e.read(cx).indent_tab_size().tab_size)
+    });
+    assert_eq!(tabs, [4, 4, 4]);
+
+    let numbers_width =
+        |vcx: &mut VisualTestContext| act(window, vcx, |app, _, cx| app.body.read(cx).line_number_width());
+    let with_numbers = numbers_width(&mut vcx);
+    reveal_and_click(window, &mut vcx, "s-lines");
+    reveal_and_click(window, &mut vcx, "s-wrap");
+    frame(window, &mut vcx);
+    let s = act(window, &mut vcx, |app, _, _| app.data.settings.clone());
+    assert!(!s.editor_line_numbers && !s.editor_wrap);
+    assert_eq!(
+        act(window, &mut vcx, |app, _, _| app.editor_options),
+        Some((4, false, false)),
+        "the editors were given the new options"
+    );
+    assert!(numbers_width(&mut vcx) <= with_numbers);
+
+    // The steppers stop at their ends.
+    for _ in 0..40 {
+        reveal_and_click(window, &mut vcx, "s-ef+");
+    }
+    assert_eq!(
+        act(window, &mut vcx, |app, _, _| app.data.settings.editor_font_size),
+        32
+    );
+}
+
+#[test]
+fn editor_settings_have_their_defaults_in_old_settings_files() {
+    let s: Settings = serde_json::from_str(r#"{"ui_scale": 1.0}"#).unwrap();
+    assert_eq!(
+        (
+            s.editor_font_size,
+            s.editor_tab_size,
+            s.editor_wrap,
+            s.editor_line_numbers
+        ),
+        (11, 2, true, true)
+    );
+    let tiny = Settings {
+        editor_font_size: 2,
+        ..Settings::default()
+    };
+    assert!(
+        (tiny.editor_font_px() - 8.).abs() < 1e-6,
+        "a size under 8px is read as 8px"
+    );
+}

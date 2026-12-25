@@ -376,6 +376,21 @@ pub struct Settings {
     pub pane_ratio: f32,
     pub ui_scale: f32,
     pub user_agent: String,
+    /// The code editors' text size in pixels, set apart from the interface's own size.
+    pub editor_font_size: u32,
+    /// Spaces a Tab inserts in the code editors.
+    pub editor_tab_size: usize,
+    /// Wrap long lines in the code editors instead of scrolling sideways.
+    pub editor_wrap: bool,
+    /// Show line numbers in the code editors.
+    pub editor_line_numbers: bool,
+}
+
+impl Settings {
+    /// The editor text size in pixels, held to 8–32.
+    pub fn editor_font_px(&self) -> f32 {
+        self.editor_font_size.clamp(8, 32) as f32
+    }
 }
 
 impl Default for Settings {
@@ -403,6 +418,10 @@ impl Default for Settings {
             pane_ratio: 0.5,
             ui_scale: 1.0,
             user_agent: format!("insomnia-rs/{}", env!("CARGO_PKG_VERSION")),
+            editor_font_size: 11,
+            editor_tab_size: 2,
+            editor_wrap: true,
+            editor_line_numbers: true,
         }
     }
 }
