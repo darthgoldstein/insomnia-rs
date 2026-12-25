@@ -181,13 +181,15 @@ jobs:
           tool: cargo-mutants
       # Each module's own tests must catch its mutants. The budget in .github/mutants-budget.json is the most
       # surviving mutants a module may have; a module with no budget yet is reported but cannot fail the job.
+      # The unmutated tests take seconds, so a 60 second timeout stops a mutant that loops before it uses up the
+      # runner's memory (one such mutant shut a runner down).
       - name: cargo mutants
         env:
           MODULE: ${{ matrix.module }}
           SHARD: ${{ matrix.shard }}
         run: |
           status=0
-          cargo mutants --no-shuffle --timeout 300 --shard "$SHARD" \
+          cargo mutants --no-shuffle --timeout 60 --shard "$SHARD" \
             -f "src/$MODULE/**" -f "src/$MODULE.rs" -- --lib "$MODULE::" || status=$?
           missed=$(wc -l < mutants.out/missed.txt 2>/dev/null || echo 0)
           budget=$(jq -r --arg m "$MODULE" '.[$m] // empty' .github/mutants-budget.json)

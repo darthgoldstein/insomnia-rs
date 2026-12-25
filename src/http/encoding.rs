@@ -70,30 +70,26 @@ pub(crate) fn pct_decode(s: &str) -> String {
             _ => None,
         }
     }
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        match b[i] {
-            // Work on bytes: slicing the string here could split a multibyte character.
-            b'%' if i + 2 < b.len() => match (hex_digit(b[i + 1]), hex_digit(b[i + 2])) {
-                (Some(hi), Some(lo)) => {
-                    out.push(hi * 16 + lo);
-                    i += 3;
-                }
-                _ => {
+    // Work on bytes: slicing the string here could split a multibyte character. An iterator rather than an
+    // index keeps every path moving forward, so a broken escape can never loop.
+    let mut out = Vec::with_capacity(s.len());
+    let mut bytes = s.as_bytes().iter();
+    while let Some(&c) = bytes.next() {
+        match c {
+            b'%' => {
+                let escape = match bytes.as_slice() {
+                    [h, l, ..] => hex_digit(*h).zip(hex_digit(*l)),
+                    _ => None,
+                };
+                if let Some((hi, lo)) = escape {
+                    out.push(hi << 4 | lo);
+                    bytes.nth(1);
+                } else {
                     out.push(b'%');
-                    i += 1;
                 }
-            },
-            b'+' => {
-                out.push(b' ');
-                i += 1;
             }
-            c => {
-                out.push(c);
-                i += 1;
-            }
+            b'+' => out.push(b' '),
+            c => out.push(c),
         }
     }
     String::from_utf8_lossy(&out).into_owned()
@@ -110,6 +106,8 @@ mod pct_tests {
         assert_eq!(pct_decode("100%"), "100%");
         assert_eq!(pct_decode("%4"), "%4");
         assert_eq!(pct_decode("%zz"), "%zz");
+        assert_eq!(pct_decode("%4z%41"), "%4zA");
+        assert_eq!(pct_decode("x%41"), "xA");
         assert_eq!(pct_decode("%+1"), "% 1", "a plus is a space, never a sign");
     }
 
