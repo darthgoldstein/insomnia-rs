@@ -103,7 +103,7 @@ pub(crate) fn template_suggestions(before: &str, env: &serde_json::Value) -> Opt
 }
 
 /// Dotted paths of every leaf/branch in an environment object, as `_.a.b`.
-pub(super) fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
+pub(crate) fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
     if let serde_json::Value::Object(m) = v {
         for (k, val) in m {
             let path = if prefix.is_empty() {

@@ -44,17 +44,16 @@ impl Insomnia {
             window,
             cx,
         );
-        let popup = self.request_popup(p, window, cx);
         v_flex()
             .relative()
             .size_full()
             .bg(p.panel)
             .child(url_bar)
             .children(tls_off_line(p, &req, &id, cx))
+            .children(self.pill_editor(p, cx))
             .children(self.pill_preview_line(p))
             .child(tabs)
             .child(div().flex_1().min_h_0().child(content))
-            .children(popup)
             .into_any_element()
     }
 
@@ -66,6 +65,11 @@ impl Insomnia {
         (danger_bg, danger_fg, pill_bg, pill_fg): (Hsla, Hsla, Hsla, Hsla),
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let url_popup = self
+            .ac
+            .clone()
+            .filter(|ac| self.ac_shown && ac.target == self.url)
+            .map(|ac| ac_popup(p, &ac, cx));
         h_flex()
             .h(lh_sm())
             .flex_none()
@@ -81,68 +85,175 @@ impl Insomnia {
                     .flex_1()
                     .min_w_0()
                     .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
-                        let Some(ac) = this.ac.clone() else { return };
-                        let n = ac.items.len();
-                        match ev.keystroke.key.as_str() {
-                            "down" => {
-                                this.ac = Some(Autocomplete {
-                                    sel: (ac.sel + 1) % n,
-                                    ..ac
-                                })
-                            }
-                            "up" => {
-                                this.ac = Some(Autocomplete {
-                                    sel: (ac.sel + n - 1) % n,
-                                    ..ac
-                                })
-                            }
-                            "enter" | "tab" => this.accept_autocomplete(ac.sel, w, cx),
-                            "escape" => this.ac = None,
-                            _ => return,
+                        let url = this.url.clone();
+                        if this.ac.as_ref().is_some_and(|ac| ac.target == url)
+                            && this.autocomplete_key(ev.keystroke.key.as_str(), w, cx)
+                        {
+                            cx.stop_propagation();
                         }
-                        cx.stop_propagation();
-                        cx.notify();
                     }))
                     .child(
-                        div().flex_1().min_w_0().debug_selector(|| "url-field".into()).child(
-                            Input::new(&self.url)
-                                .appearance(false)
-                                .token(move |ctx, _w, _cx| {
-                                    let t = gpui_component::input::InputToken::new(ctx);
-                                    if ctx.token().id().as_ref() == "missing" {
-                                        t.bg(danger_bg).text_color(danger_fg).border_color(danger_fg)
-                                    } else {
-                                        t.bg(pill_bg).text_color(pill_fg)
-                                    }
-                                })
-                                // A click selects the pill's text, so typing replaces it.
-                                .on_token_click({
-                                    let url = self.url.clone();
-                                    move |ev, window, cx| {
-                                        let range = ev.range();
-                                        url.update(cx, |s, cx| s.set_selected_range(range, cx));
-                                        let focus = url.read(cx).focus_handle(cx);
-                                        window.focus(&focus, cx);
-                                    }
-                                })
-                                // Hovering a pill shows what it resolves to under the URL bar.
-                                .on_token_hover({
-                                    let me = cx.entity().downgrade();
-                                    move |ev, _window, cx| {
-                                        let hovered = ev.is_hovered();
-                                        let raw = ev.token().text().to_string();
-                                        let missing = ev.token().id().as_ref() == "missing";
-                                        let _ = me.update(cx, |this, cx| {
-                                            let env = this.env_value();
-                                            this.pill_preview = hovered.then(|| pill_preview_text(&raw, missing, &env));
-                                            cx.notify();
-                                        });
-                                    }
-                                }),
-                        ),
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .debug_selector(|| "url-field".into())
+                            .children(url_popup)
+                            .child(
+                                Input::new(&self.url)
+                                    .appearance(false)
+                                    .token(move |ctx, _w, _cx| {
+                                        let t = gpui_component::input::InputToken::new(ctx);
+                                        if ctx.token().id().as_ref() == "missing" {
+                                            t.bg(danger_bg).text_color(danger_fg).border_color(danger_fg)
+                                        } else {
+                                            t.bg(pill_bg).text_color(pill_fg)
+                                        }
+                                    })
+                                    // A click selects the pill's text, so typing replaces it.
+                                    .on_token_click({
+                                        let url = self.url.clone();
+                                        let me = cx.entity().downgrade();
+                                        move |ev, window, cx| {
+                                            let range = ev.range();
+                                            url.update(cx, |s, cx| s.set_selected_range(range.clone(), cx));
+                                            let focus = url.read(cx).focus_handle(cx);
+                                            window.focus(&focus, cx);
+                                            // The pill's editor opens under it; typing still replaces the selected text.
+                                            let edit = PillEdit {
+                                                range,
+                                                raw: ev.token().text().to_string(),
+                                                at: ev.bounds().bottom_left(),
+                                            };
+                                            let _ = me.update(cx, |this, cx| {
+                                                this.pill_edit = Some(edit);
+                                                cx.notify();
+                                            });
+                                        }
+                                    })
+                                    // Hovering a pill shows what it resolves to under the URL bar.
+                                    .on_token_hover({
+                                        let me = cx.entity().downgrade();
+                                        move |ev, _window, cx| {
+                                            let hovered = ev.is_hovered();
+                                            let raw = ev.token().text().to_string();
+                                            let missing = ev.token().id().as_ref() == "missing";
+                                            let _ = me.update(cx, |this, cx| {
+                                                let env = this.env_value();
+                                                this.pill_preview =
+                                                    hovered.then(|| pill_preview_text(&raw, missing, &env));
+                                                cx.notify();
+                                            });
+                                        }
+                                    }),
+                            ),
                     ),
             )
             .child(send_el)
+    }
+
+    /// The editor for a clicked pill: what it resolves to, the variables or tags it can become, and Remove.
+    fn pill_editor(&mut self, p: Pal, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let edit = self.pill_edit.clone()?;
+        let env = self.env_value();
+        let tag = edit.raw.starts_with("{%");
+        let missing = !tag && interpolate(&edit.raw, &env) == edit.raw;
+        let options: Vec<String> = if tag {
+            BUILT_IN_TAGS.iter().map(|t| format!("{{% {t} %}}")).collect()
+        } else {
+            let mut all = vec![];
+            env_paths(&env, "", 0, &mut all);
+            all.sort();
+            all.into_iter().take(12).map(|v| format!("{{{{ {v} }}}}")).collect()
+        };
+        let mut list = v_flex().py(sp(1.));
+        for (i, option) in options.into_iter().enumerate() {
+            let current = option == edit.raw;
+            let text = option.clone();
+            list = list.child(
+                div()
+                    .id(("pill-opt", i))
+                    .debug_selector(move || format!("pill-opt-{i}"))
+                    .px(sp(3.))
+                    .py(sp(1.))
+                    .font_family(MONO)
+                    .text_size(fs_sm())
+                    .cursor_pointer()
+                    .text_color(if current { p.accent } else { p.text })
+                    .hover(move |s| s.bg(p.hl_sm))
+                    .child(option)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, w, cx| {
+                            this.replace_pill(&text, w, cx);
+                            cx.stop_propagation();
+                        }),
+                    ),
+            );
+        }
+        let panel = v_flex()
+            .debug_selector(|| "pill-editor".into())
+            .w(px(300.))
+            .border_1()
+            .border_color(p.hl_md)
+            .bg(p.bg)
+            .rounded(px(3.))
+            .shadow_md()
+            .child(
+                div()
+                    .px(sp(3.))
+                    .py(sp(2.))
+                    .text_size(fs_sm())
+                    .text_color(if missing { p.danger } else { p.muted })
+                    .border_b_1()
+                    .border_color(p.hl_md)
+                    .child(pill_preview_text(&edit.raw, missing, &env)),
+            )
+            .child(
+                div()
+                    .px(sp(3.))
+                    .pt(sp(1.))
+                    .text_size(fs_xs())
+                    .text_color(p.muted)
+                    .child(if tag {
+                        "Change to another tag"
+                    } else {
+                        "Change to another variable"
+                    }),
+            )
+            .child(list)
+            .child(
+                h_flex()
+                    .px(sp(2.))
+                    .py(sp(1.))
+                    .gap(sp(2.))
+                    .justify_end()
+                    .border_t_1()
+                    .border_color(p.hl_md)
+                    .child(
+                        header_button("pill-remove", "Remove", &p)
+                            .debug_selector(|| "pill-remove".into())
+                            .on_click(cx.listener(|this, _, w, cx| this.replace_pill("", w, cx))),
+                    )
+                    .child(
+                        header_button("pill-close", "Close", &p)
+                            .debug_selector(|| "pill-close".into())
+                            .on_click(cx.listener(|this, _, _w, cx| {
+                                this.pill_edit = None;
+                                cx.notify();
+                            })),
+                    ),
+            );
+        Some(
+            deferred(
+                anchored()
+                    .position(edit.at)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(panel),
+            )
+            .with_priority(11)
+            .into_any_element(),
+        )
     }
 
     /// The pill explanation under the URL bar, while a pill is hovered.
@@ -159,55 +270,6 @@ impl Insomnia {
         )
     }
 
-    fn request_popup(
-        &mut self,
-        p: Pal,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
-        let url_focused = self.url.read(cx).focus_handle(cx).is_focused(window);
-        self.ac.clone().filter(|_| url_focused).map(|ac| {
-            let mut list = v_flex().py(sp(1.));
-            for (i, name) in ac.items.iter().enumerate() {
-                let sel = i == ac.sel;
-                list = list.child(
-                    div()
-                        .id(("ac", i))
-                        .debug_selector(move || format!("ac-{i}"))
-                        .px(sp(3.))
-                        .py(sp(1.))
-                        .font_family(MONO)
-                        .text_size(fs_sm())
-                        .cursor_pointer()
-                        .bg(if sel { p.accent } else { p.bg })
-                        .text_color(if sel { p.accent_text } else { p.text })
-                        .hover(move |s| s.bg(p.hl_sm))
-                        .child(name.clone())
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, w, cx| {
-                                this.accept_autocomplete(i, w, cx);
-                                cx.stop_propagation();
-                            }),
-                        ),
-                );
-            }
-            deferred(
-                div()
-                    .absolute()
-                    .top(lh_sm() + px(2.))
-                    .left(px(72.))
-                    .min_w(px(260.))
-                    .border_1()
-                    .border_color(p.hl_md)
-                    .bg(p.bg)
-                    .rounded(px(3.))
-                    .shadow_md()
-                    .child(list),
-            )
-            .with_priority(10)
-        })
-    }
     fn request_method(&mut self, p: Pal, req: &RequestData, proto: ReqProto, cx: &mut Context<Self>) -> AnyElement {
         match proto {
             ReqProto::Http => div()
@@ -485,4 +547,54 @@ fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>)
             )
             .into_any_element(),
     )
+}
+
+/// The suggestion list under the field it completes. It is drawn after everything else, so it sits above the request
+/// tabs and the panes below.
+pub(crate) fn ac_popup(p: Pal, ac: &Autocomplete, cx: &mut Context<Insomnia>) -> AnyElement {
+    let mut list = v_flex().py(sp(1.));
+    for (i, name) in ac.items.iter().enumerate() {
+        let sel = i == ac.sel;
+        list = list.child(
+            div()
+                .id(("ac", i))
+                .debug_selector(move || format!("ac-{i}"))
+                .px(sp(3.))
+                .py(sp(1.))
+                .font_family(MONO)
+                .text_size(fs_sm())
+                .cursor_pointer()
+                .bg(if sel { p.accent } else { p.bg })
+                .text_color(if sel { p.accent_text } else { p.text })
+                .hover(move |s| s.bg(p.hl_sm))
+                .child(name.clone())
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, w, cx| {
+                        this.accept_autocomplete(i, w, cx);
+                        cx.stop_propagation();
+                    }),
+                ),
+        );
+    }
+    div()
+        .absolute()
+        .top_full()
+        .left_0()
+        .child(
+            deferred(
+                div()
+                    .debug_selector(|| "ac-popup".into())
+                    .mt(px(2.))
+                    .min_w(px(260.))
+                    .border_1()
+                    .border_color(p.hl_md)
+                    .bg(p.bg)
+                    .rounded(px(3.))
+                    .shadow_md()
+                    .child(list),
+            )
+            .with_priority(10),
+        )
+        .into_any_element()
 }

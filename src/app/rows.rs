@@ -39,10 +39,21 @@ impl Insomnia {
             ents.push(r.value.clone());
             ents.push(r.desc.clone());
         }
+        let values: Vec<Entity<InputState>> = self
+            .params
+            .iter()
+            .chain(self.headers.iter())
+            .chain(self.form.iter())
+            .map(|r| r.value.clone())
+            .collect();
         for e in ents {
-            let s = cx.subscribe_in(&e, window, |this, _, ev: &InputEvent, _w, cx| {
+            let completes = values.contains(&e);
+            let s = cx.subscribe_in(&e, window, move |this, field, ev: &InputEvent, _w, cx| {
                 if matches!(ev, InputEvent::Change) {
                     this.on_edit(cx);
+                    if completes {
+                        this.update_field_autocomplete(field.clone(), cx);
+                    }
                 }
             });
             self.row_subs.push(s);
@@ -284,28 +295,62 @@ impl Insomnia {
         });
     }
 
-    /// Offer environment variables while the cursor sits inside an unfinished `{{`.
+    /// Offer environment variables while the cursor sits inside an unfinished `{{` in the URL bar.
     pub fn update_autocomplete(&mut self, cx: &mut Context<Self>) {
-        let text = self.url.read(cx).value().to_string();
-        let cursor = self.url.read(cx).cursor().min(text.len());
-        let before = &text[..cursor];
-        let ac = template_suggestions(before, &self.env_value()).map(|(start, tag, items)| Autocomplete {
+        self.update_field_autocomplete(self.url.clone(), cx);
+    }
+
+    /// Offer environment variables and tags while the cursor in `field` sits inside an unfinished `{{` or `{%`.
+    pub fn update_field_autocomplete(&mut self, field: Entity<InputState>, cx: &mut Context<Self>) {
+        let text = field.read(cx).value().to_string();
+        let mut cursor = field.read(cx).cursor().min(text.len());
+        while !text.is_char_boundary(cursor) {
+            cursor -= 1;
+        }
+        self.ac = template_suggestions(&text[..cursor], &self.env_value()).map(|(start, tag, items)| Autocomplete {
             items,
             sel: 0,
             start,
             tag,
+            target: field,
         });
-        self.ac = ac;
         cx.notify();
+    }
+
+    /// Move the highlighted suggestion or accept it, for the keys that drive the suggestion list. Returns whether
+    /// the key was used.
+    pub fn autocomplete_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(ac) = self.ac.clone() else { return false };
+        let n = ac.items.len();
+        match key {
+            "down" => {
+                self.ac = Some(Autocomplete {
+                    sel: (ac.sel + 1) % n,
+                    ..ac
+                })
+            }
+            "up" => {
+                self.ac = Some(Autocomplete {
+                    sel: (ac.sel + n - 1) % n,
+                    ..ac
+                })
+            }
+            "enter" | "tab" => self.accept_autocomplete(ac.sel, window, cx),
+            "escape" => self.ac = None,
+            _ => return false,
+        }
+        cx.notify();
+        true
     }
 
     /// Insert the chosen variable in place of the unfinished `{{ …`.
     pub fn accept_autocomplete(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ac) = self.ac.take() else { return };
         let Some(name) = ac.items.get(i).cloned() else { return };
-        let text = self.url.read(cx).value().to_string();
-        let cursor = self.url.read(cx).cursor().min(text.len());
-        if ac.start > cursor {
+        let field = ac.target.clone();
+        let text = field.read(cx).value().to_string();
+        let cursor = field.read(cx).cursor().min(text.len());
+        if ac.start > cursor || !text.is_char_boundary(cursor) {
             return;
         }
         let (open, close) = if ac.tag { ("{%", "%}") } else { ("{{", "}}") };
@@ -314,8 +359,13 @@ impl Insomnia {
         let new_text = format!("{}{}{}", &text[..ac.start], ins, after);
         let caret = ac.start + ins.len();
         let units = new_text[..caret].encode_utf16().count() as u32;
-        let content = pillify(&new_text, &self.env_value());
-        self.url.update(cx, |s, cx| {
+        let is_url = field == self.url;
+        let content = if is_url {
+            pillify(&new_text, &self.env_value())
+        } else {
+            new_text.into()
+        };
+        field.update(cx, |s, cx| {
             s.set_value(content, window, cx);
             s.set_cursor_position(
                 gpui_component::input::Position {
@@ -326,6 +376,28 @@ impl Insomnia {
                 cx,
             );
         });
+        self.on_edit(cx);
+        if is_url {
+            self.sync_path_rows(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Put `text` in place of the open pill (an empty text removes it) and close the pill editor.
+    pub fn replace_pill(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(edit) = self.pill_edit.take() else { return };
+        let url = self.url.read(cx).value().to_string();
+        let ok = edit.range.end <= url.len()
+            && url.is_char_boundary(edit.range.start)
+            && url.is_char_boundary(edit.range.end)
+            && url[edit.range.clone()] == edit.raw;
+        if !ok {
+            cx.notify();
+            return;
+        }
+        let new_url = format!("{}{text}{}", &url[..edit.range.start], &url[edit.range.end..]);
+        let content = pillify(&new_url, &self.env_value());
+        self.url.update(cx, |s, cx| s.set_value(content, window, cx));
         self.on_edit(cx);
         self.sync_path_rows(window, cx);
         cx.notify();

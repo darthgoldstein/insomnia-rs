@@ -16,7 +16,14 @@ impl Insomnia {
             .rows(kind)
             .iter()
             .enumerate()
-            .map(|(i, r)| kv_row(p, r, kind, k, i, show_desc, cx))
+            .map(|(i, r)| {
+                let popup = self
+                    .ac
+                    .clone()
+                    .filter(|ac| self.ac_shown && ac.target == r.value)
+                    .map(|ac| ac_popup(p, &ac, cx));
+                kv_row(p, r, (kind, k, i), show_desc, popup, cx)
+            })
             .collect();
         rows.push(kv_blank_row(p, &self.blanks[k], k, show_desc));
 
@@ -131,19 +138,34 @@ fn kv_row_shell(p: Pal) -> Div {
 fn kv_row(
     p: Pal,
     r: &KvRow,
-    kind: KvKind,
-    k: usize,
-    i: usize,
+    (kind, k, i): (KvKind, usize, usize),
     show_desc: bool,
+    popup: Option<AnyElement>,
     cx: &mut Context<Insomnia>,
 ) -> AnyElement {
+    let value = r.value.clone();
     let enabled = r.enabled;
     kv_row_shell(p)
         .id(("kv-row", k * 1000 + i))
         .opacity(if enabled { 1.0 } else { 0.4 })
         .child(grip(p, false))
         .child(div().flex_1().min_w_0().child(Input::new(&r.name).appearance(false)))
-        .child(div().flex_1().min_w_0().child(Input::new(&r.value).appearance(false)))
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .debug_selector(move || format!("kv-value-{k}-{i}"))
+                .capture_key_down(cx.listener(move |this, ev: &KeyDownEvent, w, cx| {
+                    if this.ac.as_ref().is_some_and(|ac| ac.target == value)
+                        && this.autocomplete_key(ev.keystroke.key.as_str(), w, cx)
+                    {
+                        cx.stop_propagation();
+                    }
+                }))
+                .child(Input::new(&r.value).appearance(false))
+                .children(popup),
+        )
         .when(show_desc, |d| {
             d.child(div().flex_1().min_w_0().child(Input::new(&r.desc).appearance(false)))
         })

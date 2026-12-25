@@ -221,6 +221,8 @@ impl Insomnia {
             gql_fetching: None,
             editor_options: None,
             req_proxy_custom: false,
+            pill_edit: None,
+            ac_shown: false,
             cookie_edit: None,
             cookie_inputs,
             sending: HashSet::new(),
@@ -320,6 +322,7 @@ impl Insomnia {
             let s = cx.subscribe_in(e, window, move |this, _, ev: &InputEvent, window, cx| match ev {
                 InputEvent::Change => {
                     if is_url {
+                        this.pill_edit = None;
                         this.sync_path_rows(window, cx);
                         this.refresh_url_pills(cx);
                         this.update_autocomplete(cx);

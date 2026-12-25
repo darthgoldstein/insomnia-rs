@@ -21,7 +21,7 @@ pub(crate) mod completions_for_test {
 }
 mod helpers;
 use helpers::*;
-pub(crate) use helpers::{effective_theme, pill_preview_text};
+pub(crate) use helpers::{effective_theme, env_paths, pill_preview_text};
 
 actions!(
     insomnia,
@@ -246,6 +246,8 @@ pub struct Autocomplete {
     pub start: usize,
     /// true when completing a `{% tag %}`, false for a `{{ variable }}`
     pub tag: bool,
+    /// The field being completed: the URL bar or a key/value row's value.
+    pub target: Entity<InputState>,
 }
 
 #[derive(Debug)]
@@ -371,6 +373,10 @@ pub struct Insomnia {
     pub toast: Option<String>,
     /// What the URL pill under the pointer resolves to, shown under the URL bar.
     pub pill_preview: Option<String>,
+    /// The URL pill whose editor is open: its byte range in the URL, its text and where it was drawn.
+    pub pill_edit: Option<PillEdit>,
+    /// Whether the field the suggestions belong to has focus, worked out each frame; the list shows only then.
+    pub ac_shown: bool,
     pub toast_gen: u64,
     pub drag: Option<Drag>,
 
@@ -409,6 +415,15 @@ mod rows;
 mod send;
 mod state;
 mod theme;
+/// A clicked URL pill, open for editing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PillEdit {
+    pub range: std::ops::Range<usize>,
+    pub raw: String,
+    /// Where to open the editor: just under the pill, in window coordinates.
+    pub at: Point<Pixels>,
+}
+
 /// A PDF response drawn as page images. `key` names the response it was drawn from.
 #[derive(Clone, Debug)]
 pub struct PdfPreview {
