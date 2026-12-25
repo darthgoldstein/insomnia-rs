@@ -476,12 +476,43 @@ pub struct Data {
     pub workspaces: Vec<Workspace>,
     #[serde(default)]
     pub settings: Settings,
+    /// The file's secrets are in the system secret store, not in the file.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub secrets_in_store: bool,
+    /// Why the secret store could not be read when this data was loaded. While set, saves keep the secrets in
+    /// the file and leave the store alone, so nothing in it is overwritten.
+    #[serde(skip)]
+    pub secrets_unavailable: Option<String>,
 }
 
 impl Data {
     /// Load the app's data file. Returns the data and a message for the user when the file was corrupt.
     pub fn load() -> (Data, Option<String>) {
-        Self::from_load(load_from(&data_path()))
+        let (mut data, notice) = Self::from_load(load_from(&data_path()));
+        let secret_notice = data.load_secrets(secrets::store());
+        (data, notice.or(secret_notice))
+    }
+
+    /// Put the secrets back from `store` when the file says they are there. Returns a message for the user when
+    /// they could not be read.
+    pub fn load_secrets(&mut self, store: &dyn secrets::SecretStore) -> Option<String> {
+        if !self.secrets_in_store {
+            return None;
+        }
+        match secrets::load_map(store) {
+            Ok(map) => {
+                secrets::merge(self, &map);
+                None
+            }
+            Err(e) => {
+                let msg = format!(
+                    "Your passwords and tokens could not be read from the system secret store ({e}). Requests that \
+                     need them will be sent without them until the store is available again."
+                );
+                self.secrets_unavailable = Some(e);
+                Some(msg)
+            }
+        }
     }
 
     /// What the app starts with for a load result, and the message to show when the file was corrupt.
@@ -511,14 +542,43 @@ impl Data {
         self.save_to(&data_path());
     }
 
-    /// Write the data to `path`, keeping rotated backups of the previous file.
+    /// Write the data to `path`, keeping rotated backups of the previous file, with the secrets in the system
+    /// secret store.
     pub fn save_to(&self, path: &std::path::Path) {
+        self.save_with(path, secrets::store());
+    }
+
+    /// Write the data to `path` with its secrets in `store`. When the store cannot take them, or could not be
+    /// read at load, they stay in the file.
+    pub fn save_with(&self, path: &std::path::Path, store: &dyn secrets::SecretStore) {
         rotate_backups(path, BACKUP_INTERVAL);
+        let (scrubbed, map) = secrets::split(self);
+        let out = if self.secrets_unavailable.is_some() {
+            // The store still holds the secrets it had: keep pointing at it, and keep anything typed since in the
+            // file, where it wins over the store's copy when the store is back.
+            Data {
+                secrets_in_store: true,
+                ..self.clone()
+            }
+        } else if secrets::save_map_if_changed(store, &map).is_ok() {
+            Data {
+                secrets_in_store: true,
+                ..scrubbed
+            }
+        } else {
+            Data {
+                secrets_in_store: false,
+                ..self.clone()
+            }
+        };
         if let Ok(s) = serde_json::to_string_pretty(&Envelope {
             format_version: FORMAT_VERSION,
-            data: self,
+            data: &out,
         }) {
             let _ = write_atomic(path, s.as_bytes());
+        }
+        if out.secrets_in_store {
+            scrub_backups(path);
         }
     }
 }

@@ -158,3 +158,37 @@ fn a_request_in_a_folder_is_sent_with_its_folder_settings(cx: &mut TestAppContex
     });
     assert!(sent.iter().any(|h| h.name == "X-Folder" && h.value == "yes"));
 }
+
+#[gpui::test]
+fn a_folder_can_use_basic_auth(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Basic", window, cx)
+    });
+    act(window, &mut vcx, |app, _, cx| app.create_folder("Ops", None, cx));
+    let folder = act(window, &mut vcx, |app, _, _| {
+        app.ws().and_then(|w| w.items.first()).map(|i| i.id.clone())
+    })
+    .expect("the folder exists");
+    act(window, &mut vcx, {
+        let folder = folder.clone();
+        move |app, window, cx| app.run_action(MenuAction::FolderSettings(folder), window, cx)
+    });
+    act(window, &mut vcx, |app, window, cx| {
+        app.folder_auth_kind = AuthKind::Basic;
+        app.folder_auth_a
+            .update(cx, |e, cx| e.set_value("ann".to_string(), window, cx));
+        app.folder_auth_b
+            .update(cx, |e, cx| e.set_value("pw".to_string(), window, cx));
+    });
+    frame(window, &mut vcx);
+    click(window, &mut vcx, "fs-save");
+    let auth = act(window, &mut vcx, move |app, _, _| {
+        app.ws().map(|w| w.folder_settings(&folder).auth)
+    })
+    .expect("saved");
+    assert_eq!(
+        (auth.kind, auth.a.as_str(), auth.b.as_str()),
+        (AuthKind::Basic, "ann", "pw")
+    );
+}

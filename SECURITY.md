@@ -11,8 +11,14 @@ What the app does with data, and what it trusts. Items marked **open** are known
 
 ### Assets
 
-- **Credentials in requests and collections:** basic/bearer/API-key values, OAuth passwords, client-certificate paths and
-  passphrases. Stored in plain text in `data.json` in the app's config directory. **Open:** move to the OS credential store.
+- **Credentials in requests and collections:** basic, bearer, digest and API-key values, OAuth client secrets and
+  passwords, proxy addresses that carry a password, client-certificate passphrases and private environments. They are
+  kept in the operating system's secret store (macOS Keychain, Windows Credential Manager, the Secret Service on
+  Linux) under the service name `insomnia-rs`, not in `data.json`. Files from older builds are moved on their first
+  save, and the rotated backups are scrubbed. Where no secret store is available they stay in `data.json`, and when
+  the store cannot be read at start-up the app says so and leaves the store untouched. Client-certificate and CA
+  _paths_ stay in `data.json`. Collections you export, and Git Sync, include request credentials but not private
+  environments or certificate passphrases.
 - **Git logins** for Git Sync go to git's own credential helper (the system keychain when the repository names none);
   the app does not keep the token. Git runs with terminal prompts turned off, and exported collections leave out
   client-certificate passphrases.

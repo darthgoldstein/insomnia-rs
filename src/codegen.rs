@@ -310,6 +310,23 @@ mod matrix_tests {
     }
 
     #[test]
+    fn a_text_file_body_is_written_into_every_language() {
+        let file = std::env::temp_dir().join(format!("insomnia-codegen-body-{}.txt", std::process::id()));
+        std::fs::write(&file, "from a file").unwrap();
+        let p = prepared("https://a.io/upload", PreparedBody::File(file.display().to_string()));
+        for (i, lang) in LANGS.iter().enumerate() {
+            let out = generate(i, &p);
+            assert!(out.contains("a.io/upload"), "{lang} lost the URL");
+        }
+        assert!(
+            generate(1, &p).contains("payload = \"from a file\""),
+            "{}",
+            generate(1, &p)
+        );
+        let _ = std::fs::remove_file(file);
+    }
+
+    #[test]
     fn out_of_range_language_falls_back_to_httpie() {
         let p = prepared("https://a.io", PreparedBody::None);
         assert_eq!(generate(999, &p), generate(LANGS.len() - 1, &p));

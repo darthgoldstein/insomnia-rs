@@ -57,6 +57,7 @@ pkcs8 = { version = "0.11", features = ["3des", "encryption", "pem", "std"] }
 sha1 = "0.11"
 hmac = "0.13"
 base64 = "0.22"
+keyring = "4.2.0"
 
 # cargo-machete cannot map the package name md-5 to its crate name md5 (used in src/http.rs).
 [package.metadata.cargo-machete]

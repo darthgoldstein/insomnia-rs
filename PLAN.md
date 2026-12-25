@@ -177,8 +177,9 @@ show a diff, and the runner iterates over a data file.
 
 Goal: it is safe to keep real credentials in the app.
 
-- [ ] Store OAuth tokens, passwords, API keys, proxy passwords and certificate passphrases in the OS secret store (macOS Keychain,
+- [x] Store OAuth tokens, passwords, API keys, proxy passwords and certificate passphrases in the OS secret store (macOS Keychain,
       Windows Credential Manager, the Secret Service on Linux), not in plain `data.json`, with a migration for existing files.
+      — `src/model/secrets.rs`; private environments go there too. OAuth access tokens are fetched per send and never saved.
 - [ ] A written review of the `boa_engine` configuration for scripts and plugins, and a way to stop an abandoned script thread
       before it reaches the loop limit.
 - [ ] Close the open gaps marked in `SECURITY.md`'s threat model.

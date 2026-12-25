@@ -181,6 +181,32 @@ pub fn rotate_backups(path: &std::path::Path, interval: std::time::Duration) {
     let _ = std::fs::copy(path, bak(1));
 }
 
+/// Take the secrets out of rotated backups written before the secrets moved to the secret store. Their secrets
+/// are dropped, not moved: the store holds the current ones.
+pub fn scrub_backups(path: &std::path::Path) {
+    for n in 1..=BACKUPS_KEPT {
+        let bak = path.with_file_name(format!("data.json.bak{n}"));
+        let Ok(text) = std::fs::read_to_string(&bak) else {
+            continue;
+        };
+        let Ok(old) = decode(&text) else { continue };
+        if old.secrets_in_store || !secrets::any(&old) {
+            continue;
+        }
+        let (scrubbed, _) = secrets::split(&old);
+        let out = Data {
+            secrets_in_store: true,
+            ..scrubbed
+        };
+        if let Ok(s) = serde_json::to_string_pretty(&Envelope {
+            format_version: FORMAT_VERSION,
+            data: &out,
+        }) {
+            let _ = write_atomic(&bak, s.as_bytes());
+        }
+    }
+}
+
 /// Write `bytes` to `path` atomically: write a temporary file, flush it to disk, then rename it over the target.
 pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;

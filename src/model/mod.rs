@@ -1,6 +1,7 @@
 //! Data model + persistence. Mirrors Insomnia's workspace / folder / request /
 //! environment hierarchy, stored in a single JSON file.
 
+pub mod secrets;
 mod storage;
 mod template;
 mod tree;
