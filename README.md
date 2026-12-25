@@ -1,5 +1,9 @@
 # insomnia-rs
 
+> **Work in progress: not ready for use.** The app is unfinished, has had no outside security review and has no
+> release yet. Expect missing features, bugs and changes to the data format. Please don't rely on it for real work or
+> real credentials until a first release is published.
+
 A native [GPUI](https://www.gpui.rs/) re-implementation of the Insomnia desktop REST client, written in Rust.
 It aims for feature parity with Insomnia, one feature at a time. It is an independent project: it is not affiliated
 with, endorsed by, or sponsored by Kong Inc. or the Insomnia project.
