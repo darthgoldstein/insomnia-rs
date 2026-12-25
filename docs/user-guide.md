@@ -64,6 +64,11 @@ Imports that fail say why. A file that is none of these formats is refused rathe
 **Export** writes the current collection as an Insomnia v4 export file, so it can be imported back or into
 Insomnia.
 
+## Menus
+
+On macOS the app's commands are in the menu bar at the top of the screen. On Linux and Windows, where there is no
+global menu bar, the **Menu** button at the top right of the window lists the same commands, each with its shortcut.
+
 ## Keyboard shortcuts
 
 | Action                   | macOS         | Linux and Windows | Name in `data.json` |

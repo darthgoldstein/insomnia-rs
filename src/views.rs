@@ -17,7 +17,7 @@ mod response;
 mod tabs;
 mod workspace;
 use chrome::{header_button, logo, shortcut_row};
-pub use menus::{create_menu, item_menu, new_request_items, ws_menu};
+pub use menus::{app_menu, create_menu, item_menu, new_request_items, ws_menu};
 
 impl Render for Insomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -134,13 +134,32 @@ impl Insomnia {
             .border_color(p.hl_md)
             .child(brand(p))
             .child(
-                h_flex().items_center().p(sp(2.)).gap(pad_sm()).child(
-                    header_button_i("hdr-prefs", Ic::Gear, "Preferences", &p)
-                        .debug_selector(|| "hdr-prefs".into())
-                        .on_click(cx.listener(|this, _, w, cx| {
-                            this.open_settings(w, cx);
-                        })),
-                ),
+                h_flex()
+                    .items_center()
+                    .p(sp(2.))
+                    .gap(pad_sm())
+                    .when(crate::bootstrap::in_window_menu(), |d| {
+                        d.child(
+                            header_button_i("hdr-menu", Ic::Bars, "Menu", &p)
+                                .debug_selector(|| "hdr-menu".into())
+                                .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
+                                    let items = app_menu(&this.data.settings.shortcuts);
+                                    this.open_menu(
+                                        point(ev.position().x - px(200.), ev.position().y + px(14.)),
+                                        items,
+                                        240.0,
+                                        cx,
+                                    );
+                                })),
+                        )
+                    })
+                    .child(
+                        header_button_i("hdr-prefs", Ic::Gear, "Preferences", &p)
+                            .debug_selector(|| "hdr-prefs".into())
+                            .on_click(cx.listener(|this, _, w, cx| {
+                                this.open_settings(w, cx);
+                            })),
+                    ),
             )
     }
 

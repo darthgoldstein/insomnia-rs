@@ -154,6 +154,8 @@ pub enum MenuAction {
     MoveToWorkspace(String, String),
     CollapseAll,
     ExpandAll,
+    /// Run one of the app menu's actions, named by its gpui action name: the in-window menu on Linux and Windows.
+    Command(&'static str),
 }
 
 #[derive(Clone, Debug)]

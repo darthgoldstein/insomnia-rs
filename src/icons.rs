@@ -32,6 +32,7 @@ pub enum Ic {
     Square,
     SquareCheck,
     Lock,
+    Bars,
 }
 
 impl Ic {
@@ -60,6 +61,7 @@ impl Ic {
             Ic::Square => '\u{f0c8}',
             Ic::SquareCheck => '\u{f14a}',
             Ic::Lock => '\u{f023}',
+            Ic::Bars => '\u{f0c9}',
         }
     }
 }
@@ -110,6 +112,7 @@ mod tests {
             Ic::Square,
             Ic::SquareCheck,
             Ic::Lock,
+            Ic::Bars,
         ];
         for ic in all {
             assert!(ic.ch() as u32 > 0);

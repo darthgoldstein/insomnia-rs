@@ -176,6 +176,19 @@ fn shortcuts_in(path: &Path) -> BTreeMap<String, String> {
     }
 }
 
+/// Whether the window shows its own menu button: on Linux and Windows, where there is no global menu bar.
+pub const fn in_window_menu() -> bool {
+    !cfg!(target_os = "macos")
+}
+
+/// The action of the app menu item whose action is named `name`, for the in-window menu to run.
+pub fn menu_action(name: &str) -> Option<Box<dyn Action>> {
+    menus().into_iter().flat_map(|m| m.items).find_map(|item| match item {
+        MenuItem::Action { action, .. } if action.name() == name => Some(action),
+        _ => None,
+    })
+}
+
 pub fn menus() -> Vec<Menu> {
     vec![
         Menu {
@@ -530,6 +543,14 @@ mod tests {
             "not-a-key-",
             "text that does not parse is shown as it is"
         );
+    }
+
+    #[test]
+    fn menu_items_can_be_found_by_their_action_name() {
+        let quit = super::menu_action(gpui::Action::name(&crate::app::Quit)).expect("Quit is on the menu");
+        assert_eq!(quit.name(), gpui::Action::name(&crate::app::Quit));
+        assert!(super::menu_action("no::Such").is_none());
+        assert_eq!(super::in_window_menu(), !cfg!(target_os = "macos"));
     }
 
     #[test]

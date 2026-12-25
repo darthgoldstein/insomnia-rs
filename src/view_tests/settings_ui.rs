@@ -422,3 +422,46 @@ fn shortcut_hints_show_the_key_in_effect_as_the_platform_writes_it(cx: &mut Test
     let changed = act(window, &mut vcx, |app, _, _| app.send_key_label());
     assert!(changed == "⌥ S" || changed == "Alt+S", "{changed}");
 }
+
+#[gpui::test]
+fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
+    use super::request_view::MENU_ITEMS;
+    let (window, mut vcx) = open_app(cx);
+    click(window, &mut vcx, "hdr-menu");
+    let labels: Vec<String> = act(window, &mut vcx, |app, _, _| {
+        app.menu
+            .as_ref()
+            .map(|m| m.items.iter().map(|i| i.label.clone()).collect())
+            .unwrap_or_default()
+    });
+    assert!(labels.iter().any(|l| l.starts_with("Preferences…")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.starts_with("Send")), "{labels:?}");
+    let new_req = labels
+        .iter()
+        .position(|l| l.starts_with("New Request"))
+        .expect("New Request is listed");
+    assert!(
+        labels[new_req].ends_with(&crate::bootstrap::key_label(crate::bootstrap::default_key(
+            "NewRequest"
+        )))
+    );
+
+    // Preferences, picked from the menu, opens the Preferences page.
+    let prefs = labels
+        .iter()
+        .position(|l| l.starts_with("Preferences…"))
+        .expect("listed");
+    click(window, &mut vcx, MENU_ITEMS[prefs]);
+    assert!(act(window, &mut vcx, |app, _, _| app.menu.is_none()), "the menu closes");
+    assert!(
+        act(window, &mut vcx, |app, _, _| matches!(
+            app.modal,
+            Some(crate::app::Modal::Settings)
+        )),
+        "Preferences opened"
+    );
+    // A name that is not on the menu does nothing.
+    act(window, &mut vcx, |app, window, cx| {
+        app.run_action(crate::app::MenuAction::Command("no::Such"), window, cx)
+    });
+}

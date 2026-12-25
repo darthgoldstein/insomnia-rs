@@ -16,6 +16,13 @@ impl Insomnia {
                 self.data.save();
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
+            MenuAction::Command(name) => {
+                if let Some(action) = crate::bootstrap::menu_action(name) {
+                    // The app's actions are bound in the root's key context, so run them from there.
+                    window.focus(&self.focus, cx);
+                    window.dispatch_action(action, cx);
+                }
+            }
             MenuAction::OpenRunner => {
                 // The runner opens on its settings; Run starts it.
                 self.modal = Some(Modal::Runner);

@@ -200,7 +200,8 @@ Goal: the app feels native on Linux and Windows, and every control works from th
 - [x] Shortcuts use Ctrl on Linux and Windows instead of Cmd (`src/bootstrap.rs` binds `cmd-*` today); update the user guide.
       — defaults come from `SHORTCUTS` per platform; Preferences and the empty panes show the key in effect as the
       platform writes it (`⇧ ⌘ N`, `Ctrl+Shift+N`).
-- [ ] An in-window menu on Linux and Windows, where there is no global menu bar.
+- [x] An in-window menu on Linux and Windows, where there is no global menu bar. — a Menu button in the title bar lists
+      the menu bar's commands with their shortcuts and runs them (`views/menus.rs` `app_menu`).
 - [ ] Verify and document the minimum macOS version.
 - [ ] Add `ubuntu-24.04-arm` and `macos-15-intel` to the CI matrix, and run the Linux tests under `xvfb-run`.
 - [ ] Accessibility: keyboard-only operation of every control, VoiceOver (and other screen reader) labels everywhere, and reduced

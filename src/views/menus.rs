@@ -12,6 +12,35 @@ pub fn ws_menu(id: &str) -> Vec<MenuItemDef> {
     ]
 }
 
+/// The in-window menu on Linux and Windows: the app menu bar's items, a group per menu, each with the key
+/// that runs it.
+pub fn app_menu(keys: &std::collections::BTreeMap<String, String>) -> Vec<MenuItemDef> {
+    let mut out = vec![];
+    for menu in crate::bootstrap::menus() {
+        let mut first = !out.is_empty();
+        for item in menu.items {
+            let MenuItem::Action { name, action, .. } = item else {
+                continue;
+            };
+            let shortcut = crate::bootstrap::SHORTCUTS
+                .iter()
+                .find(|(n, ..)| action.name().ends_with(&format!("::{n}")))
+                .map(|(n, ..)| crate::bootstrap::key_label(&crate::bootstrap::key_in_effect(n, keys)));
+            let label = match shortcut {
+                Some(k) => format!("{name}   {k}"),
+                None => name.to_string(),
+            };
+            let mut def = MenuItemDef::new(label, MenuAction::Command(action.name()));
+            if first {
+                def = def.sep();
+                first = false;
+            }
+            out.push(def);
+        }
+    }
+    out
+}
+
 /// The dashboard's Create menu.
 pub fn create_menu() -> Vec<MenuItemDef> {
     vec![
