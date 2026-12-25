@@ -17,9 +17,30 @@ impl Insomnia {
             }
             MenuAction::EditEnvs => self.open_env_modal(window, cx),
             MenuAction::OpenRunner => {
+                // The runner opens on its settings; Run starts it.
                 self.modal = Some(Modal::Runner);
-                self.run_all(window, cx);
             }
+            MenuAction::RunnerPickData => {
+                let rx = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: None,
+                });
+                cx.spawn_in(window, async move |this, cx| {
+                    if let Ok(Ok(Some(paths))) = rx.await
+                        && let Some(p) = paths.first()
+                    {
+                        let v = p.display().to_string();
+                        let _ = this.update_in(cx, |this, w, cx| this.runner_use_data_file(v, w, cx));
+                    }
+                })
+                .detach();
+            }
+            MenuAction::RunnerToggle(i) => {
+                self.runner_open = if self.runner_open == Some(i) { None } else { Some(i) };
+            }
+            MenuAction::RunnerStop => self.runner_stop(cx),
             MenuAction::OpenMock => self.open_mock(window, cx),
             MenuAction::OpenCerts => self.open_certs(window, cx),
             MenuAction::ItemSettings(id) => {

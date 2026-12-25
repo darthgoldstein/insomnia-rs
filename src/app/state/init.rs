@@ -20,6 +20,7 @@ struct Inputs {
     grpc_input: Entity<InputState>,
     grpc_include_input: Entity<InputState>,
     git_inputs: Vec<Entity<InputState>>,
+    runner_inputs: Vec<Entity<InputState>>,
     mock_inputs: Vec<Entity<InputState>>,
     cert_inputs: Vec<Entity<InputState>>,
     noproxy_input: Entity<InputState>,
@@ -85,6 +86,11 @@ impl Inputs {
                         .placeholder("Token or password")
                         .masked(true)
                 }),
+            ],
+            runner_inputs: vec![
+                input(cx, window, "1"),
+                input(cx, window, "0"),
+                input(cx, window, "Optional CSV or JSON file, one row per iteration"),
             ],
             mock_inputs: vec![
                 input(cx, window, "GET"),
@@ -170,6 +176,7 @@ impl Insomnia {
             grpc_input,
             grpc_include_input,
             git_inputs,
+            runner_inputs,
             mock_inputs,
             cert_inputs,
             noproxy_input,
@@ -278,6 +285,10 @@ impl Insomnia {
             runner: vec![],
             runner_running: false,
             runner_gen: 0,
+            runner_inputs,
+            runner_data: None,
+            runner_iterations: 1,
+            runner_open: None,
             git_inputs,
             git_log: String::new(),
             git_branches: None,

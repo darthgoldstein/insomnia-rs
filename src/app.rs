@@ -86,6 +86,12 @@ pub enum MenuAction {
     EditEnvs,
     /// Header Tools menu: the collection runner, the mock server and the client certificates.
     OpenRunner,
+    /// Choose the runner's data file.
+    RunnerPickData,
+    /// Open or close one runner result's details.
+    RunnerToggle(usize),
+    /// Stop the run between requests.
+    RunnerStop,
     OpenMock,
     OpenCerts,
     ItemRename(String),
@@ -239,6 +245,10 @@ pub struct RunRow {
     pub pass: usize,
     pub fail: usize,
     pub error: Option<String>,
+    /// Which iteration of the run this row belongs to, from 0.
+    pub iteration: usize,
+    /// Each script test's result and name, in the order they ran.
+    pub tests: Vec<(bool, String)>,
 }
 
 /// The `{{` variable popup under the URL field.
@@ -365,6 +375,14 @@ pub struct Insomnia {
     pub runner: Vec<RunRow>,
     pub runner_running: bool,
     pub runner_gen: u64,
+    /// The runner's iteration count, delay between requests (ms) and data file.
+    pub runner_inputs: Vec<Entity<InputState>>,
+    /// The variables of the iteration being run, layered over the environment while a run lasts.
+    pub runner_data: Option<serde_json::Map<String, serde_json::Value>>,
+    /// The iterations of the last run, for the results' headings.
+    pub runner_iterations: usize,
+    /// The result row whose details are open.
+    pub runner_open: Option<usize>,
     pub git_inputs: Vec<Entity<InputState>>,
     pub git_log: String,
     /// The repository's branches, once listed.

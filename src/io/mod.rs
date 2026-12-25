@@ -2,6 +2,7 @@
 #![allow(clippy::field_reassign_with_default)]
 //! Import / export in the Insomnia v4 export format (plus raw curl import).
 
+mod data_file;
 mod har;
 mod insomnia;
 mod legacy;
@@ -10,6 +11,7 @@ mod postman;
 #[cfg(test)]
 mod tests;
 
+pub use data_file::*;
 pub use har::*;
 pub use insomnia::*;
 pub use legacy::postman_environment;

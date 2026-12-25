@@ -42,10 +42,15 @@ impl Insomnia {
 
     /// The variables a request sees: the base environment, its folders' environments, then the active chain.
     pub(crate) fn env_value_for(&self, request: Option<&str>) -> serde_json::Value {
-        match self.ws() {
+        let mut env = match self.ws() {
             Some(w) => merged_layers(w.env_layers(request)),
             None => serde_json::json!({}),
+        };
+        // A runner iteration's data file row comes last, so its variables win.
+        if let (Some(row), Some(obj)) = (&self.runner_data, env.as_object_mut()) {
+            obj.extend(row.iter().map(|(k, v)| (k.clone(), v.clone())));
         }
+        env
     }
 
     pub(crate) fn toast(&mut self, msg: impl Into<String>, cx: &mut Context<Self>) {
