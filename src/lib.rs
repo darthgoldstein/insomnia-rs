@@ -31,6 +31,7 @@ pub mod plugins;
 mod property;
 pub mod sandbox;
 pub mod script;
+pub mod strings;
 #[cfg(test)]
 mod test_util;
 pub mod tls;

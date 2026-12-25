@@ -5,6 +5,7 @@ mod kv;
 mod tabs;
 
 use super::*;
+use crate::strings::t;
 
 impl Insomnia {
     pub(super) fn render_request_pane(
@@ -520,13 +521,13 @@ fn empty_request_pane(p: Pal, keys: &std::collections::BTreeMap<String, String>)
             v_flex()
                 .gap(sp(2.))
                 .text_size(fs_sm())
-                .child(row("Send Request", "SendRequest"))
-                .child(row("New Request", "NewRequest"))
-                .child(row("New Folder", "NewFolder"))
-                .child(row("Focus URL Bar", "FocusUrl"))
-                .child(row("Duplicate Request", "DuplicateRequest"))
-                .child(row("Toggle Sidebar", "ToggleSidebar"))
-                .child(row("Preferences", "OpenSettings")),
+                .child(row(t("empty.send_request"), "SendRequest"))
+                .child(row(t("empty.new_request"), "NewRequest"))
+                .child(row(t("empty.new_folder"), "NewFolder"))
+                .child(row(t("empty.focus_url"), "FocusUrl"))
+                .child(row(t("empty.duplicate_request"), "DuplicateRequest"))
+                .child(row(t("empty.toggle_sidebar"), "ToggleSidebar"))
+                .child(row(t("empty.preferences"), "OpenSettings")),
         )
         .into_any_element()
 }
@@ -550,14 +551,9 @@ fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>)
             .text_size(fs_sm())
             .text_color(p.text)
             .child(icon(Ic::Info, fs_sm()).text_color(p.warning))
+            .child(div().flex_1().min_w_0().child(t("request.tls_off")))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child("Certificate checking is off for this request, so any server certificate is accepted."),
-            )
-            .child(
-                header_button("tls-on", "Turn On", &p)
+                header_button("tls-on", t("request.tls_turn_on"), &p)
                     .debug_selector(|| "tls-on".into())
                     .on_click(
                         cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&id, |r| &mut r.verify_tls, cx)),

@@ -4,6 +4,7 @@ mod env;
 
 use crate::app::*;
 use crate::model::Settings;
+use crate::strings::t;
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
@@ -176,8 +177,8 @@ fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Inso
         stepper_row(
             p,
             cx,
-            "Editor font size",
-            "Text size in the body, script and response editors",
+            t("prefs.editor_font_size"),
+            t("prefs.editor_font_size.desc"),
             ("s-ef-", "s-ef+"),
             (
                 |s| s.editor_font_size.clamp(8, 32) as u64,
@@ -190,8 +191,8 @@ fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Inso
         stepper_row(
             p,
             cx,
-            "Editor tab width",
-            "Spaces a Tab inserts in the editors",
+            t("prefs.editor_tab_width"),
+            t("prefs.editor_tab_width.desc"),
             ("s-tab-", "s-tab+"),
             (
                 |s| s.editor_tab_size.clamp(1, 8) as u64,
@@ -206,8 +207,8 @@ fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Inso
             window,
             cx,
             "s-wrap",
-            "Wrap long lines",
-            "Wrap lines in the editors instead of scrolling sideways",
+            t("prefs.wrap"),
+            t("prefs.wrap.desc"),
             s.editor_wrap,
             |s| &mut s.editor_wrap,
         ),
@@ -216,8 +217,8 @@ fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Inso
             window,
             cx,
             "s-lines",
-            "Line numbers",
-            "Show line numbers in the editors",
+            t("prefs.line_numbers"),
+            t("prefs.line_numbers.desc"),
             s.editor_line_numbers,
             |s| &mut s.editor_line_numbers,
         ),
@@ -393,8 +394,8 @@ impl Insomnia {
                 .child(stepper_row(
                     &p,
                     cx,
-                    "Interface zoom",
-                    "Scales the text and controls",
+                    t("prefs.zoom"),
+                    t("prefs.zoom.desc"),
                     ("s-z-", "s-z+"),
                     (
                         |s| (s.ui_scale * 100.0).round() as u64,
@@ -409,8 +410,8 @@ impl Insomnia {
                     window,
                     cx,
                     "s-motion",
-                    "Reduce motion",
-                    "Show switches and spinners in their final state instead of animating them",
+                    t("prefs.reduce_motion"),
+                    t("prefs.reduce_motion.desc"),
                     s.reduce_motion,
                     |s| &mut s.reduce_motion,
                 ))
@@ -420,8 +421,8 @@ impl Insomnia {
                     window,
                     cx,
                     "s-redir",
-                    "Follow redirects",
-                    "Automatically follow HTTP 3xx responses",
+                    t("prefs.follow_redirects"),
+                    t("prefs.follow_redirects.desc"),
                     s.follow_redirects,
                     |s| &mut s.follow_redirects,
                 ))
@@ -430,8 +431,8 @@ impl Insomnia {
                     window,
                     cx,
                     "s-ssl",
-                    "Validate SSL certificates",
-                    "Disable to talk to servers with self-signed certificates",
+                    t("prefs.validate_ssl"),
+                    t("prefs.validate_ssl.desc"),
                     s.validate_ssl,
                     |s| &mut s.validate_ssl,
                 ))
@@ -440,8 +441,8 @@ impl Insomnia {
                     window,
                     cx,
                     "s-sendc",
-                    "Send cookies",
-                    "Attach matching cookies from the cookie jar to requests",
+                    t("prefs.send_cookies"),
+                    t("prefs.send_cookies.desc"),
                     s.send_cookies,
                     |s| &mut s.send_cookies,
                 ))
@@ -450,8 +451,8 @@ impl Insomnia {
                     window,
                     cx,
                     "s-storec",
-                    "Store cookies",
-                    "Save Set-Cookie headers into the cookie jar",
+                    t("prefs.store_cookies"),
+                    t("prefs.store_cookies.desc"),
                     s.store_cookies,
                     |s| &mut s.store_cookies,
                 ))
@@ -460,16 +461,16 @@ impl Insomnia {
                     window,
                     cx,
                     "s-layout",
-                    "Horizontal layout",
-                    "Show the request and response side by side",
+                    t("prefs.horizontal_layout"),
+                    t("prefs.horizontal_layout.desc"),
                     s.horizontal_layout,
                     |s| &mut s.horizontal_layout,
                 ))
                 .child(stepper_row(
                     &p,
                     cx,
-                    "Request timeout",
-                    "Seconds to wait before giving up",
+                    t("prefs.timeout"),
+                    t("prefs.timeout.desc"),
                     ("s-t-", "s-t+"),
                     (|s| s.timeout_secs, |s, v| s.timeout_secs = v),
                     (5, 1, 600),
@@ -479,8 +480,8 @@ impl Insomnia {
                 .child(stepper_row(
                     &p,
                     cx,
-                    "Maximum redirects",
-                    "How many redirects to follow",
+                    t("prefs.max_redirects"),
+                    t("prefs.max_redirects.desc"),
                     ("s-r-", "s-r+"),
                     (|s| s.max_redirects as u64, |s, v| s.max_redirects = v as usize),
                     (1, 0, 50),

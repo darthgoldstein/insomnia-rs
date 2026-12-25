@@ -2,6 +2,7 @@ use crate::app::*;
 use crate::http::{ImageKind, Response};
 use crate::icons::*;
 use crate::model::*;
+use crate::strings::t;
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
@@ -140,7 +141,7 @@ impl Insomnia {
                     .gap(pad_sm())
                     .when(crate::bootstrap::in_window_menu(), |d| {
                         d.child(
-                            header_button_i("hdr-menu", Ic::Bars, "Menu", &p)
+                            header_button_i("hdr-menu", Ic::Bars, t("chrome.menu"), &p)
                                 .debug_selector(|| "hdr-menu".into())
                                 .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                                     let items = app_menu(&this.data.settings.shortcuts);
@@ -154,7 +155,7 @@ impl Insomnia {
                         )
                     })
                     .child(
-                        header_button_i("hdr-prefs", Ic::Gear, "Preferences", &p)
+                        header_button_i("hdr-prefs", Ic::Gear, t("chrome.preferences"), &p)
                             .debug_selector(|| "hdr-prefs".into())
                             .on_click(cx.listener(|this, _, w, cx| {
                                 this.open_settings(w, cx);
@@ -184,8 +185,8 @@ impl Insomnia {
                         .cursor_pointer()
                         .hover(move |s| s.bg(p.hl_xs))
                         .child(icon(Ic::Gear, fs_xs()))
-                        .child("Preferences")
-                        .pressable("Preferences", &p)
+                        .child(t("chrome.preferences"))
+                        .pressable(t("chrome.preferences"), &p)
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.open_settings(w, cx);
                         })),
@@ -199,7 +200,7 @@ impl Insomnia {
                     .text_size(fs_xs())
                     .cursor_pointer()
                     .child(format!("insomnia-rs v{}", env!("CARGO_PKG_VERSION")))
-                    .pressable("About insomnia-rs", &p)
+                    .pressable(t("chrome.about"), &p)
                     .on_click(cx.listener(|this, _, _w, cx| {
                         this.modal = Some(Modal::About);
                         cx.notify();

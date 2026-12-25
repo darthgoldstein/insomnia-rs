@@ -356,3 +356,14 @@ fn the_system_store_reports_a_missing_service_as_an_error_not_a_crash() {
         Err(e) => assert!(!e.is_empty()),
     }
 }
+
+#[test]
+fn a_broken_store_refuses_every_call() {
+    let store = Memory {
+        entries: Default::default(),
+        broken: true,
+    };
+    assert!(store.get("a").is_err());
+    assert!(store.set("a", "b").is_err());
+    assert!(store.delete("a").is_err());
+}

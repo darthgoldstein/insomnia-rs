@@ -59,3 +59,10 @@ repowise export --format json --full -o /tmp/repowise-export
 ```
 
 `.repowise/` is local output and is not committed.
+
+## Text
+
+User-facing text is looked up by key with `strings::t` (`src/strings.rs`) from `assets/strings/en.json`, so a
+translation is one more file with the same keys. A test fails if the code uses a key the file does not have. The
+menus, title and status bars, empty panes and Preferences use it so far; the rest of the views still write their
+text inline (a PLAN.md Milestone 7 item).

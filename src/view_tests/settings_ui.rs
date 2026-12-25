@@ -457,6 +457,22 @@ fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
         act(window, &mut vcx, |app, _, _| matches!(app.modal, Some(Modal::Settings))),
         "Preferences opened"
     );
+    // Go to Dashboard, run from the menu, leaves the open collection.
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal = None;
+        app.create_workspace("Menu", window, cx);
+    });
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.ws().is_some()));
+    act(window, &mut vcx, |app, window, cx| {
+        let name = gpui::Action::name(&crate::app::GoDashboard);
+        app.run_action(crate::app::MenuAction::Command(name), window, cx)
+    });
+    frame(window, &mut vcx);
+    assert!(
+        act(window, &mut vcx, |app, _, _| app.ws().is_none()),
+        "back on the dashboard"
+    );
     // A name that is not on the menu does nothing.
     act(window, &mut vcx, |app, window, cx| {
         app.run_action(crate::app::MenuAction::Command("no::Such"), window, cx)

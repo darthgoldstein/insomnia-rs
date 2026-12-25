@@ -3,6 +3,7 @@ mod body;
 mod ws;
 
 use super::*;
+use crate::strings::t;
 use body::{cookies_view, headers_view};
 
 impl Insomnia {
@@ -198,11 +199,11 @@ fn empty_state(p: Pal, sending: bool, selected: bool, send_key: &str) -> impl In
         .text_color(p.muted)
         .child(logo(&p))
         .child(div().text_size(fs_sm()).child(if sending {
-            "Sending request…"
+            t("response.sending")
         } else {
-            "Send a request to see the response"
+            t("response.empty")
         }))
         .when(!sending && selected, |d| {
-            d.child(shortcut_row("Send Request", send_key, &p))
+            d.child(shortcut_row(t("empty.send_request"), send_key, &p))
         })
 }

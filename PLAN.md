@@ -209,7 +209,11 @@ Goal: the app feels native on Linux and Windows, and every control works from th
       motion. — Tab and Shift-Tab move between controls, Enter or Space presses them (`Pressable` in `ui/controls.rs` makes
       a clickable element focusable, labelled and a button); Reduce motion in Preferences. Not yet checked with VoiceOver
       itself.
-- [ ] Localization scaffolding: all user-facing strings in one place.
+- [x] Localization scaffolding: all user-facing strings in one place. — `src/strings.rs` looks text up by key in
+      `assets/strings/en.json`, and a test checks every key in the code is there. The menus, title and status bars,
+      empty panes and Preferences use it.
+- [ ] Move the rest of the views' and dialogs' text into `assets/strings/en.json` (about 800 literals are still
+      inline), then add a second language to prove the switch.
 
 **Done when:** the app can be used end to end from the keyboard on all three platforms, and the CI matrix covers both macOS and Linux
 architectures.

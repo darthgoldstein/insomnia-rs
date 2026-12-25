@@ -2,6 +2,7 @@
 //! The data is built by plain functions and `start` runs against any gpui context, so the
 //! headless test context exercises it. Only `main` itself talks to the platform directly.
 use crate::app::*;
+use crate::strings::t;
 use crate::{icons, model};
 use gpui::*;
 use std::collections::BTreeMap;
@@ -197,35 +198,35 @@ pub fn menus() -> Vec<Menu> {
         Menu {
             name: TITLE.into(),
             items: vec![
-                MenuItem::action("Preferences…", OpenSettings),
+                MenuItem::action(t("menu.preferences"), OpenSettings),
                 MenuItem::separator(),
-                MenuItem::action("Quit insomnia-rs", Quit),
+                MenuItem::action(t("menu.quit"), Quit),
             ],
             disabled: false,
         },
         Menu {
-            name: "File".into(),
+            name: t("menu.file").into(),
             items: vec![
-                MenuItem::action("New Request", NewRequest),
-                MenuItem::action("New Folder", NewFolder),
-                MenuItem::action("Duplicate Request", DuplicateRequest),
-                MenuItem::action("Quick Open…", QuickOpen),
+                MenuItem::action(t("menu.new_request"), NewRequest),
+                MenuItem::action(t("menu.new_folder"), NewFolder),
+                MenuItem::action(t("menu.duplicate_request"), DuplicateRequest),
+                MenuItem::action(t("menu.quick_open"), QuickOpen),
                 MenuItem::separator(),
-                MenuItem::action("Go to Dashboard", GoDashboard),
+                MenuItem::action(t("menu.go_dashboard"), GoDashboard),
             ],
             disabled: false,
         },
         Menu {
-            name: "View".into(),
+            name: t("menu.view").into(),
             items: vec![
-                MenuItem::action("Toggle Sidebar", ToggleSidebar),
-                MenuItem::action("Focus URL Bar", FocusUrl),
+                MenuItem::action(t("menu.toggle_sidebar"), ToggleSidebar),
+                MenuItem::action(t("menu.focus_url"), FocusUrl),
             ],
             disabled: false,
         },
         Menu {
-            name: "Request".into(),
-            items: vec![MenuItem::action("Send", SendRequest)],
+            name: t("menu.request").into(),
+            items: vec![MenuItem::action(t("menu.send"), SendRequest)],
             disabled: false,
         },
     ]
