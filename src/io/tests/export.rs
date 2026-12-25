@@ -150,3 +150,23 @@ fn request_order_survives_an_export_and_import() {
     let names: Vec<&str> = back[0].items.iter().map(|i| i.name.as_str()).collect();
     assert_eq!(names, vec!["third", "first", "second"]);
 }
+
+#[test]
+fn a_request_proxy_survives_export_and_import() {
+    for proxy in [None, Some(String::new()), Some("http://proxy.local:3128".to_string())] {
+        let mut w = Workspace::new("P");
+        let mut r = RequestData::default();
+        r.proxy = proxy.clone();
+        w.items.push(Item {
+            id: "req_1".into(),
+            parent: None,
+            name: "R".into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::new(r)),
+        });
+        let text = export_workspace(&w);
+        assert_eq!(text.contains("settingProxy"), proxy.is_some());
+        let back = import_any(&text).unwrap();
+        assert_eq!(back[0].items[0].req().unwrap().proxy, proxy);
+    }
+}

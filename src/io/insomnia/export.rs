@@ -69,14 +69,19 @@ pub fn export_workspace(w: &Workspace) -> String {
                     res.push(json!({"_id": it.id, "_type": "grpc_request", "parentId": parent, "name": it.name, "url": r.url, "description": r.description, "metadata": plist(&r.headers), "body": {"text": r.body_text}, "protoFilePath": r.grpc_proto, "protoMethodName": r.grpc_method}));
                     continue;
                 }
-                res.push(json!({
+                let mut req = json!({
                     "_id": it.id, "_type": "request", "parentId": parent, "name": it.name,
                     "method": r.method, "url": r.url, "description": r.description, "preRequestScript": r.pre_script, "afterResponseScript": r.post_script,
                     "parameters": plist(&r.params), "pathParameters": plist(&r.path_params), "headers": plist(&r.headers),
                     "body": body, "authentication": auth,
                     "settingFollowRedirects": if r.follow_redirects { "global" } else { "off" },
                     "settingSendCookies": r.send_cookies, "settingStoreCookies": r.store_cookies,
-                }));
+                });
+                // Not an Insomnia field; Insomnia ignores it, and it keeps a request's own proxy through Git Sync.
+                if let Some(proxy) = &r.proxy {
+                    req["settingProxy"] = json!(proxy);
+                }
+                res.push(req);
             }
         }
     }

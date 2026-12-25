@@ -227,9 +227,23 @@ pub struct RequestData {
     /// HTTP and WebSocket: check the server certificate (on by default). Off accepts any certificate for this request.
     #[serde(default = "yes", alias = "ws_verify_tls")]
     pub verify_tls: bool,
+    /// HTTP: the proxy for this request. `None` uses the app's proxy setting, an empty string sends directly, and
+    /// anything else is the proxy address (the app's no-proxy list does not apply to it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
 }
 
 impl RequestData {
+    /// The app settings with this request's own proxy choice applied.
+    pub fn with_proxy(&self, settings: &Settings) -> Settings {
+        let mut s = settings.clone();
+        if let Some(proxy) = &self.proxy {
+            s.proxy = proxy.trim().to_string();
+            s.no_proxy = String::new();
+        }
+        s
+    }
+
     /// Text of the sidebar/tab badge: the HTTP method, "WS" or "GRPC".
     pub fn badge(&self) -> String {
         match self.proto {
@@ -266,6 +280,7 @@ impl Default for RequestData {
             grpc_proto: String::new(),
             grpc_method: String::new(),
             verify_tls: true,
+            proxy: None,
         }
     }
 }

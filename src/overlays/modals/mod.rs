@@ -266,7 +266,74 @@ impl Insomnia {
                     ),
             ));
         }
+        if r.proto == ReqProto::Http {
+            body = body.child(self.request_proxy_row(&p, id, &r, cx));
+        }
         self.modal_shell("Request settings", 460.0, body, None, cx)
+    }
+
+    /// The request's proxy: the app's setting, none, or an address of its own.
+    fn request_proxy_row(&mut self, p: &Pal, id: &str, r: &RequestData, cx: &mut Context<Self>) -> AnyElement {
+        let mode = match &r.proxy {
+            None => 0,
+            Some(_) if self.req_proxy_custom => 2,
+            Some(px) if px.trim().is_empty() => 1,
+            Some(_) => 2,
+        };
+        let choice = |i: usize, sel: &'static str, label: &'static str, cx: &mut Context<Self>| {
+            let rid = id.to_string();
+            let chosen = mode == i;
+            div()
+                .id(sel)
+                .debug_selector(move || sel.to_string())
+                .px_2()
+                .py_1()
+                .rounded(px(3.))
+                .border_1()
+                .border_color(if chosen { p.accent } else { p.border })
+                .text_xs()
+                .text_color(if chosen { p.accent } else { p.text })
+                .cursor_pointer()
+                .child(label)
+                .on_click(cx.listener(move |this, _, _w, cx| {
+                    this.req_proxy_custom = i == 2;
+                    let value = match i {
+                        0 => None,
+                        1 => Some(String::new()),
+                        _ => Some(this.req_proxy_input.read(cx).value().to_string()),
+                    };
+                    this.set_request_proxy(&rid, value, cx);
+                }))
+        };
+        let control = v_flex()
+            .gap_2()
+            .items_end()
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(choice(0, "rq-proxy-app", "App setting", cx))
+                    .child(choice(1, "rq-proxy-none", "No proxy", cx))
+                    .child(choice(2, "rq-proxy-custom", "This proxy", cx)),
+            )
+            .when(mode == 2, |c| {
+                c.child(div().w(px(220.)).child(Input::new(&self.req_proxy_input)))
+            });
+        settings::settings_row(
+            p,
+            "Proxy",
+            "The app's proxy from Preferences, a direct connection, or an address for this request alone",
+            control,
+        )
+        .into_any_element()
+    }
+
+    /// Save a request's proxy choice.
+    pub(crate) fn set_request_proxy(&mut self, id: &str, proxy: Option<String>, cx: &mut Context<Self>) {
+        if let Some(r) = self.ws_mut().and_then(|w| w.item_mut(id)).and_then(|i| i.req_mut()) {
+            r.proxy = proxy;
+        }
+        self.data.save();
+        cx.notify();
     }
 
     /// Flip one per-request switch and save.

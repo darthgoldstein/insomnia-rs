@@ -356,6 +356,10 @@ pub struct Insomnia {
     pub git_inputs: Vec<Entity<InputState>>,
     pub git_log: String,
     pub noproxy_input: Entity<InputState>,
+    /// The custom proxy address in a request's settings.
+    pub req_proxy_input: Entity<InputState>,
+    /// The request settings show the custom proxy address field.
+    pub req_proxy_custom: bool,
     pub modal_editor: Entity<EditorState>,
     pub env_sel: Option<String>, // None = base env
     pub env_error: Option<String>,

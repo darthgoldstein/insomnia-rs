@@ -22,7 +22,17 @@ impl Insomnia {
             }
             MenuAction::OpenMock => self.open_mock(window, cx),
             MenuAction::OpenCerts => self.open_certs(window, cx),
-            MenuAction::ItemSettings(id) => self.modal = Some(Modal::RequestSettings(id)),
+            MenuAction::ItemSettings(id) => {
+                let proxy = self
+                    .ws()
+                    .and_then(|w| w.item(&id))
+                    .and_then(|i| i.req())
+                    .and_then(|r| r.proxy.clone())
+                    .unwrap_or_default();
+                self.req_proxy_custom = !proxy.trim().is_empty();
+                self.req_proxy_input.update(cx, |s, cx| s.set_value(proxy, window, cx));
+                self.modal = Some(Modal::RequestSettings(id));
+            }
             MenuAction::FolderSettings(id) => self.open_folder_settings(&id, window, cx),
             MenuAction::ItemRename(id) => {
                 let name = self

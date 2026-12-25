@@ -71,6 +71,8 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 - Preferences: all 18 Insomnia themes (or follow the system appearance), interface zoom (70–200 %), editor font size, tab width,
   line wrapping and line numbers, redirects, SSL validation,
   cookies, timeout, proxy and no-proxy (a proxy address may include `user:pass@`), and layout.
+- Request settings: follow redirects, send and store cookies, certificate checking, and a proxy for the request alone (the
+  app's proxy, none, or its own address).
 - Keyboard shortcuts can be changed in Preferences (a key already used by another shortcut is refused); they are saved in
   `settings.shortcuts` in `data.json`.
 - Large responses: bodies over 8 MiB are written to a file in the app's `responses` folder instead of being held in memory.

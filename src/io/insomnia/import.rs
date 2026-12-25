@@ -187,6 +187,7 @@ fn http_request(r: &Value) -> RequestData {
     rd.follow_redirects = s(r, "settingFollowRedirects") != "off";
     rd.send_cookies = r.get("settingSendCookies").and_then(|v| v.as_bool()).unwrap_or(true);
     rd.store_cookies = r.get("settingStoreCookies").and_then(|v| v.as_bool()).unwrap_or(true);
+    rd.proxy = r.get("settingProxy").and_then(Value::as_str).map(str::to_string);
     if let Some(b) = r.get("body") {
         apply_body(&mut rd, b);
     }

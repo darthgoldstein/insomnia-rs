@@ -22,6 +22,7 @@ struct Inputs {
     mock_inputs: Vec<Entity<InputState>>,
     cert_inputs: Vec<Entity<InputState>>,
     noproxy_input: Entity<InputState>,
+    req_proxy_input: Entity<InputState>,
     body: Entity<EditorState>,
     gql_vars: Entity<EditorState>,
     docs: Entity<EditorState>,
@@ -88,6 +89,7 @@ impl Inputs {
                 input(cx, window, "Private key file (PEM)"),
             ],
             noproxy_input: input(cx, window, "localhost,127.0.0.1"),
+            req_proxy_input: input(cx, window, "http://host:port"),
             body: editor(cx, window, "json", false),
             gql_vars: editor(cx, window, "json", false),
             docs: editor(cx, window, "markdown", false),
@@ -148,6 +150,7 @@ impl Insomnia {
             mock_inputs,
             cert_inputs,
             noproxy_input,
+            req_proxy_input,
             body,
             gql_vars,
             docs,
@@ -214,6 +217,7 @@ impl Insomnia {
             gql_schemas: HashMap::new(),
             gql_fetching: None,
             editor_options: None,
+            req_proxy_custom: false,
             sending: HashSet::new(),
             send_gen: HashMap::new(),
             history: HashMap::new(),
@@ -244,6 +248,7 @@ impl Insomnia {
             git_inputs,
             git_log: String::new(),
             noproxy_input,
+            req_proxy_input,
             modal_editor,
             folder_headers,
             folder_pre,
@@ -430,6 +435,16 @@ impl Insomnia {
             });
             self.subs.push(s);
         }
+        let s = cx.subscribe_in(&self.req_proxy_input, window, |this, st, ev: &InputEvent, _w, cx| {
+            if matches!(ev, InputEvent::Change)
+                && this.req_proxy_custom
+                && let Some(Modal::RequestSettings(id)) = this.modal.clone()
+            {
+                let v = st.read(cx).value().to_string();
+                this.set_request_proxy(&id, Some(v), cx);
+            }
+        });
+        self.subs.push(s);
         let s = cx.subscribe_in(&self.modal_input, window, |this, _, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 this.confirm_modal(window, cx);

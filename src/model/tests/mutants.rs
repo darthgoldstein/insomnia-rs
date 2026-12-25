@@ -219,3 +219,20 @@ fn path_parameters_are_the_named_colon_segments_of_the_path() {
         "a port is not a parameter"
     );
 }
+
+#[test]
+fn a_request_proxy_replaces_the_app_proxy_and_its_exceptions() {
+    let app = Settings {
+        proxy: "http://app:1".into(),
+        no_proxy: "localhost".into(),
+        ..Settings::default()
+    };
+    let mut r = RequestData::default();
+    let s = r.with_proxy(&app);
+    assert_eq!((s.proxy.as_str(), s.no_proxy.as_str()), ("http://app:1", "localhost"));
+    r.proxy = Some(" http://own:2 ".into());
+    let s = r.with_proxy(&app);
+    assert_eq!((s.proxy.as_str(), s.no_proxy.as_str()), ("http://own:2", ""));
+    r.proxy = Some(String::new());
+    assert_eq!(r.with_proxy(&app).proxy, "", "an empty proxy sends directly");
+}

@@ -24,7 +24,7 @@ impl Insomnia {
         r.body_vars = String::new();
         let env = self.env_value_for(Some(&id));
         let prepared = http::prepare(&r, &env);
-        let mut settings = self.data.settings.clone();
+        let mut settings = r.with_proxy(&self.data.settings);
         settings.send_cookies &= r.send_cookies;
         settings.store_cookies = false;
         let jar = self.data.cookies.clone();
