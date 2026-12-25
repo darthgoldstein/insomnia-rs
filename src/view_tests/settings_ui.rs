@@ -427,7 +427,17 @@ fn shortcut_hints_show_the_key_in_effect_as_the_platform_writes_it(cx: &mut Test
 fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     use super::request_view::MENU_ITEMS;
     let (window, mut vcx) = open_app(cx);
-    click(window, &mut vcx, "hdr-menu");
+    if crate::bootstrap::in_window_menu() {
+        click(window, &mut vcx, "hdr-menu");
+    } else {
+        // macOS has the system menu bar and no Menu button; open the same list directly.
+        assert!(vcx.debug_bounds("hdr-menu").is_none(), "no Menu button on macOS");
+        act(window, &mut vcx, |app, _, cx| {
+            let items = crate::views::app_menu(&app.data.settings.shortcuts);
+            app.open_menu(point(px(400.), px(40.)), items, 240.0, cx);
+        });
+        frame(window, &mut vcx);
+    }
     let labels: Vec<String> = act(window, &mut vcx, |app, _, _| {
         app.menu
             .as_ref()

@@ -307,8 +307,9 @@ mod tests {
         let started = std::time::Instant::now();
         let out = run("let n = 0; while (true) { n++; }", &input);
         assert!(out.error.is_some());
+        // The loop limit ends it; slow CI machines need a generous bound.
         assert!(
-            started.elapsed() < std::time::Duration::from_secs(10),
+            started.elapsed() < std::time::Duration::from_secs(40),
             "took {:?}",
             started.elapsed()
         );

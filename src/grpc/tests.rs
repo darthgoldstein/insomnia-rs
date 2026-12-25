@@ -220,7 +220,10 @@ fn unary_and_streaming_roundtrip_against_local_server() {
 }
 
 pub(crate) fn proto_file(name: &str, text: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-grpc-{name}-{}", std::process::id()));
+    // A folder per call: tests that share a name run at once, and one must never read another's half-written file.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("insomnia-grpc-{name}-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("t.proto");
     std::fs::write(&file, text).unwrap();
