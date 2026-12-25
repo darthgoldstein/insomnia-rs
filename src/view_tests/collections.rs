@@ -178,6 +178,33 @@ fn moving_to_a_collection_that_is_gone_leaves_the_items_where_they_were(cx: &mut
 }
 
 #[gpui::test]
+fn moving_into_the_same_collection_or_moving_nothing_changes_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let inside = new_request(window, &mut vcx, "Here", ReqProto::Http);
+    let (count, here) = act(window, &mut vcx, |app, _, _| {
+        let w = app.ws().expect("a collection is open");
+        (w.items.len(), w.id.clone())
+    });
+    act(window, &mut vcx, {
+        let (inside, here) = (inside.clone(), here.clone());
+        move |app, w, cx| app.move_item_to_workspace(&inside, &here, w, cx)
+    });
+    act(window, &mut vcx, |app, w, cx| app.create_workspace("Other", w, cx));
+    let other = act(window, &mut vcx, |app, _, _| {
+        app.ws().map(|w| w.id.clone()).unwrap_or_default()
+    });
+    act(window, &mut vcx, {
+        let here = here.clone();
+        move |app, w, cx| app.open_workspace(&here, w, cx)
+    });
+    act(window, &mut vcx, move |app, w, cx| {
+        app.move_item_to_workspace("no_such_item", &other, w, cx)
+    });
+    let after = act(window, &mut vcx, |app, _, _| app.ws().map_or(0, |w| w.items.len()));
+    assert_eq!(after, count);
+}
+
+#[gpui::test]
 fn enter_in_quick_open_opens_the_first_match(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     let alpha = new_request(window, &mut vcx, "Alpha", ReqProto::Http);

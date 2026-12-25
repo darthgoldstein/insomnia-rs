@@ -109,10 +109,12 @@ impl Insomnia {
             } else {
                 outline_button(("fs-auth", i), label, &p)
             };
-            picker = picker.child(b.on_click(cx.listener(move |this, _, _w, cx| {
-                this.folder_auth_kind = kind;
-                cx.notify();
-            })));
+            picker = picker.child(b.debug_selector(move || format!("fs-auth-{i}")).on_click(cx.listener(
+                move |this, _, _w, cx| {
+                    this.folder_auth_kind = kind;
+                    cx.notify();
+                },
+            )));
         }
         let mut auth = v_flex().gap_2().child(picker);
         match self.folder_auth_kind {

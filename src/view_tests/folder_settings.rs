@@ -43,6 +43,12 @@ fn folder_settings_save_headers_auth_and_scripts_and_are_reopened_with_them(cx: 
         Some(Modal::FolderSettings(_))
     ));
 
+    // Each auth choice is a button that picks its kind.
+    click(window, &mut vcx, "fs-auth-1");
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.folder_auth_kind), AuthKind::Basic);
+    click(window, &mut vcx, "fs-auth-0");
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.folder_auth_kind), AuthKind::None);
+
     fill(
         window,
         &mut vcx,
