@@ -285,10 +285,13 @@ fn a_login_goes_to_the_configured_credential_helper() {
     let a = repo(&c[0]);
     let store = root.join("store");
     // A plain-file helper stands in for the keychain so the test does not touch the real one.
+    // Clear the machine's own helpers first (an empty value does that), so the real keychain is never written.
+    sh(&c[0], &["config", "credential.helper", ""]);
     sh(
         &c[0],
         &[
             "config",
+            "--add",
             "credential.helper",
             &format!("store --file={}", store.display().to_string().replace('\\', "/")),
         ],
@@ -473,6 +476,14 @@ fn environment_changes_are_summarized() {
             "- Environment removed: Gone",
         ]
     );
+}
+
+#[test]
+fn an_empty_helper_clears_the_ones_set_before_it() {
+    assert!(effective_helpers("").is_empty());
+    assert!(effective_helpers("manager\n\n").is_empty());
+    assert_eq!(effective_helpers("osxkeychain\n\nstore\n"), ["store"]);
+    assert_eq!(effective_helpers("a\nb\n"), ["a", "b"]);
 }
 
 #[test]

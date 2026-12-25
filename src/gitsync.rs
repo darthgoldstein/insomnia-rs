@@ -128,8 +128,12 @@ impl Repo<'_> {
     /// The keychain helper to add, when there is one and git has no helper configured.
     fn helper(&self) -> Option<&str> {
         let wanted = self.keychain.as_deref()?;
-        let (_, _, configured) = self.git(&["config", "--get-all", "credential.helper"]);
-        configured.trim().is_empty().then_some(wanted)
+        self.configured_helpers().is_empty().then_some(wanted)
+    }
+
+    /// The credential helpers git will use, in order.
+    fn configured_helpers(&self) -> Vec<String> {
+        effective_helpers(&self.git(&["config", "--get-all", "credential.helper"]).2)
     }
 
     fn path(&self) -> PathBuf {
@@ -449,10 +453,10 @@ impl Repo<'_> {
                 "The origin remote does not use HTTPS, so git logs in with your SSH key instead of a token.".into()
             });
         };
-        let Some(helper) = self.helper().or_else(|| {
-            let (_, _, configured) = self.git(&["config", "--get-all", "credential.helper"]);
-            (!configured.trim().is_empty()).then_some("")
-        }) else {
+        let Some(helper) = self
+            .helper()
+            .or_else(|| (!self.configured_helpers().is_empty()).then_some(""))
+        else {
             return note(
                 "No credential helper is available to keep the login. Install git's libsecret helper, or set \
                  credential.helper in your git config."
@@ -508,6 +512,20 @@ fn note(log: String) -> Outcome {
         log,
         ..Outcome::default()
     }
+}
+
+/// The helpers in `git config --get-all credential.helper` output that git will use: an empty value clears the
+/// ones before it, as a repository does to turn off a helper set for the whole machine.
+fn effective_helpers(listed: &str) -> Vec<String> {
+    let mut out = vec![];
+    for line in listed.lines() {
+        if line.trim().is_empty() {
+            out.clear();
+        } else {
+            out.push(line.trim().to_string());
+        }
+    }
+    out
 }
 
 /// A plain-language note for a failed network command that looks like a missing or refused login.

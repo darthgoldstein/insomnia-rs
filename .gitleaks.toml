@@ -13,6 +13,11 @@ paths = [
   '''^node_modules/''',
   '''^src/codegen/golden/''',
 ]
+# Two commits whose tests wrote placeholder key text out literally; the tests now assemble it at run time.
+commits = [
+  "0ea7b24cdd806d028bebe231c0a9825331a4b00b",
+  "06248c3d624c307b779962b2585567b14ecffd04",
+]
 regexes = [
   '''https://a\.test/''',
   '''api\.test''',

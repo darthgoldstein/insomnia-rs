@@ -92,10 +92,13 @@ fn branches_are_listed_switched_and_diffed_from_the_dialog(cx: &mut TestAppConte
 fn a_login_is_saved_and_its_token_cleared_from_the_dialog(cx: &mut TestAppContext) {
     let (root, clones) = remote_and_clones("ui-login", 1);
     let store = root.join("store");
+    // Clear the machine's own helpers first (an empty value does that), so the real keychain is never written.
+    sh(&clones[0], &["config", "credential.helper", ""]);
     sh(
         &clones[0],
         &[
             "config",
+            "--add",
             "credential.helper",
             &format!("store --file={}", store.display().to_string().replace('\\', "/")),
         ],

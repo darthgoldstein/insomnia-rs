@@ -66,7 +66,7 @@ fn sample() -> Data {
     w.folders.insert(
         "fld_1".into(),
         FolderSettings {
-            auth: auth(AuthKind::ApiKey, "X-Key", "S3CRET-apikey", "header", ""),
+            auth: auth(AuthKind::ApiKey, "X-Key", "S3CRET-header-value", "header", ""),
             ..FolderSettings::default()
         },
     );
