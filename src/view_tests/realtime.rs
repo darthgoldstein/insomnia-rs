@@ -241,12 +241,14 @@ fn clearing_the_websocket_log_empties_it(cx: &mut TestAppContext) {
     assert!(wait_for(window, &mut vcx, |app| app.ws_open(&id)));
     set_body(window, &mut vcx, "ping");
     act(window, &mut vcx, |app, _, cx| app.ws_send(cx));
+    // Wait for the echo, so no message can still arrive after the clear and refill the log.
     assert!(wait_for(window, &mut vcx, |app| {
         app.ws_conns.get(&id).is_some_and(|c| {
-            !c.log
+            c.log
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .is_empty()
+                .iter()
+                .any(|(dir, text)| matches!(dir, crate::ws::Dir::In) && text == "echo: ping")
         })
     }));
     frame(window, &mut vcx);
