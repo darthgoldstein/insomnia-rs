@@ -14,7 +14,7 @@ impl Insomnia {
     ) -> impl IntoElement + use<> {
         let p = self.pal;
         let Some(req) = self.active_req().cloned() else {
-            return empty_request_pane(p);
+            return empty_request_pane(p, &self.data.settings.shortcuts);
         };
         let id = self.active_id().unwrap_or_default();
         let sending = self.sending.contains(&id);
@@ -492,8 +492,15 @@ impl Insomnia {
     }
 }
 
-/// Shown when no request is selected: the keyboard shortcut list.
-fn empty_request_pane(p: Pal) -> AnyElement {
+/// Shown when no request is selected: the keyboard shortcuts in effect, written as this platform writes them.
+fn empty_request_pane(p: Pal, keys: &std::collections::BTreeMap<String, String>) -> AnyElement {
+    let row = |label: &str, name: &str| {
+        shortcut_row(
+            label,
+            &crate::bootstrap::key_label(&crate::bootstrap::key_in_effect(name, keys)),
+            &p,
+        )
+    };
     v_flex()
         .size_full()
         .items_center()
@@ -506,13 +513,13 @@ fn empty_request_pane(p: Pal) -> AnyElement {
             v_flex()
                 .gap(sp(2.))
                 .text_size(fs_sm())
-                .child(shortcut_row("Send Request", "⌘ ↵", &p))
-                .child(shortcut_row("New Request", "⌘ N", &p))
-                .child(shortcut_row("New Folder", "⇧ ⌘ N", &p))
-                .child(shortcut_row("Focus URL Bar", "⌘ L", &p))
-                .child(shortcut_row("Duplicate Request", "⌘ D", &p))
-                .child(shortcut_row("Toggle Sidebar", "⌘ \\", &p))
-                .child(shortcut_row("Preferences", "⌘ ,", &p)),
+                .child(row("Send Request", "SendRequest"))
+                .child(row("New Request", "NewRequest"))
+                .child(row("New Folder", "NewFolder"))
+                .child(row("Focus URL Bar", "FocusUrl"))
+                .child(row("Duplicate Request", "DuplicateRequest"))
+                .child(row("Toggle Sidebar", "ToggleSidebar"))
+                .child(row("Preferences", "OpenSettings")),
         )
         .into_any_element()
 }

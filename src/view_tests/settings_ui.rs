@@ -408,3 +408,17 @@ fn a_key_another_shortcut_uses_is_refused_and_capture_goes_on(cx: &mut TestAppCo
         .shortcuts
         .contains_key("NewFolder")));
 }
+
+#[gpui::test]
+fn shortcut_hints_show_the_key_in_effect_as_the_platform_writes_it(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let default = act(window, &mut vcx, |app, _, _| app.send_key_label());
+    assert!(default == "⌘ ↵" || default == "Ctrl+Enter", "{default}");
+    act(window, &mut vcx, |app, _, cx| {
+        app.data.settings.shortcuts.insert("SendRequest".into(), "alt-s".into());
+        cx.notify();
+    });
+    frame(window, &mut vcx);
+    let changed = act(window, &mut vcx, |app, _, _| app.send_key_label());
+    assert!(changed == "⌥ S" || changed == "Alt+S", "{changed}");
+}

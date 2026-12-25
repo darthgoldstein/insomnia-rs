@@ -10,22 +10,88 @@ use std::path::{Path, PathBuf};
 pub const WINDOW_SIZE: (f32, f32) = (1360., 860.);
 pub const TITLE: &str = "insomnia-rs";
 
-/// The keystroke an action uses: the saved override when it parses, otherwise the default. The override is
-/// leaked once so that gpui can hold it for the life of the app; a few short strings at startup.
-/// Every rebindable shortcut: (override name in the data file, default key, label shown in Preferences).
+/// The default written for this platform: the Command key on macOS, Ctrl on Linux and Windows.
+const fn native(mac: &'static str, other: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") { mac } else { other }
+}
+
+/// Every rebindable shortcut: (override name in the data file, default key on this platform, label shown in
+/// Preferences).
 pub const SHORTCUTS: &[(&str, &str, &str)] = &[
-    ("SendRequest", "cmd-enter", "Send request"),
-    ("NewRequest", "cmd-n", "New request"),
-    ("NewFolder", "cmd-shift-n", "New folder"),
-    ("FocusUrl", "cmd-l", "Focus the URL bar"),
-    ("OpenSettings", "cmd-,", "Preferences"),
-    ("ToggleSidebar", "cmd-\\", "Show or hide the sidebar"),
-    ("DuplicateRequest", "cmd-d", "Duplicate request"),
+    ("SendRequest", native("cmd-enter", "ctrl-enter"), "Send request"),
+    ("NewRequest", native("cmd-n", "ctrl-n"), "New request"),
+    ("NewFolder", native("cmd-shift-n", "ctrl-shift-n"), "New folder"),
+    ("FocusUrl", native("cmd-l", "ctrl-l"), "Focus the URL bar"),
+    ("OpenSettings", native("cmd-,", "ctrl-,"), "Preferences"),
+    ("ToggleSidebar", native("cmd-\\", "ctrl-\\"), "Show or hide the sidebar"),
+    ("DuplicateRequest", native("cmd-d", "ctrl-d"), "Duplicate request"),
     ("CloseOverlay", "escape", "Close a dialog"),
-    ("GoDashboard", "cmd-shift-d", "Dashboard"),
-    ("QuickOpen", "cmd-p", "Quick open"),
-    ("Quit", "cmd-q", "Quit"),
+    ("GoDashboard", native("cmd-shift-d", "ctrl-shift-d"), "Dashboard"),
+    ("QuickOpen", native("cmd-p", "ctrl-p"), "Quick open"),
+    ("Quit", native("cmd-q", "ctrl-q"), "Quit"),
 ];
+
+/// The default key of the shortcut called `name` on this platform.
+pub fn default_key(name: &str) -> &'static str {
+    SHORTCUTS
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map_or("", |(_, key, _)| *key)
+}
+
+/// The key in effect for the shortcut called `name`: the saved override when it parses, otherwise the default.
+pub fn key_in_effect(name: &str, overrides: &BTreeMap<String, String>) -> String {
+    match overrides.get(name).map(|k| k.trim()) {
+        Some(k) if !k.is_empty() && Keystroke::parse_with_os(k, host_os()).is_ok() => k.to_string(),
+        _ => default_key(name).to_string(),
+    }
+}
+
+/// A key as people read it on this platform: `⇧ ⌘ N` on macOS, `Ctrl+Shift+N` on Linux and Windows.
+pub fn key_label(key: &str) -> String {
+    let Ok(ks) = Keystroke::parse_with_os(key, host_os()) else {
+        return key.to_string();
+    };
+    label_for(&ks, cfg!(target_os = "macos"))
+}
+
+fn label_for(ks: &Keystroke, mac: bool) -> String {
+    let m = &ks.modifiers;
+    let key = match (ks.key.as_str(), mac) {
+        ("enter", true) => "↵".to_string(),
+        ("enter", false) => "Enter".to_string(),
+        ("escape", _) => "Esc".to_string(),
+        (k, _) if k.chars().count() == 1 => k.to_uppercase(),
+        (k, _) => {
+            let mut c = k.chars();
+            c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+        }
+    };
+    if mac {
+        let mut parts = vec![];
+        for (on, sym) in [(m.control, "⌃"), (m.alt, "⌥"), (m.shift, "⇧"), (m.platform, "⌘")] {
+            if on {
+                parts.push(sym.to_string());
+            }
+        }
+        parts.push(key);
+        parts.join(" ")
+    } else {
+        let mut parts = vec![];
+        for (on, name) in [
+            (m.control, "Ctrl"),
+            (m.platform, "Super"),
+            (m.alt, "Alt"),
+            (m.shift, "Shift"),
+        ] {
+            if on {
+                parts.push(name.to_string());
+            }
+        }
+        parts.push(key);
+        parts.join("+")
+    }
+}
 
 /// The text a key press is saved as in the data file, or `None` for a press that is only a modifier
 /// (or has no key). The text is checked by parsing it back, so the saved shortcut always loads.
@@ -58,6 +124,8 @@ pub fn shortcut_in_use(name: &str, text: &str, overrides: &BTreeMap<String, Stri
     })
 }
 
+/// The keystroke an action uses: the saved override when it parses, otherwise the default. The override is
+/// leaked once so that gpui can hold it for the life of the app; a few short strings at startup.
 pub fn shortcut(name: &str, default: &'static str, overrides: &BTreeMap<String, String>) -> &'static str {
     let Some(key) = overrides.get(name) else { return default };
     if key.trim().is_empty() || Keystroke::parse_with_os(key.trim(), host_os()).is_err() {
@@ -79,18 +147,19 @@ fn host_os() -> OperatingSystem {
 /// The app's key bindings, with the saved shortcut overrides applied.
 pub fn key_bindings(overrides: &BTreeMap<String, String>) -> Vec<KeyBinding> {
     let app = Some("InsomniaApp");
+    let key = |name: &str| shortcut(name, default_key(name), overrides);
     vec![
-        KeyBinding::new(shortcut("SendRequest", "cmd-enter", overrides), SendRequest, app),
-        KeyBinding::new(shortcut("NewRequest", "cmd-n", overrides), NewRequest, app),
-        KeyBinding::new(shortcut("NewFolder", "cmd-shift-n", overrides), NewFolder, app),
-        KeyBinding::new(shortcut("FocusUrl", "cmd-l", overrides), FocusUrl, app),
-        KeyBinding::new(shortcut("OpenSettings", "cmd-,", overrides), OpenSettings, app),
-        KeyBinding::new(shortcut("ToggleSidebar", "cmd-\\", overrides), ToggleSidebar, app),
-        KeyBinding::new(shortcut("DuplicateRequest", "cmd-d", overrides), DuplicateRequest, app),
-        KeyBinding::new(shortcut("CloseOverlay", "escape", overrides), CloseOverlay, app),
-        KeyBinding::new(shortcut("GoDashboard", "cmd-shift-d", overrides), GoDashboard, app),
-        KeyBinding::new(shortcut("QuickOpen", "cmd-p", overrides), QuickOpen, app),
-        KeyBinding::new(shortcut("Quit", "cmd-q", overrides), Quit, None),
+        KeyBinding::new(key("SendRequest"), SendRequest, app),
+        KeyBinding::new(key("NewRequest"), NewRequest, app),
+        KeyBinding::new(key("NewFolder"), NewFolder, app),
+        KeyBinding::new(key("FocusUrl"), FocusUrl, app),
+        KeyBinding::new(key("OpenSettings"), OpenSettings, app),
+        KeyBinding::new(key("ToggleSidebar"), ToggleSidebar, app),
+        KeyBinding::new(key("DuplicateRequest"), DuplicateRequest, app),
+        KeyBinding::new(key("CloseOverlay"), CloseOverlay, app),
+        KeyBinding::new(key("GoDashboard"), GoDashboard, app),
+        KeyBinding::new(key("QuickOpen"), QuickOpen, app),
+        KeyBinding::new(key("Quit"), Quit, None),
     ]
 }
 
@@ -359,9 +428,10 @@ mod tests {
     #[test]
     fn a_key_already_used_by_another_shortcut_is_reported_by_its_label() {
         let mut o = BTreeMap::new();
-        assert_eq!(shortcut_in_use("NewRequest", "cmd-d", &o), Some("Duplicate request"));
+        let dup = super::default_key("DuplicateRequest");
+        assert_eq!(shortcut_in_use("NewRequest", dup, &o), Some("Duplicate request"));
         assert_eq!(
-            shortcut_in_use("DuplicateRequest", "cmd-d", &o),
+            shortcut_in_use("DuplicateRequest", dup, &o),
             None,
             "a shortcut does not clash with itself"
         );
@@ -412,6 +482,54 @@ mod tests {
         assert_eq!(shortcut("NewFolder", "cmd-shift-n", &o), "cmd-shift-n");
         assert_eq!(shortcut("FocusUrl", "cmd-l", &o), "cmd-l");
         assert_eq!(key_bindings(&o).len(), 11);
+    }
+
+    #[test]
+    fn defaults_use_the_command_key_on_macos_and_ctrl_elsewhere() {
+        let send = super::default_key("SendRequest");
+        if cfg!(target_os = "macos") {
+            assert_eq!(send, "cmd-enter");
+        } else {
+            assert_eq!(send, "ctrl-enter");
+        }
+        assert_eq!(super::default_key("CloseOverlay"), "escape");
+        assert_eq!(super::default_key("NoSuchShortcut"), "");
+        for (name, default, _) in SHORTCUTS {
+            assert!(Keystroke::parse(default).is_ok(), "{name}: {default}");
+            if *name != "CloseOverlay" {
+                assert_eq!(default.starts_with("cmd-"), cfg!(target_os = "macos"), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_key_in_effect_is_the_override_when_it_parses() {
+        let mut o = BTreeMap::new();
+        assert_eq!(super::key_in_effect("NewRequest", &o), super::default_key("NewRequest"));
+        o.insert("NewRequest".to_string(), "alt-n".to_string());
+        assert_eq!(super::key_in_effect("NewRequest", &o), "alt-n");
+        o.insert("NewRequest".to_string(), "  ".to_string());
+        assert_eq!(super::key_in_effect("NewRequest", &o), super::default_key("NewRequest"));
+        o.insert("NewRequest".to_string(), "cmd-x-y".to_string());
+        assert_eq!(super::key_in_effect("NewRequest", &o), super::default_key("NewRequest"));
+    }
+
+    #[test]
+    fn keys_are_labelled_as_each_platform_writes_them() {
+        let ks = |s: &'static str| Keystroke::parse(s).expect("valid");
+        assert_eq!(super::label_for(&ks("cmd-shift-n"), true), "⇧ ⌘ N");
+        assert_eq!(super::label_for(&ks("cmd-enter"), true), "⌘ ↵");
+        assert_eq!(super::label_for(&ks("ctrl-alt-escape"), true), "⌃ ⌥ Esc");
+        assert_eq!(super::label_for(&ks("ctrl-shift-n"), false), "Ctrl+Shift+N");
+        assert_eq!(super::label_for(&ks("ctrl-enter"), false), "Ctrl+Enter");
+        assert_eq!(super::label_for(&ks("cmd-alt-pageup"), false), "Super+Alt+Pageup");
+        let here = super::key_label(super::default_key("NewFolder"));
+        assert!(here == "⇧ ⌘ N" || here == "Ctrl+Shift+N", "{here}");
+        assert_eq!(
+            super::key_label("not-a-key-"),
+            "not-a-key-",
+            "text that does not parse is shown as it is"
+        );
     }
 
     #[test]

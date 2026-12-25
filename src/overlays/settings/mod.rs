@@ -74,7 +74,7 @@ fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut 
                             .text_xs()
                             .font_family(MONO)
                             .text_color(p.muted)
-                            .child(key.to_string()),
+                            .child(crate::bootstrap::key_label(key)),
                     )
                     .child(
                         outline_button(format!("sc-edit-{name}"), "Change", p)

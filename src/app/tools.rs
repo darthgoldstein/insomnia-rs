@@ -2,6 +2,14 @@
 use super::*;
 
 impl Insomnia {
+    /// The Send shortcut as this platform writes it, honouring a saved override.
+    pub fn send_key_label(&self) -> String {
+        crate::bootstrap::key_label(&crate::bootstrap::key_in_effect(
+            "SendRequest",
+            &self.data.settings.shortcuts,
+        ))
+    }
+
     /// Run a Git sync action by name, reading what it needs from the dialog's fields.
     pub fn git_run(&mut self, op: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         use crate::gitsync::Op;

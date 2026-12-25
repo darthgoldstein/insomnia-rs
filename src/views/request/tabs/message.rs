@@ -13,11 +13,14 @@ impl Insomnia {
         let streaming = proto == ReqProto::Grpc && self.grpc_active_streams();
         let stream_live = self.active_id().is_some_and(|id| self.grpc_stream_live(&id));
         let note = if proto == ReqProto::Ws {
-            "Type a message and press Send (or ⌘↵) while connected."
+            format!(
+                "Type a message and press Send (or {}) while connected.",
+                self.send_key_label()
+            )
         } else if streaming {
-            "Each Send adds a message to the open call · End stream closes the sending side."
+            "Each Send adds a message to the open call · End stream closes the sending side.".to_string()
         } else {
-            "Request message as JSON · variables like {{ _.x }} are expanded."
+            "Request message as JSON · variables like {{ _.x }} are expanded.".to_string()
         };
         let controls = match proto {
             ReqProto::Ws => Some(self.ws_controls(p, ws_live, cx)),

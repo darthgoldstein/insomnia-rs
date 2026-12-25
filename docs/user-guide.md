@@ -7,13 +7,13 @@ shortcuts. Plugins are described in [plugins.md](plugins.md).
 
 1. Start the app. The dashboard lists your collections. Create one from the dashboard, or import one with the
    dashboard's **Import** button (see [Import and export](#import-and-export)).
-2. Open a collection and create a request with `cmd-n`.
-3. Type the URL in the URL bar, choose the method, and press **Send** (`cmd-enter`).
+2. Open a collection and create a request with `cmd-n` (`ctrl-n` on Linux and Windows).
+3. Type the URL in the URL bar, choose the method, and press **Send** (`cmd-enter`, or `ctrl-enter`).
 4. The response appears in the response pane. Its Headers, Console and Timeline tabs show what was sent and
    received.
 
 Requests can be duplicated (`cmd-d`), organised into folders (`cmd-shift-n`), and searched with quick open
-(`cmd-p`), which matches request names and URLs.
+(`cmd-p`), which matches request names and URLs. On Linux and Windows each of these uses Ctrl in place of Cmd.
 
 ## Where your data is stored
 
@@ -66,22 +66,24 @@ Insomnia.
 
 ## Keyboard shortcuts
 
-| Action                   | Default       | Name in `data.json` |
-| ------------------------ | ------------- | ------------------- |
-| Send request             | `cmd-enter`   | `SendRequest`       |
-| New request              | `cmd-n`       | `NewRequest`        |
-| New folder               | `cmd-shift-n` | `NewFolder`         |
-| Focus the URL bar        | `cmd-l`       | `FocusUrl`          |
-| Preferences              | `cmd-,`       | `OpenSettings`      |
-| Show or hide the sidebar | `cmd-\`       | `ToggleSidebar`     |
-| Duplicate request        | `cmd-d`       | `DuplicateRequest`  |
-| Close a dialog           | `escape`      | `CloseOverlay`      |
-| Dashboard                | `cmd-shift-d` | `GoDashboard`       |
-| Quick open               | `cmd-p`       | `QuickOpen`         |
-| Quit                     | `cmd-q`       | `Quit`              |
+| Action                   | macOS         | Linux and Windows | Name in `data.json` |
+| ------------------------ | ------------- | ----------------- | ------------------- |
+| Send request             | `cmd-enter`   | `ctrl-enter`      | `SendRequest`       |
+| New request              | `cmd-n`       | `ctrl-n`          | `NewRequest`        |
+| New folder               | `cmd-shift-n` | `ctrl-shift-n`    | `NewFolder`         |
+| Focus the URL bar        | `cmd-l`       | `ctrl-l`          | `FocusUrl`          |
+| Preferences              | `cmd-,`       | `ctrl-,`          | `OpenSettings`      |
+| Show or hide the sidebar | `cmd-\`       | `ctrl-\`          | `ToggleSidebar`     |
+| Duplicate request        | `cmd-d`       | `ctrl-d`          | `DuplicateRequest`  |
+| Close a dialog           | `escape`      | `escape`          | `CloseOverlay`      |
+| Dashboard                | `cmd-shift-d` | `ctrl-shift-d`    | `GoDashboard`       |
+| Quick open               | `cmd-p`       | `ctrl-p`          | `QuickOpen`         |
+| Quit                     | `cmd-q`       | `ctrl-q`          | `Quit`              |
 
 Change a shortcut in Preferences → Keyboard shortcuts: choose **Change**, press the new keys, and press
 Escape to cancel. Changes take effect after you restart the app. A shortcut that does not parse is ignored and
 the default is used.
 
-`cmd` is the Command key on macOS and the Super key on Linux and Windows.
+Preferences and the empty request pane show each shortcut the way the platform writes it (`⇧ ⌘ N` on macOS,
+`Ctrl+Shift+N` elsewhere). In `data.json`, `cmd` is the Command key on macOS and the Super key on Linux and Windows,
+and `ctrl` is Control everywhere; a shortcut saved on one platform keeps the same keys on another.

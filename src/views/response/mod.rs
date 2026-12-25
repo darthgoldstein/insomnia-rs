@@ -28,7 +28,7 @@ impl Insomnia {
         }
 
         let Some(res) = res else {
-            return empty_state(p, sending, id.is_some()).into_any_element();
+            return empty_state(p, sending, id.is_some(), &self.send_key_label()).into_any_element();
         };
 
         v_flex()
@@ -45,7 +45,7 @@ impl Insomnia {
         let busy = id.as_ref().map(|i| self.grpc_busy.contains(i)).unwrap_or(false);
         let result = id.as_ref().and_then(|i| self.grpc_results.get(i)).cloned();
         let Some((note, _, bad)) = result else {
-            return empty_state(p, false, true).into_any_element();
+            return empty_state(p, false, true, &self.send_key_label()).into_any_element();
         };
         let header = h_flex()
             .h(lh_sm())
@@ -188,7 +188,7 @@ impl Insomnia {
 }
 
 /// Shown when there is no response yet. The shortcut hint appears once a request is selected.
-fn empty_state(p: Pal, sending: bool, selected: bool) -> impl IntoElement + use<> {
+fn empty_state(p: Pal, sending: bool, selected: bool, send_key: &str) -> impl IntoElement + use<> {
     v_flex()
         .size_full()
         .bg(p.panel)
@@ -203,6 +203,6 @@ fn empty_state(p: Pal, sending: bool, selected: bool) -> impl IntoElement + use<
             "Send a request to see the response"
         }))
         .when(!sending && selected, |d| {
-            d.child(shortcut_row("Send Request", "⌘ ↵", &p))
+            d.child(shortcut_row("Send Request", send_key, &p))
         })
 }
