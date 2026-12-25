@@ -116,6 +116,23 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
                     });
                 }
             }
+            "client_certificate" => {
+                // Insomnia keeps a bundle in `pfx` and PEM files in `cert` and `key`.
+                let pfx = s(r, "pfx");
+                let (cert, key) = if pfx.is_empty() {
+                    (s(r, "cert"), s(r, "key"))
+                } else {
+                    (pfx, String::new())
+                };
+                workspaces[wi].client_certs.push(ClientCert {
+                    id: s(r, "_id"),
+                    host: s(r, "host"),
+                    cert,
+                    key,
+                    passphrase: s(r, "passphrase"),
+                    enabled: !r.get("disabled").and_then(Value::as_bool).unwrap_or(false),
+                });
+            }
             _ => {}
         }
     }

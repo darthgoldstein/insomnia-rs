@@ -17,6 +17,18 @@ pub fn export_workspace(w: &Workspace) -> String {
             "data": serde_json::from_str::<Value>(&e.data).unwrap_or(json!({})),
         }));
     }
+    // Certificate files are paths on this machine. The passphrase is left out, so it never reaches a file or a
+    // Git remote; it is entered again after an import.
+    for c in &w.client_certs {
+        let bundle = crate::tls::is_bundle_path(&c.cert);
+        res.push(json!({
+            "_id": c.id, "_type": "client_certificate", "parentId": w.id, "host": c.host,
+            "cert": if bundle { Value::Null } else { json!(c.cert) },
+            "key": if bundle { Value::Null } else { json!(c.key) },
+            "pfx": if bundle { json!(c.cert) } else { Value::Null },
+            "disabled": !c.enabled,
+        }));
+    }
     // A folder's environment is an environment whose parent is the folder, as Insomnia writes it.
     for it in w.items.iter().filter(|i| i.is_folder()) {
         let env = w.folder_settings(&it.id).environment;

@@ -167,6 +167,35 @@ fn client_certificates_are_added_toggled_and_removed(cx: &mut TestAppContext) {
         .expect("ws")
         .client_certs
         .is_empty()));
+
+    // A PEM certificate needs its key file.
+    act(window, &mut vcx, |app, window, cx| {
+        app.toast = None;
+        app.cert_inputs[2].update(cx, |s, cx| s.set_value("/tmp/c.pem".to_string(), window, cx));
+    });
+    click(window, &mut vcx, "cert-add");
+    let toast = act(window, &mut vcx, |app, _, _| app.toast.clone()).unwrap_or_default();
+    assert!(toast.contains(".p12"), "{toast}");
+
+    // A bundle needs no key file, and keeps its passphrase.
+    act(window, &mut vcx, |app, window, cx| {
+        app.cert_inputs[2].update(cx, |s, cx| s.set_value("/tmp/client.p12".to_string(), window, cx));
+        app.cert_inputs[4].update(cx, |s, cx| s.set_value("pw".to_string(), window, cx));
+    });
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("pick-2").is_some());
+    click(window, &mut vcx, "cert-add");
+    let cert: ClientCert = act(window, &mut vcx, |app, _, _| {
+        app.ws().expect("ws").client_certs[0].clone()
+    });
+    assert_eq!(
+        (cert.cert.as_str(), cert.key.as_str(), cert.passphrase.as_str()),
+        ("/tmp/client.p12", "", "pw")
+    );
+    let cleared = act(window, &mut vcx, |app, _, cx| {
+        app.cert_inputs[4].read(cx).value().to_string()
+    });
+    assert!(cleared.is_empty(), "the passphrase field is cleared");
 }
 
 #[gpui::test]

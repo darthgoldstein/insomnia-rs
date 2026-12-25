@@ -91,8 +91,17 @@ impl Inputs {
                     "Path to a CA bundle (PEM) trusted for every request in this collection",
                 ),
                 input(cx, window, "Host, e.g. api.example.com or *.corp.net:8443"),
-                input(cx, window, "Certificate file (PEM)"),
-                input(cx, window, "Private key file (PEM)"),
+                input(cx, window, "Certificate file (PEM), or a .p12 or .pfx bundle"),
+                input(
+                    cx,
+                    window,
+                    "Private key file (PEM); leave empty for a .p12 or .pfx bundle",
+                ),
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder("Passphrase, if the key or bundle has one")
+                        .masked(true)
+                }),
             ],
             noproxy_input: input(cx, window, "localhost,127.0.0.1"),
             req_proxy_input: input(cx, window, "http://host:port"),

@@ -75,7 +75,7 @@ fn client_certificates_load_from_matching_files_and_fail_cleanly_otherwise() {
     let good = Tls {
         skip_verify: false,
         ca: String::new(),
-        client: Some((
+        client: Some(crate::tls::ClientFiles::new(
             crt.to_string_lossy().into_owned(),
             pem_key.to_string_lossy().into_owned(),
         )),
@@ -93,7 +93,7 @@ fn client_certificates_load_from_matching_files_and_fail_cleanly_otherwise() {
 
     let missing = Tls {
         ca: String::new(),
-        client: Some(("/nope/crt.pem".into(), "/nope/key.pem".into())),
+        client: Some(crate::tls::ClientFiles::new("/nope/crt.pem", "/nope/key.pem")),
         skip_verify: false,
     };
     let res = send(
@@ -380,20 +380,37 @@ fn a_proxy_without_exceptions_is_used_for_every_host() {
 }
 
 /// A one-request HTTPS server on 127.0.0.1 with a self-signed certificate that is not in any trust store.
-#[allow(deprecated)] // the ring provider; no post-quantum key exchange is needed for a local test server
 fn serve_https_once(body: &'static str) -> (String, std::thread::JoinHandle<()>) {
+    serve_https_once_with(body, None)
+}
+
+/// [`serve_https_once`], requiring a client certificate signed by `client_ca` when one is given.
+#[allow(deprecated)] // the ring provider; no post-quantum key exchange is needed for a local test server
+fn serve_https_once_with(body: &'static str, client_ca: Option<&str>) -> (String, std::thread::JoinHandle<()>) {
     use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
     use std::io::{Read, Write};
     let key = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()]).expect("cert");
     let cert = CertificateDer::from(key.cert.der().to_vec());
     let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.signing_key.serialize_der()));
-    let config =
-        rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
-            .expect("protocol versions")
-            .with_no_client_auth()
-            .with_single_cert(vec![cert], private)
-            .expect("server config");
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .expect("protocol versions");
+    let builder = match client_ca {
+        Some(ca) => {
+            use rustls::pki_types::pem::PemObject;
+            let mut roots = rustls::RootCertStore::empty();
+            roots
+                .add(CertificateDer::from_pem_slice(ca.as_bytes()).expect("ca"))
+                .expect("root");
+            let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(roots.into(), provider)
+                .build()
+                .expect("verifier");
+            builder.with_client_cert_verifier(verifier)
+        }
+        None => builder.with_no_client_auth(),
+    };
+    let config = builder.with_single_cert(vec![cert], private).expect("server config");
     let config = std::sync::Arc::new(config);
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().expect("addr").port();
@@ -420,6 +437,71 @@ fn serve_https_once(body: &'static str) -> (String, std::thread::JoinHandle<()>)
         let _ = stream.flush();
     });
     (format!("https://127.0.0.1:{port}/"), handle)
+}
+
+#[test]
+fn a_server_that_wants_a_client_certificate_accepts_a_pkcs12_bundle_or_an_encrypted_key() {
+    use crate::tls::tests::{encrypt_key, pkcs12_file, scratch_file};
+    let (bundle, client_cert) = pkcs12_file("http-bundle", "pw");
+    let leak = |s: String| -> &'static str { String::leak(s) };
+    let ca = leak(client_cert);
+    let send_with = |client: crate::tls::ClientFiles| {
+        let (base, server) = serve_https_once_with("mutual", Some(ca));
+        let tls = Tls {
+            ca: String::new(),
+            client: Some(client),
+            skip_verify: true,
+        };
+        let res = send(
+            prepared(base),
+            &Settings::default(),
+            vec![],
+            true,
+            tls,
+            &Recorder::default(),
+        );
+        server.join().unwrap();
+        res
+    };
+    let res = send_with(crate::tls::ClientFiles {
+        passphrase: "pw".into(),
+        ..crate::tls::ClientFiles::new(&bundle, "")
+    });
+    assert_eq!(res.text(), "mutual", "{:?}", res.timeline);
+
+    // The wrong passphrase is reported, and the server then refuses the request.
+    let res = send_with(crate::tls::ClientFiles {
+        passphrase: "nope".into(),
+        ..crate::tls::ClientFiles::new(&bundle, "")
+    });
+    assert!(timeline_has(&res, "wrong passphrase"), "{:?}", res.timeline);
+    assert!(res.error.is_some());
+
+    // The same certificate as PEM files with an encrypted key.
+    let c = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+    let ca = leak(c.cert.pem());
+    let (base, server) = serve_https_once_with("pem", Some(ca));
+    let tls = Tls {
+        ca: String::new(),
+        client: Some(crate::tls::ClientFiles {
+            passphrase: "pw".into(),
+            ..crate::tls::ClientFiles::new(
+                scratch_file("http-enc.pem", &c.cert.pem()),
+                scratch_file("http-enc.key", &encrypt_key(&c.signing_key.serialize_pem(), "pw")),
+            )
+        }),
+        skip_verify: true,
+    };
+    let res = send(
+        prepared(base),
+        &Settings::default(),
+        vec![],
+        true,
+        tls,
+        &Recorder::default(),
+    );
+    server.join().unwrap();
+    assert_eq!(res.text(), "pem", "{:?}", res.timeline);
 }
 
 #[test]
@@ -482,49 +564,6 @@ fn a_proxy_address_with_credentials_authenticates_every_request() {
         }),
         "{seen:?}"
     );
-}
-
-#[test]
-fn a_pkcs12_bundle_or_an_encrypted_key_gets_a_conversion_hint() {
-    let dir = scratch("unsupported-cert");
-    let p12 = dir.join("bundle.p12");
-    let key = dir.join("key.pem");
-    std::fs::write(&p12, b"not really pkcs12").expect("write");
-    std::fs::write(
-        &key,
-        "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n",
-    )
-    .expect("write");
-    let tls = Tls {
-        ca: String::new(),
-        client: Some((p12.display().to_string(), key.display().to_string())),
-        skip_verify: false,
-    };
-    let res = send(
-        prepared("http://127.0.0.1:1/x".into()),
-        &Settings::default(),
-        vec![],
-        true,
-        tls,
-        &Recorder::default(),
-    );
-    assert!(timeline_has(&res, "openssl pkcs12"), "{:?}", res.timeline);
-
-    let tls = Tls {
-        ca: String::new(),
-        client: Some((dir.join("crt.pem").display().to_string(), key.display().to_string())),
-        skip_verify: false,
-    };
-    let res = send(
-        prepared("http://127.0.0.1:1/x".into()),
-        &Settings::default(),
-        vec![],
-        true,
-        tls,
-        &Recorder::default(),
-    );
-    assert!(timeline_has(&res, "passphrase-protected"), "{:?}", res.timeline);
-    crate::test_util::remove_tree(dir);
 }
 
 #[test]

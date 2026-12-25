@@ -62,8 +62,12 @@ pub fn tls_for(ws: Option<&Workspace>, url: &str) -> Tls {
         client: ws.and_then(|w| {
             w.client_certs
                 .iter()
-                .find(|c| c.enabled && !c.cert.is_empty() && !c.key.is_empty() && http::host_matches(&c.host, &host))
-                .map(|c| (c.cert.clone(), c.key.clone()))
+                .find(|c| c.enabled && !c.cert.is_empty() && http::host_matches(&c.host, &host))
+                .map(|c| crate::tls::ClientFiles {
+                    cert: c.cert.clone(),
+                    key: c.key.clone(),
+                    passphrase: c.passphrase.clone(),
+                })
         }),
     }
 }
@@ -186,7 +190,7 @@ mod tests {
         w.client_certs = vec![cert("other.io", true), cert("a.io", false), cert("a.io", true)];
         let tls = tls_for(Some(&w), "https://a.io/x");
         assert_eq!(tls.ca, "CA");
-        assert_eq!(tls.client, Some(("C".into(), "K".into())));
+        assert_eq!(tls.client, Some(crate::tls::ClientFiles::new("C", "K")));
         assert!(tls_for(Some(&w), "https://nowhere.io").client.is_none());
         let none = tls_for(None, "https://a.io");
         assert!(none.ca.is_empty() && none.client.is_none());

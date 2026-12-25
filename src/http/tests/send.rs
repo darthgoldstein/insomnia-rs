@@ -318,7 +318,7 @@ fn proxy_settings_are_applied_or_reported() {
 fn missing_certificates_are_reported_not_fatal() {
     let tls = Tls {
         ca: "/no/such/ca.pem".into(),
-        client: Some(("/no/such/cert.pem".into(), "/no/such/key.pem".into())),
+        client: Some(crate::tls::ClientFiles::new("/no/such/cert.pem", "/no/such/key.pem")),
         skip_verify: false,
     };
     let res = send(

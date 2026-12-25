@@ -20,6 +20,7 @@ fn a_certificate_without_a_host_applies_to_all_hosts(cx: &mut TestAppContext) {
             host: String::new(),
             cert: "c".into(),
             key: "k".into(),
+            passphrase: String::new(),
             enabled: true,
         });
     });

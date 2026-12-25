@@ -239,3 +239,22 @@ fn the_end_stream_button_closes_the_sending_side(cx: &mut TestAppContext) {
     click(window, &mut vcx, "grpc-end");
     assert!(wait_for(window, &mut vcx, move |app| !app.grpc_stream_live(&id)));
 }
+
+#[gpui::test]
+fn ping_and_recall_without_a_connection_or_history_change_nothing(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Idle", ReqProto::Ws);
+    act(window, &mut vcx, |app, _, cx| app.ws_ping(cx));
+    assert_eq!(
+        act(window, &mut vcx, |app, _, _| app.toast.clone()).as_deref(),
+        Some("Not connected")
+    );
+    set_body(window, &mut vcx, "kept");
+    act(window, &mut vcx, |app, window, cx| app.ws_recall(3, window, cx));
+    assert_eq!(
+        act(window, &mut vcx, |app, _, cx| app.body.read(cx).value().to_string()),
+        "kept"
+    );
+    // Choosing a method before any proto is loaded does nothing.
+    act(window, &mut vcx, |app, window, cx| app.grpc_select(0, window, cx));
+}

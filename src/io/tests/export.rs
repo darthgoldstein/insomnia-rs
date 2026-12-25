@@ -193,3 +193,39 @@ fn grpc_import_folders_and_reflection_survive_export_and_import() {
         ("a.proto; b.proto", "/protos", true)
     );
 }
+
+#[test]
+fn client_certificates_survive_export_and_import_without_their_passphrase() {
+    let mut w = Workspace::new("Certs");
+    w.client_certs = vec![
+        ClientCert {
+            id: "crt_pem".into(),
+            host: "api.test".into(),
+            cert: "/c.pem".into(),
+            key: "/k.pem".into(),
+            passphrase: "secret".into(),
+            enabled: true,
+        },
+        ClientCert {
+            id: "crt_p12".into(),
+            host: "*.corp".into(),
+            cert: "/b.pfx".into(),
+            key: String::new(),
+            passphrase: "secret".into(),
+            enabled: false,
+        },
+    ];
+    let text = export_workspace(&w);
+    assert!(!text.contains("secret"), "the passphrase is not exported");
+    let back = &import_any(&text).unwrap()[0].client_certs;
+    assert_eq!(back.len(), 2);
+    assert_eq!(
+        (back[0].cert.as_str(), back[0].key.as_str(), back[0].enabled),
+        ("/c.pem", "/k.pem", true)
+    );
+    assert_eq!(
+        (back[1].cert.as_str(), back[1].key.as_str(), back[1].enabled),
+        ("/b.pfx", "", false)
+    );
+    assert!(back.iter().all(|c| c.passphrase.is_empty()));
+}

@@ -52,6 +52,8 @@ futures = "0.3"
 # wss connections with a workspace CA certificate or with certificate verification off (src/ws.rs).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 webpki-roots = "0.26"
+p12-keystore = "0.4.3"
+pkcs8 = { version = "0.11", features = ["3des", "encryption", "pem", "std"] }
 
 # cargo-machete cannot map the package name md-5 to its crate name md5 (used in src/http.rs).
 [package.metadata.cargo-machete]

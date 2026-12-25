@@ -27,7 +27,7 @@ pub enum PreparedBody {
 #[derive(Clone, Debug, Default)]
 pub struct Tls {
     pub ca: String,
-    pub client: Option<(String, String)>,
+    pub client: Option<crate::tls::ClientFiles>,
     /// Accept any server certificate for this request (the request's "Verify TLS certificate" switch is off).
     pub skip_verify: bool,
 }

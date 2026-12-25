@@ -39,8 +39,10 @@ impl Insomnia {
             .filter(|h| h.enabled && !h.name.is_empty())
             .map(|h| (interpolate(&h.name, &env), interpolate(&h.value, &env)))
             .collect();
+        let found = tls_for(self.ws(), &url);
         let tls = crate::ws::TlsOptions {
-            ca: self.ws().map(|w| w.ca_cert.clone()).unwrap_or_default(),
+            ca: found.ca,
+            client: found.client,
             verify: r.verify_tls,
         };
         self.ws_conns

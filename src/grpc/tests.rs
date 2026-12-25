@@ -773,7 +773,7 @@ fn a_server_that_wants_a_client_certificate_gets_one() {
         port,
         crate::tls::TlsSettings {
             ca,
-            client: Some((
+            client: Some(crate::tls::ClientFiles::new(
                 scratch_file("grpc-client.pem", &client_cert),
                 scratch_file("grpc-client.key", &client_key),
             )),
@@ -783,6 +783,27 @@ fn a_server_that_wants_a_client_certificate_gets_one() {
     .unwrap();
     assert_eq!(with.status, "Ok", "{with:?}");
     assert!(with.log.iter().any(|l| l.contains("Using client certificate")));
+}
+
+#[test]
+fn a_pkcs12_client_certificate_unlocks_a_server_that_wants_one() {
+    use crate::tls::tests::{pkcs12_file, scratch_file, self_signed};
+    let (server_cert, server_key) = self_signed();
+    let (bundle, client_cert) = pkcs12_file("grpc-bundle", "pw");
+    let port = start_tls_echo_server(&server_cert, &server_key, Some(&client_cert));
+    let with = tls_call(
+        port,
+        crate::tls::TlsSettings {
+            ca: scratch_file("grpc-p12-ca.pem", &server_cert),
+            client: Some(crate::tls::ClientFiles {
+                passphrase: "pw".into(),
+                ..crate::tls::ClientFiles::new(bundle, "")
+            }),
+            verify: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(with.status, "Ok", "{with:?}");
 }
 
 #[test]

@@ -117,6 +117,7 @@ impl Insomnia {
                     .child(field("Host", 1, false, cx))
                     .child(field("Certificate", 2, true, cx))
                     .child(field("Key", 3, true, cx))
+                    .child(field("Passphrase", 4, false, cx))
                     .child(
                         h_flex().justify_end().child(
                             primary_button("cert-add", "Add Certificate", &p)
@@ -124,12 +125,10 @@ impl Insomnia {
                                 .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::AddCert, w, cx))),
                         ),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(p.muted)
-                            .child("PEM files only. Password-protected keys are not supported."),
-                    ),
+                    .child(div().text_xs().text_color(p.muted).child(
+                        "PEM certificate and key, or one .p12 or .pfx bundle. The passphrase unlocks an \
+                                 encrypted PKCS#8 key or a bundle.",
+                    )),
             );
         let footer = primary_button("m-done", "Done", &p)
             .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))

@@ -370,8 +370,13 @@ pub struct MockRoute {
 pub struct ClientCert {
     pub id: String,
     pub host: String,
+    /// A PEM certificate, or a PKCS#12 bundle (`.p12`, `.pfx`) that holds the key too.
     pub cert: String,
+    /// A PEM private key; empty for a PKCS#12 bundle.
     pub key: String,
+    /// Unlocks an encrypted key or a PKCS#12 bundle.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passphrase: String,
     pub enabled: bool,
 }
 

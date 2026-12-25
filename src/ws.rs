@@ -38,22 +38,9 @@ pub enum Out {
 }
 
 /// TLS choices for one connection (`wss://` only). The default checks the server certificate against the
-/// web PKI roots; a workspace CA certificate adds one more trusted root, and turning verification off
-/// accepts any certificate. The UI warns when verification is off.
-#[derive(Clone, Debug, PartialEq)]
-pub struct TlsOptions {
-    pub ca: String,
-    pub verify: bool,
-}
-
-impl Default for TlsOptions {
-    fn default() -> Self {
-        TlsOptions {
-            ca: String::new(),
-            verify: true,
-        }
-    }
-}
+/// web PKI roots; a workspace CA certificate adds one more trusted root, a client certificate is presented when
+/// the server asks, and turning verification off accepts any certificate. The UI warns when verification is off.
+pub type TlsOptions = crate::tls::TlsSettings;
 
 /// Bytes from hex text such as `01 ff 7a` (spaces and newlines are ignored). `None` when the text is not hex.
 pub fn parse_hex(s: &str) -> Option<Vec<u8>> {
@@ -109,18 +96,6 @@ fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, d: Duration) {
     }
 }
 
-/// The client TLS configuration for one connection.
-fn client_config(tls: &TlsOptions) -> Result<Arc<rustls::ClientConfig>, String> {
-    crate::tls::client_config(
-        &crate::tls::TlsSettings {
-            ca: tls.ca.clone(),
-            client: None,
-            verify: tls.verify,
-        },
-        &[],
-    )
-}
-
 type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 
 /// Opens the connection. Plain `ws://` and the default `wss://` options use tungstenite's own connector;
@@ -129,13 +104,13 @@ fn open_socket(
     req: tungstenite::handshake::client::Request,
     tls: &TlsOptions,
 ) -> Result<(Socket, tungstenite::handshake::client::Response), String> {
-    let custom = !tls.verify || !tls.ca.trim().is_empty();
+    let custom = tls.is_custom();
     if req.uri().scheme_str() != Some("wss") || !custom {
         return tungstenite::connect(req).map_err(|e| e.to_string());
     }
     let port = req.uri().port_u16().unwrap_or(443);
     let host = req.uri().host().unwrap_or_default().to_string();
-    let config = client_config(tls)?;
+    let config = crate::tls::client_config(tls, &[])?;
     let tcp = TcpStream::connect((host.as_str(), port)).map_err(|e| e.to_string())?;
     let connector = tungstenite::Connector::Rustls(config);
     tungstenite::client_tls_with_config(req, tcp, None, Some(connector)).map_err(|e| e.to_string())
@@ -184,6 +159,9 @@ impl WsConn {
                     Dir::Info,
                     "Server certificate is not verified for this connection".into(),
                 ));
+            }
+            if let Some(c) = &tls.client {
+                sink.push((Dir::Info, format!("Using client certificate {}", c.cert.trim())));
             }
             let mut ws = match open_socket(req, &tls) {
                 Ok((ws, resp)) => {
@@ -797,20 +775,38 @@ mod tests {
 
     /// A `wss://` server with a self-signed certificate for `localhost`. It sends one text frame and then
     /// reads until the client leaves. Returns its port and the certificate in PEM form.
-    #[allow(deprecated)]
     fn serve_tls_socket() -> (u16, String) {
+        serve_tls_socket_with(None)
+    }
+
+    /// [`serve_tls_socket`], requiring a client certificate signed by `client_ca` when one is given.
+    #[allow(deprecated)]
+    fn serve_tls_socket_with(client_ca: Option<&str>) -> (u16, String) {
         use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
         let key = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("self-signed cert");
         let pem = key.cert.pem();
         let cert = CertificateDer::from(key.cert.der().to_vec());
         let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.signing_key.serialize_der()));
-        let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
-            .expect("protocol versions")
-            .with_no_client_auth()
-            .with_single_cert(vec![cert], private)
-            .expect("server config");
-        let config = Arc::new(config);
+            .expect("protocol versions");
+        let builder = match client_ca {
+            Some(ca) => {
+                use rustls::pki_types::pem::PemObject;
+                let mut roots = rustls::RootCertStore::empty();
+                roots
+                    .add(CertificateDer::from_pem_slice(ca.as_bytes()).expect("ca"))
+                    .expect("root");
+                builder.with_client_cert_verifier(
+                    rustls::server::WebPkiClientVerifier::builder_with_provider(roots.into(), provider)
+                        .build()
+                        .expect("verifier"),
+                )
+            }
+            None => builder.with_no_client_auth(),
+        };
+        let config = Arc::new(builder.with_single_cert(vec![cert], private).expect("server config"));
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -846,11 +842,32 @@ mod tests {
             TlsOptions {
                 ca: ca.clone(),
                 verify: true,
+                ..TlsOptions::default()
             },
         );
         wait_for_log(&c, |log| mentions(log, "secure hello"));
         assert!(c.open.load(Ordering::SeqCst));
         let _ = std::fs::remove_file(ca);
+    }
+
+    #[test]
+    fn a_client_certificate_bundle_is_presented_to_a_wss_server_that_asks() {
+        let (bundle, client_cert) = crate::tls::tests::pkcs12_file("ws-bundle", "pw");
+        let (port, _pem) = serve_tls_socket_with(Some(&client_cert));
+        let c = WsConn::connect(
+            format!("wss://localhost:{port}/"),
+            vec![],
+            TlsOptions {
+                verify: false,
+                client: Some(crate::tls::ClientFiles {
+                    passphrase: "pw".into(),
+                    ..crate::tls::ClientFiles::new(bundle, "")
+                }),
+                ..TlsOptions::default()
+            },
+        );
+        let log = wait_for_log(&c, |log| mentions(log, "secure hello"));
+        assert!(mentions(&log, "Using client certificate"), "{log:?}");
     }
 
     #[test]
@@ -863,6 +880,7 @@ mod tests {
             TlsOptions {
                 ca: String::new(),
                 verify: false,
+                ..TlsOptions::default()
             },
         );
         let log = wait_for_log(&c, |log| mentions(log, "secure hello"));
@@ -877,6 +895,7 @@ mod tests {
             TlsOptions {
                 ca: "/no/such/ca.pem".into(),
                 verify: true,
+                ..TlsOptions::default()
             },
         );
         let log = wait_for_log(&c, |log| mentions(log, "Connection failed"));
@@ -892,6 +911,7 @@ mod tests {
             TlsOptions {
                 ca: garbage.clone(),
                 verify: true,
+                ..TlsOptions::default()
             },
         );
         wait_for_log(&c, |log| mentions(log, "Connection failed"));

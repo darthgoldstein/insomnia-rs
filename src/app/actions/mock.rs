@@ -93,8 +93,12 @@ impl Insomnia {
                 let host = self.cert_inputs[1].read(cx).value().trim().to_string();
                 let cert = self.cert_inputs[2].read(cx).value().trim().to_string();
                 let key = self.cert_inputs[3].read(cx).value().trim().to_string();
-                if cert.is_empty() || key.is_empty() {
-                    self.toast("Choose both a certificate and a key file", cx);
+                let passphrase = self.cert_inputs[4].read(cx).value().to_string();
+                let bundle = crate::tls::is_bundle_path(&cert);
+                if cert.is_empty() {
+                    self.toast("Choose a certificate file", cx);
+                } else if key.is_empty() && !bundle {
+                    self.toast("Choose a key file, or a .p12 or .pfx bundle as the certificate", cx);
                 } else {
                     self.with_ws(|w| {
                         w.client_certs.push(ClientCert {
@@ -102,11 +106,12 @@ impl Insomnia {
                             host,
                             cert,
                             key,
+                            passphrase,
                             enabled: true,
                         });
                     });
                     self.data.save();
-                    for input in &self.cert_inputs[1..4] {
+                    for input in &self.cert_inputs[1..5] {
                         input.update(cx, |s, cx| s.set_value(String::new(), window, cx));
                     }
                 }

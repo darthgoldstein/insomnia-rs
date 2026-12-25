@@ -326,8 +326,8 @@ async fn connect(
     if !tls.ca.trim().is_empty() {
         log.push(format!("Using CA certificate {}", tls.ca.trim()));
     }
-    if let Some((cert, _)) = &tls.client {
-        log.push(format!("Using client certificate {cert}"));
+    if let Some(c) = &tls.client {
+        log.push(format!("Using client certificate {}", c.cert.trim()));
     }
     let config = crate::tls::client_config(tls, &[b"h2"])?;
     let connector = tower::service_fn(move |_: http::Uri| {

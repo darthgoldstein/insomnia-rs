@@ -13,7 +13,9 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | accesskit_windows                | 0.34.0                        | MIT OR Apache-2.0                                   |
 | addr2line                        | 0.27.1                        | Apache-2.0 OR MIT                                   |
 | adler2                           | 2.0.1                         | 0BSD OR MIT OR Apache-2.0                           |
+| aead                             | 0.6.1                         | MIT OR Apache-2.0                                   |
 | aes                              | 0.9.4                         | MIT OR Apache-2.0                                   |
+| aes-gcm                          | 0.11.1                        | Apache-2.0 OR MIT                                   |
 | ahash                            | 0.8.17                        | MIT OR Apache-2.0                                   |
 | aho-corasick                     | 1.1.5                         | Unlicense OR MIT                                    |
 | aligned                          | 0.4.3                         | MIT OR Apache-2.0                                   |
@@ -69,6 +71,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | base62                           | 2.2.6                         | MIT                                                 |
 | base64                           | 0.22.1                        | MIT OR Apache-2.0                                   |
 | base64                           | 0.23.1                        | MIT OR Apache-2.0                                   |
+| base64ct                         | 1.8.3                         | Apache-2.0 OR MIT                                   |
 | bit-set                          | 0.11.1                        | Apache-2.0 OR MIT                                   |
 | bit-vec                          | 0.10.2                        | Apache-2.0 OR MIT                                   |
 | bit-vec                          | 0.9.1                         | Apache-2.0 OR MIT                                   |
@@ -119,6 +122,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | clap_builder                     | 4.6.10                        | MIT OR Apache-2.0                                   |
 | clap_lex                         | 1.1.2                         | MIT OR Apache-2.0                                   |
 | cmov                             | 0.5.4                         | Apache-2.0 OR MIT                                   |
+| cms                              | 0.3.0-rc.2                    | Apache-2.0 OR MIT                                   |
 | codespan-reporting               | 0.13.1                        | Apache-2.0                                          |
 | color                            | 0.3.3                         | Apache-2.0 OR MIT                                   |
 | color_quant                      | 1.1.0                         | MIT                                                 |
@@ -154,14 +158,18 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | crunchy                          | 0.2.4                         | MIT                                                 |
 | crypto-common                    | 0.2.2                         | MIT OR Apache-2.0                                   |
 | ctor                             | 1.0.15                        | Apache-2.0 OR MIT                                   |
+| ctr                              | 0.10.1                        | MIT OR Apache-2.0                                   |
 | ctutils                          | 0.4.9                         | Apache-2.0 OR MIT                                   |
 | dashmap                          | 6.2.1                         | MIT                                                 |
 | data-encoding                    | 2.11.1                        | MIT                                                 |
 | data-url                         | 0.3.2                         | MIT OR Apache-2.0                                   |
+| der                              | 0.8.3                         | Apache-2.0 OR MIT                                   |
 | der-parser                       | 10.0.0                        | MIT OR Apache-2.0                                   |
+| der_derive                       | 0.8.0                         | Apache-2.0 OR MIT                                   |
 | deranged                         | 0.5.9                         | MIT OR Apache-2.0                                   |
 | derive_more                      | 2.1.1                         | MIT                                                 |
 | derive_more-impl                 | 2.1.1                         | MIT                                                 |
+| des                              | 0.9.0                         | MIT OR Apache-2.0                                   |
 | digest                           | 0.11.3                        | MIT OR Apache-2.0                                   |
 | dirs                             | 6.0.0                         | MIT OR Apache-2.0                                   |
 | dirs                             | 7.0.0                         | MIT OR Apache-2.0                                   |
@@ -204,6 +212,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | filedescriptor                   | 0.8.3                         | MIT                                                 |
 | find-msvc-tools                  | 0.1.18                        | MIT OR Apache-2.0                                   |
 | fixedbitset                      | 0.5.9                         | MIT OR Apache-2.0                                   |
+| flagset                          | 0.4.7                         | Apache-2.0                                          |
 | flate2                           | 1.1.11                        | MIT OR Apache-2.0                                   |
 | float-cmp                        | 0.9.0                         | MIT                                                 |
 | float-ord                        | 0.3.2                         | MIT / Apache-2.0                                    |
@@ -238,6 +247,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | getrandom                        | 0.2.17                        | MIT OR Apache-2.0                                   |
 | getrandom                        | 0.3.4                         | MIT OR Apache-2.0                                   |
 | getrandom                        | 0.4.4                         | MIT OR Apache-2.0                                   |
+| ghash                            | 0.6.0                         | Apache-2.0 OR MIT                                   |
 | gif                              | 0.14.2                        | MIT OR Apache-2.0                                   |
 | gimli                            | 0.34.1                        | MIT OR Apache-2.0                                   |
 | gl_generator                     | 0.14.0                        | Apache-2.0                                          |
@@ -481,6 +491,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | ordered-float                    | 2.10.1                        | MIT                                                 |
 | ordered-float                    | 5.5.1                         | MIT                                                 |
 | ordered-stream                   | 0.2.0                         | MIT OR Apache-2.0                                   |
+| p12-keystore                     | 0.4.3                         | MIT/Apache-2.0                                      |
 | page_size                        | 0.6.0                         | MIT/Apache-2.0                                      |
 | parking                          | 2.2.1                         | Apache-2.0 OR MIT                                   |
 | parking_lot                      | 0.12.5                        | MIT OR Apache-2.0                                   |
@@ -492,6 +503,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | pathfinder_simd                  | 0.5.7                         | MIT OR Apache-2.0                                   |
 | pbkdf2                           | 0.13.0                        | MIT OR Apache-2.0                                   |
 | pem                              | 4.0.1                         | MIT                                                 |
+| pem-rfc7468                      | 1.0.0                         | Apache-2.0 OR MIT                                   |
 | peniko                           | 0.6.1                         | Apache-2.0 OR MIT                                   |
 | percent-encoding                 | 2.3.2                         | MIT OR Apache-2.0                                   |
 | perf-event-data                  | 0.1.8                         | MIT OR Apache-2.0                                   |
@@ -515,6 +527,9 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | pin-project-internal             | 1.2.0                         | Apache-2.0 OR MIT                                   |
 | pin-project-lite                 | 0.2.19                        | Apache-2.0 OR MIT                                   |
 | piper                            | 0.2.5                         | MIT OR Apache-2.0                                   |
+| pkcs12                           | 0.2.0-rc.0                    | Apache-2.0 OR MIT                                   |
+| pkcs5                            | 0.8.1                         | Apache-2.0 OR MIT                                   |
+| pkcs8                            | 0.11.0                        | Apache-2.0 OR MIT                                   |
 | pkg-config                       | 0.3.34                        | MIT OR Apache-2.0                                   |
 | plotters                         | 0.3.7                         | MIT                                                 |
 | plotters-backend                 | 0.3.7                         | MIT                                                 |
@@ -524,6 +539,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | pollster                         | 0.2.5                         | Apache-2.0/MIT                                      |
 | pollster                         | 0.4.0                         | Apache-2.0/MIT                                      |
 | polycool                         | 0.4.0                         | MIT OR Apache-2.0                                   |
+| polyval                          | 0.7.3                         | Apache-2.0 OR MIT                                   |
 | portable-atomic                  | 1.15.0                        | Apache-2.0 OR MIT                                   |
 | portable-atomic-util             | 0.2.8                         | Apache-2.0 OR MIT                                   |
 | postage                          | 0.5.0                         | MIT                                                 |
@@ -575,6 +591,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | raw-window-metal                 | 1.1.0                         | MIT OR Apache-2.0                                   |
 | rayon                            | 1.12.0                        | MIT OR Apache-2.0                                   |
 | rayon-core                       | 1.13.0                        | MIT OR Apache-2.0                                   |
+| rc2                              | 0.9.0                         | MIT OR Apache-2.0                                   |
 | rcgen                            | 0.14.12                       | MIT OR Apache-2.0                                   |
 | read-fonts                       | 0.37.0                        | MIT OR Apache-2.0                                   |
 | read-fonts                       | 0.41.0                        | MIT OR Apache-2.0                                   |
@@ -611,11 +628,13 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | rusty-fork                       | 0.3.1                         | MIT/Apache-2.0                                      |
 | ryu                              | 1.0.23                        | Apache-2.0 OR BSL-1.0                               |
 | ryu-js                           | 1.0.4                         | Apache-2.0 OR BSL-1.0                               |
+| salsa20                          | 0.11.0                        | MIT OR Apache-2.0                                   |
 | same-file                        | 1.0.6                         | Unlicense/MIT                                       |
 | schemars                         | 1.2.3                         | MIT                                                 |
 | schemars_derive                  | 1.2.3                         | MIT                                                 |
 | scoped-tls                       | 1.0.1                         | MIT/Apache-2.0                                      |
 | scopeguard                       | 1.2.0                         | MIT OR Apache-2.0                                   |
+| scrypt                           | 0.12.0                        | MIT OR Apache-2.0                                   |
 | seahash                          | 4.1.0                         | MIT                                                 |
 | self_cell                        | 1.3.0                         | Apache-2.0 OR GPL-2.0-only                          |
 | semver                           | 1.0.28                        | MIT OR Apache-2.0                                   |
@@ -657,6 +676,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | spin                             | 0.10.1                        | MIT                                                 |
 | spin                             | 0.9.9                         | MIT                                                 |
 | spirv                            | 0.4.0+sdk-1.4.341.0           | Apache-2.0                                          |
+| spki                             | 0.8.1                         | Apache-2.0 OR MIT                                   |
 | stable_deref_trait               | 1.2.1                         | MIT OR Apache-2.0                                   |
 | static_assertions                | 1.1.0                         | MIT OR Apache-2.0                                   |
 | str_indices                      | 0.4.4                         | MIT OR Apache-2.0                                   |
@@ -741,6 +761,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | unicode-vo                       | 0.1.0                         | MIT/Apache-2.0                                      |
 | unicode-width                    | 0.1.14                        | MIT OR Apache-2.0                                   |
 | unicode-width                    | 0.2.3                         | MIT OR Apache-2.0                                   |
+| universal-hash                   | 0.6.1                         | MIT OR Apache-2.0                                   |
 | unsafe-libyaml                   | 0.2.11                        | MIT                                                 |
 | untrusted                        | 0.9.0                         | ISC                                                 |
 | url                              | 2.5.9                         | MIT OR Apache-2.0                                   |
@@ -848,6 +869,7 @@ Generated from `cargo metadata --locked` for the dependencies that are built. Re
 | x11                              | 2.21.0                        | MIT                                                 |
 | x11rb                            | 0.13.2                        | MIT OR Apache-2.0                                   |
 | x11rb-protocol                   | 0.13.2                        | MIT OR Apache-2.0                                   |
+| x509-cert                        | 0.3.2                         | Apache-2.0 OR MIT                                   |
 | x509-parser                      | 0.18.1                        | MIT OR Apache-2.0                                   |
 | xcb                              | 1.7.1                         | MIT                                                 |
 | xcursor                          | 0.3.12                        | MIT                                                 |

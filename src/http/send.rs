@@ -123,23 +123,13 @@ fn build_client(
             Err(e) => tl.push(('*', format!("Could not load CA certificate: {e}"))),
         }
     }
-    if let Some((crt, key)) = &tls.client {
-        let pem = std::fs::read(crt).and_then(|mut c| {
-            std::fs::read(key).map(|k| {
-                c.push(b'\n');
-                c.extend(k);
-                c
-            })
-        });
-        match pem
-            .map_err(|e| e.to_string())
-            .and_then(|b| reqwest::Identity::from_pem(&b).map_err(|e| e.to_string()))
-        {
+    if let Some(c) = &tls.client {
+        match crate::tls::identity_pem(c).and_then(|b| reqwest::Identity::from_pem(&b).map_err(|e| e.to_string())) {
             Ok(id) => {
                 builder = builder.identity(id);
-                tl.push(('*', format!("Using client certificate {crt}")));
+                tl.push(('*', format!("Using client certificate {}", c.cert.trim())));
             }
-            Err(e) => tl.push(('*', client_cert_error(crt, key, &e))),
+            Err(e) => tl.push(('*', format!("Could not load client certificate: {e}"))),
         }
     }
     builder
@@ -358,28 +348,6 @@ fn parse_set_cookie(v: &str, url: &str) -> Option<Cookie> {
 // ---------------------------------------------------------------------------
 // Digest authentication (RFC 7616 / 2617)
 // ---------------------------------------------------------------------------
-
-/// Explains why a client certificate did not load. PKCS#12 bundles and
-/// passphrase-protected keys are not supported yet, so those get a hint on
-/// how to convert them to an unencrypted PEM pair.
-fn client_cert_error(crt: &str, key: &str, err: &str) -> String {
-    let pkcs12 = [crt, key].iter().any(|f| f.ends_with(".p12") || f.ends_with(".pfx"));
-    let encrypted = std::fs::read_to_string(key)
-        .map(|k| k.contains("ENCRYPTED PRIVATE KEY"))
-        .unwrap_or(false);
-    if pkcs12 {
-        "Could not load client certificate: PKCS#12 (.p12/.pfx) bundles are not supported yet. \
-         Convert with: openssl pkcs12 -in bundle.p12 -out client.pem -nodes, then use client.pem \
-         as both the certificate and the key."
-            .to_string()
-    } else if encrypted {
-        "Could not load client certificate: the private key is passphrase-protected, which is not \
-         supported yet. Remove the passphrase with: openssl rsa -in key.pem -out key-plain.pem"
-            .to_string()
-    } else {
-        format!("Could not load client certificate: {err}")
-    }
-}
 
 /// A body larger than this is written to a file in the app's `responses` folder instead of kept in memory.
 pub const SPILL_BYTES: usize = 8 * 1024 * 1024;
