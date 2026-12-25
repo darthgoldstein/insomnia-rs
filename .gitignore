@@ -5,3 +5,4 @@ target/
 *.tmp
 crash-*.log
 node_modules/
+.repowise/
