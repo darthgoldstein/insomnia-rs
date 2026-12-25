@@ -57,10 +57,8 @@ pub(crate) fn pm_auth(a: &Value) -> Option<Auth> {
     match ty.as_str() {
         "bearer" => Some(Auth {
             kind: AuthKind::Bearer,
-            a: String::new(),
             b: pm_auth_field(&a["bearer"], "token"),
             c: "Bearer".into(),
-            disabled: false,
             ..Default::default()
         }),
         "basic" => Some(Auth {
@@ -68,7 +66,6 @@ pub(crate) fn pm_auth(a: &Value) -> Option<Auth> {
             a: pm_auth_field(&a["basic"], "username"),
             b: pm_auth_field(&a["basic"], "password"),
             c: "Bearer".into(),
-            disabled: false,
             ..Default::default()
         }),
         "apikey" => Some(Auth {
@@ -80,7 +77,6 @@ pub(crate) fn pm_auth(a: &Value) -> Option<Auth> {
             } else {
                 "header".into()
             },
-            disabled: false,
             ..Default::default()
         }),
         _ => None,

@@ -305,7 +305,6 @@ fn apply_auth(rd: &mut RequestData, a: &Value) {
         "bearer" => {
             rd.auth = Auth {
                 kind: AuthKind::Bearer,
-                a: String::new(),
                 b: s(a, "token"),
                 c: if s(a, "prefix").is_empty() {
                     "Bearer".into()

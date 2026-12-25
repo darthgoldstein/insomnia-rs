@@ -191,3 +191,48 @@ fn openapi_examples_cover_arrays_dates_and_recursive_schemas() {
         json!({"x": {"x": {"x": {"x": {"x": {"x": 0}}}}}})
     );
 }
+
+/// `levels` schemas nested inside each other with `wrap`, around `leaf`.
+fn nested(levels: usize, leaf: Value, wrap: impl Fn(Value) -> Value) -> Value {
+    (0..levels).fold(leaf, |inner, _| wrap(inner))
+}
+
+#[test]
+fn an_example_stops_growing_past_the_depth_limit_through_every_kind_of_nesting() {
+    let root = json!({});
+    let leaf = json!({ "type": "string", "example": "deep" });
+
+    let props = nested(
+        10,
+        leaf.clone(),
+        |s| json!({ "type": "object", "properties": { "a": s } }),
+    );
+    let mut cur = schema_example(&root, &props, 0);
+    let mut levels = 0;
+    while let Some(next) = cur.get("a").cloned() {
+        cur = next;
+        levels += 1;
+    }
+    assert_eq!(levels, 7, "properties nest seven deep, then stop");
+    assert!(cur.is_null());
+
+    let all_of = nested(
+        10,
+        json!({ "properties": { "x": leaf.clone() } }),
+        |s| json!({ "allOf": [s] }),
+    );
+    assert_eq!(
+        schema_example(&root, &all_of, 0),
+        json!({}),
+        "allOf past the limit adds nothing"
+    );
+
+    let one_of = nested(10, leaf.clone(), |s| json!({ "oneOf": [s] }));
+    assert_eq!(
+        schema_example(&root, &one_of, 0),
+        Value::Null,
+        "oneOf past the limit gives null"
+    );
+    let shallow = nested(3, leaf, |s| json!({ "oneOf": [s] }));
+    assert_eq!(schema_example(&root, &shallow, 0), json!("deep"));
+}

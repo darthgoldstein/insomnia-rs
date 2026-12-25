@@ -193,3 +193,29 @@ fn removing_another_item_keeps_the_active_request() {
     ws.remove_item("keep");
     assert_eq!(ws.active_request, None);
 }
+
+#[test]
+fn path_parameters_are_the_named_colon_segments_of_the_path() {
+    assert_eq!(
+        path_param_names("https://api.example.com/users/:id/posts/:post_id-x?sort=:no#:frag"),
+        ["id", "post_id-x"]
+    );
+    assert_eq!(
+        path_param_names("/a/:id/b/:id"),
+        ["id"],
+        "a repeated name is listed once"
+    );
+    assert!(
+        path_param_names("https://example.com").is_empty(),
+        "no path, no parameters"
+    );
+    assert!(
+        path_param_names("/a/:/b/:x.y/c:d").is_empty(),
+        "an empty, dotted or mid-segment name is not one"
+    );
+    assert_eq!(
+        path_param_names("example.com:8080/:v"),
+        ["v"],
+        "a port is not a parameter"
+    );
+}
