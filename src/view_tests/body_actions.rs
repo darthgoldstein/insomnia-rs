@@ -330,3 +330,42 @@ fn the_verify_switch_is_offered_for_an_http_request_too(cx: &mut TestAppContext)
     });
     assert_eq!(verify, Some(false));
 }
+
+#[gpui::test]
+fn a_request_without_certificate_checks_says_so_until_they_are_turned_back_on(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Insecure", ReqProto::Http);
+    assert!(
+        vcx.debug_bounds("tls-off-warning").is_none(),
+        "checks are on by default"
+    );
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| r.verify_tls = false)
+    });
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("tls-off-warning").is_some());
+
+    click(window, &mut vcx, "tls-on");
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("tls-off-warning").is_none());
+    let verify = act(window, &mut vcx, {
+        let id = id.clone();
+        move |app, _, _| {
+            app.ws()
+                .and_then(|w| w.item(&id))
+                .and_then(|i| i.req())
+                .map(|r| r.verify_tls)
+        }
+    });
+    assert_eq!(verify, Some(true));
+
+    // gRPC always checks certificates, so it never shows the warning.
+    act(window, &mut vcx, |app, _, cx| {
+        app.mutate_req(cx, |r| {
+            r.proto = ReqProto::Grpc;
+            r.verify_tls = false;
+        })
+    });
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("tls-off-warning").is_none());
+}

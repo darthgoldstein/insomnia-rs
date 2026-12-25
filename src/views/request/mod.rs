@@ -50,6 +50,7 @@ impl Insomnia {
             .size_full()
             .bg(p.panel)
             .child(url_bar)
+            .children(tls_off_line(p, &req, &id, cx))
             .children(self.pill_preview_line(p))
             .child(tabs)
             .child(div().flex_1().min_h_0().child(content))
@@ -447,4 +448,41 @@ fn empty_request_pane(p: Pal) -> AnyElement {
                 .child(shortcut_row("Preferences", "⌘ ,", &p)),
         )
         .into_any_element()
+}
+
+/// A warning under the URL bar while the request skips certificate checks, with a button that turns them back on.
+/// gRPC calls always check certificates, so they get none.
+fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>) -> Option<AnyElement> {
+    if req.verify_tls || req.proto == ReqProto::Grpc {
+        return None;
+    }
+    let id = id.to_string();
+    Some(
+        h_flex()
+            .debug_selector(|| "tls-off-warning".into())
+            .px(sp(3.))
+            .py(sp(1.))
+            .gap(sp(2.))
+            .items_center()
+            .bg(p.warning.opacity(0.14))
+            .border_b_1()
+            .border_color(p.warning.opacity(0.4))
+            .text_size(fs_sm())
+            .text_color(p.text)
+            .child(icon(Ic::Info, fs_sm()).text_color(p.warning))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child("Certificate checking is off for this request, so any server certificate is accepted."),
+            )
+            .child(
+                header_button("tls-on", "Turn On", &p)
+                    .debug_selector(|| "tls-on".into())
+                    .on_click(
+                        cx.listener(move |this, _, _w, cx| this.toggle_request_flag(&id, |r| &mut r.verify_tls, cx)),
+                    ),
+            )
+            .into_any_element(),
+    )
 }
