@@ -101,11 +101,7 @@ impl Insomnia {
         let horizontal = self.data.settings.horizontal_layout;
         let ratio = self.data.settings.pane_ratio;
         let sw = self.data.settings.sidebar_width;
-        let ws = self
-            .ws()
-            .cloned()
-            .expect("render_workspace is only called with a selected workspace");
-        if ws.is_mock() {
+        if self.ws().is_some_and(Workspace::is_mock) {
             // A mock server workspace is one page: its controls and routes.
             return div()
                 .size_full()
@@ -116,9 +112,24 @@ impl Insomnia {
                 .into_any_element();
         }
 
+        // These three views read the collection while also needing `self`. The collection's requests are moved
+        // out for the moment they take, not copied: a copy of a collection with thousands of requests on every
+        // frame was a large part of the time each typed key took to appear.
+        let mut ws = {
+            let cur = self
+                .ws_mut()
+                .expect("render_workspace is only called with a selected workspace");
+            let items = std::mem::take(&mut cur.items);
+            let mut ws = cur.clone();
+            ws.items = items;
+            ws
+        };
         let tabstrip = self.render_tab_strip(&ws, cx);
         let pane_header = self.render_pane_header(&ws, cx);
         let sidebar = self.render_sidebar(&ws, window, cx);
+        self.ws_mut()
+            .expect("render_workspace is only called with a selected workspace")
+            .items = std::mem::take(&mut ws.items);
         let request = self.render_request_pane(window, cx).into_any_element();
         let response = self.render_response_pane(window, cx).into_any_element();
         let panes = if self.active_id().is_none() {

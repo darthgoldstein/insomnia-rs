@@ -1,6 +1,8 @@
 //! Project navigation sidebar: the request tree and its filter.
 
 use super::*;
+use std::ops::Range;
+use std::rc::Rc;
 
 impl Insomnia {
     // ===================================================================
@@ -15,15 +17,26 @@ impl Insomnia {
     ) -> impl IntoElement + use<> {
         let p = self.pal;
         let filter = self.filter.read(cx).value().to_string();
-        let visible = ws.visible(&filter);
-        let active = ws.active_request.clone();
-
-        let mut rows: Vec<AnyElement> = vec![];
-        for (n, (idx, depth)) in visible.iter().enumerate() {
-            rows.push(self.sidebar_row(ws, n, *idx, *depth, &active, &filter, cx));
-        }
-
-        let empty = rows.is_empty();
+        let visible = Rc::new(ws.visible(&filter));
+        let count = visible.len();
+        let empty = count == 0;
+        // Only the rows in view are built: a collection with thousands of requests would otherwise build every row
+        // on every frame. The list is worked out once per frame and shared with the closure that builds the rows.
+        let rows_filter = filter.clone();
+        let rows = uniform_list(
+            "tree-rows",
+            count,
+            cx.processor(move |this, range: Range<usize>, _w, cx| {
+                let p = this.pal;
+                let Some(ws) = this.ws() else { return vec![] };
+                let active = ws.active_request.as_deref();
+                range
+                    .filter_map(|n| visible.get(n).map(|&(idx, depth)| (n, idx, depth)))
+                    .map(|(n, idx, depth)| Self::sidebar_row(p, ws, n, idx, depth, active, &rows_filter, cx))
+                    .collect()
+            }),
+        )
+        .size_full();
         let ws_id = ws.id.clone();
         v_flex()
             .size_full()
@@ -135,10 +148,9 @@ impl Insomnia {
                     .flex_1()
                     .min_h_0()
                     .pb(pad_sm())
-                    .overflow_y_scroll()
                     .drag_over::<DragItem>(move |s, _, _, _| s.bg(p.hl_xxs))
                     .on_drop(cx.listener(|this, d: &DragItem, _w, cx| this.move_item_to_root(&d.id, cx)))
-                    .child(v_flex().children(rows))
+                    .when(!empty, |d| d.child(rows))
                     .when(empty, |d| {
                         d.child(
                             v_flex()
@@ -176,20 +188,23 @@ impl Insomnia {
     // ===================================================================
 
     /// One row of the request tree: folder toggle, label, drag and drop, and the more menu.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one row needs all of these, and they come from different places"
+    )]
     fn sidebar_row(
-        &mut self,
+        p: Pal,
         ws: &Workspace,
         n: usize,
         idx: usize,
         depth: usize,
-        active: &Option<String>,
+        active: Option<&str>,
         filter: &str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let p = self.pal;
         let it = &ws.items[idx];
         let id = it.id.clone();
-        let is_active = active.as_deref() == Some(it.id.as_str());
+        let is_active = active == Some(it.id.as_str());
         let is_folder = it.is_folder();
         let is_http = it.req().map(|r| r.proto == ReqProto::Http).unwrap_or(true);
         let group = format!("row-{n}");

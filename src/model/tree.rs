@@ -2,7 +2,7 @@
 
 use super::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Workspace {
@@ -277,48 +277,74 @@ impl Workspace {
 
     /// Items in display order (depth-first), skipping collapsed folders' children.
     /// Returns (item index, depth).
+    ///
+    /// With a filter, an item is listed when it matches or a folder holds something that matches, and every
+    /// folder is shown open. The children of each item are looked up once, so this stays linear in the number of
+    /// items: it runs on every frame.
     pub fn visible(&self, filter: &str) -> Vec<(usize, usize)> {
-        let mut out = vec![];
         let f = filter.trim().to_lowercase();
-        self.walk(None, 0, &f, &mut out);
+        let mut children: HashMap<Option<&str>, Vec<usize>> = HashMap::new();
+        for (i, it) in self.items.iter().enumerate() {
+            children.entry(it.parent.as_deref()).or_default().push(i);
+        }
+        let shown = if f.is_empty() {
+            vec![]
+        } else {
+            let mut shown = vec![false; self.items.len()];
+            self.mark_matches(None, &f, &children, &mut shown);
+            shown
+        };
+        let mut out = vec![];
+        self.walk(None, 0, &shown, &children, &mut out);
         out
     }
 
-    fn walk(&self, parent: Option<&str>, depth: usize, filter: &str, out: &mut Vec<(usize, usize)>) {
-        for (i, it) in self.items.iter().enumerate() {
-            if it.parent.as_deref() != parent {
+    /// Marks in `shown` every child of `parent` that matches `filter` or holds a match; says whether any did.
+    fn mark_matches(
+        &self,
+        parent: Option<&str>,
+        filter: &str,
+        children: &HashMap<Option<&str>, Vec<usize>>,
+        shown: &mut [bool],
+    ) -> bool {
+        let mut any = false;
+        for &i in children.get(&parent).map(Vec::as_slice).unwrap_or_default() {
+            let it = &self.items[i];
+            let inner = it.is_folder() && self.mark_matches(Some(&it.id), filter, children, shown);
+            if inner || Self::matches(it, filter) {
+                shown[i] = true;
+                any = true;
+            }
+        }
+        any
+    }
+
+    fn walk(
+        &self,
+        parent: Option<&str>,
+        depth: usize,
+        shown: &[bool],
+        children: &HashMap<Option<&str>, Vec<usize>>,
+        out: &mut Vec<(usize, usize)>,
+    ) {
+        let filtered = !shown.is_empty();
+        for &i in children.get(&parent).map(Vec::as_slice).unwrap_or_default() {
+            if filtered && !shown[i] {
                 continue;
             }
-            if filter.is_empty() {
-                out.push((i, depth));
-                if it.is_folder() && it.expanded {
-                    self.walk(Some(&it.id), depth + 1, filter, out);
-                }
-            } else if self.matches(it, filter) {
-                out.push((i, depth));
-                if it.is_folder() {
-                    self.walk(Some(&it.id), depth + 1, filter, out);
-                }
+            let it = &self.items[i];
+            out.push((i, depth));
+            if it.is_folder() && (filtered || it.expanded) {
+                self.walk(Some(&it.id), depth + 1, shown, children, out);
             }
         }
     }
 
-    fn matches(&self, it: &Item, filter: &str) -> bool {
-        if it.name.to_lowercase().contains(filter) {
-            return true;
-        }
-        if let Some(r) = it.req()
-            && (r.url.to_lowercase().contains(filter) || r.method.to_lowercase().contains(filter))
-        {
-            return true;
-        }
-        if it.is_folder() {
-            return self
-                .items
-                .iter()
-                .any(|c| c.parent.as_deref() == Some(&it.id) && self.matches(c, filter));
-        }
-        false
+    fn matches(it: &Item, filter: &str) -> bool {
+        it.name.to_lowercase().contains(filter)
+            || it
+                .req()
+                .is_some_and(|r| r.url.to_lowercase().contains(filter) || r.method.to_lowercase().contains(filter))
     }
 
     pub fn remove_item(&mut self, id: &str) {

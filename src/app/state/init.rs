@@ -314,6 +314,8 @@ impl Insomnia {
             toast: startup_notice,
             pill_preview: None,
             toast_gen: 0,
+            save_gen: 0,
+            save_pending: false,
             drag: None,
             subs: vec![],
             row_subs: vec![],
@@ -330,6 +332,8 @@ impl Insomnia {
 
     /// Subscribe to the long-lived editors.
     pub(crate) fn wire(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Typing still waiting to be saved is written when the window goes away (and by the Quit action).
+        cx.on_release(|this, _| this.flush_save()).detach();
         self.wire_theme(window, cx);
         self.wire_request_inputs(window, cx);
         self.wire_settings_inputs(window, cx);

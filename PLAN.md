@@ -235,8 +235,10 @@ Goal: "faster and lighter than Electron" is a measured, reproducible claim.
 - [x] Metrics: cold startup, idle memory and CPU, binary and install size, send latency (1, 100 and 1,000 requests), throughput,
       large responses (10 MB, 100 MB, 1 GB), large collections (1k, 10k, 50k), keypress-to-paint latency, import and export time,
       code generation, WebSocket and gRPC message rates, and script execution. — all but the two below.
-- [ ] Keypress-to-paint latency, and Insomnia's own numbers for the engine metrics (sends, responses, imports and the
-      rest); both need a desktop with a GPU and UI automation, see "Not measured" in `docs/benchmarks.md`.
+- [x] Keypress-to-paint latency, and Insomnia's own numbers where its window can do the job. — `bench/compare.py` drives
+      both windows for imports, a 10,000-request collection, search, a 50 MB response, typing and 500 sends; it found and
+      fixed slow typing, a slow sidebar and a slow large paste in insomnia-rs. Insomnia's throughput, code generation,
+      WebSocket, gRPC and script numbers stay unmeasured, see "Not measured" in `docs/benchmarks.md`.
 - [x] Results stored as JSON under `bench/results/`, a generated Markdown summary, and a `bench/README.md` that explains how to
       reproduce every number.
 - [x] A nightly `bench.yml` that runs a reduced set on Linux and fails on a regression of more than 10% in startup, idle memory or send

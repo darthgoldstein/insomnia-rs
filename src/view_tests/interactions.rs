@@ -140,6 +140,15 @@ fn import_refuses_unknown_text_and_keeps_the_dialog(cx: &mut TestAppContext) {
         act(window, &mut vcx, |app, _, _| app.modal.clone()),
         Some(Modal::Import)
     ));
+    assert_eq!(
+        act(window, &mut vcx, |app, _, cx| app
+            .modal_editor
+            .read(cx)
+            .value()
+            .to_string()),
+        "this is not a collection",
+        "the text stays to be fixed"
+    );
 }
 
 #[gpui::test]
@@ -156,6 +165,14 @@ fn import_a_curl_command_adds_and_opens_a_collection(cx: &mut TestAppContext) {
     assert_eq!(act(window, &mut vcx, |app, _, _| app.data.workspaces.len()), before + 1);
     assert!(act(window, &mut vcx, |app, _, _| app.modal.is_none()));
     assert!(act(window, &mut vcx, |app, _, _| app.ws().is_some()));
+    assert!(
+        act(window, &mut vcx, |app, _, cx| app
+            .modal_editor
+            .read(cx)
+            .value()
+            .is_empty()),
+        "the imported text is not kept"
+    );
 }
 
 #[gpui::test]
@@ -522,4 +539,22 @@ fn autocomplete_inserts_correctly_after_multibyte_text(cx: &mut TestAppContext) 
         "the variable is inserted in place, with the _. prefix: {text}"
     );
     assert_eq!(text.matches("{{").count(), 1, "nothing is duplicated: {text}");
+}
+
+#[gpui::test]
+fn pasting_a_large_document_imports_it_without_showing_it(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let before = act(window, &mut vcx, |app, _, _| app.data.workspaces.len());
+    let mut doc = String::from("curl https://imported.test/items -H 'X-Pad: ");
+    doc.push_str(&"a".repeat(600 * 1024));
+    doc.push('\'');
+    act(window, &mut vcx, |app, window, cx| {
+        app.modal = Some(Modal::Import);
+        app.paste_for_import("curl https://small.test/".into(), window, cx);
+        assert_eq!(app.modal_editor.read(cx).value().as_ref(), "curl https://small.test/");
+        app.paste_for_import(doc, window, cx);
+    });
+    frame(window, &mut vcx);
+    assert_eq!(act(window, &mut vcx, |app, _, _| app.data.workspaces.len()), before + 1);
+    assert!(act(window, &mut vcx, |app, _, _| app.modal.is_none()));
 }

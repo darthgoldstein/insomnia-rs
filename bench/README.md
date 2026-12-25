@@ -6,13 +6,15 @@ generated from `results/latest.json` by `summary.py` and are not edited by hand.
 
 ## What runs
 
-| Script       | What it measures                                                                                      |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `engine.rs`  | The work behind the window, through the library's public API, against servers it starts on 127.0.0.1. |
-| `gui.py`     | Each app as a user starts it: launch on a virtual display, window shown, idle memory and CPU.         |
-| `run.py`     | Builds, runs both, writes `results/<date>-<os>-<arch>.json`, and with `--save` the tables.            |
-| `summary.py` | Regenerates the tables from a results file.                                                           |
-| `check.py`   | Compares two results files and fails on a regression of more than 10%.                                |
+| Script               | What it measures                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `engine.rs`          | The work behind the window, through the library's public API, against servers it starts on 127.0.0.1. |
+| `gui.py`             | Each app as a user starts it: launch on a virtual display, window shown, idle memory and CPU.         |
+| `run.py`             | Builds, runs both, writes `results/<date>-<os>-<arch>.json`, and with `--save` the tables.            |
+| `summary.py`         | Regenerates the tables from a results file.                                                           |
+| `check.py`           | Compares two results files and fails on a regression of more than 10%.                                |
+| `compare.py`         | Both apps doing the same jobs in their windows, driven by key presses and clicks; see below.          |
+| `compare_summary.py` | The table of `compare.py` results in `docs/benchmarks.md`.                                            |
 
 Every measurement runs once as a warm-up and then 10 times. The results record the median, the 95th percentile, the
 smallest and largest value and the spread (largest minus smallest, as a share of the median).
@@ -42,6 +44,42 @@ and no proxy, so the apps' own network calls (Insomnia's update check and teleme
 starting the process until `xdotool search --sync --onlyvisible` sees its window. Idle memory is the proportional set
 size (PSS) of the whole process tree 10 s later, so shared libraries are counted once; idle CPU is the CPU time the
 tree uses over the next 10 s. Size on disk is the binary for insomnia-rs and the unpacked folder for Insomnia.
+
+### Same jobs in both windows (`compare.py`)
+
+Each app is driven only through its window, the way a person would use it, on its own `Xvfb` display: key presses
+and clicks are sent through the X server's test extension (XTEST), and the time of each job ends when the X server
+reports that the app has stopped drawing (the DAMAGE extension). `xdrive.py` does both. Memory is the PSS of the
+whole process tree, as in `gui.py`.
+
+- **Import:** an Insomnia v4 export of 1,000 requests, five times, and of 10,000 requests once, each into an empty
+  profile through the app's own import. insomnia-rs takes it pasted into its import dialog; Insomnia takes it from a
+  local URL in its "Import URL" form. The 10,000-request profile is then copied for the runs below.
+- **Start with a large collection:** launch to the 10,000 requests shown. Insomnia reopens the last collection by
+  itself; insomnia-rs starts on its collection list, so its time includes one click to open the collection.
+- **Search:** Quick Open (Ctrl+P), type "Request 999", then the time from the last key ("9") to the matches being
+  drawn.
+- **Big response:** a request to a local 50 MB JSON file (an array of small objects), from Ctrl+Enter until the app
+  has shown it and stopped drawing. Both apps show a Cancel button while a request is on its way; the time is taken
+  after it has gone.
+- **Typing:** 20 letters and 20 backspaces at the end of a request's URL, one at a time; the time from each key to the
+  first screen update after it. The median and the slowest key are recorded.
+- **Long session:** one small request sent 500 times with Ctrl+Enter in one session, with the memory read before and
+  after every 100 sends.
+
+Insomnia's welcome screens, its import form and opening a request by name are set up through its DevTools port
+(`cdp.mjs`), because they are not part of what is timed; every timed step is a key press, the same in both apps. A
+text field's blinking cursor redraws the window at a steady pace, so updates at such a pace are not taken as the app
+still working (see `xdrive.py`). With `BENCH_SHOTS=<folder>`, a picture of the screen is saved after the search and
+the big response, to check what the harness did.
+
+```sh
+bench/compare.py --app insomnia-rs --exe target/release/insomnia-rs --runs 5 > rs.jsonl
+bench/compare.py --app insomnia --exe insomnia/Insomnia.Core-13.5.0/insomnia --runs 5 > insomnia.jsonl
+```
+
+It needs `xclip`, ImageMagick and Node 22 besides the packages below, and `pip install python-xlib`. Insomnia's
+10,000-request import alone takes about 12 minutes; the rest of a run about 20.
 
 ## Running it
 

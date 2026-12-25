@@ -87,7 +87,7 @@ impl Insomnia {
                     .debug_selector(|| "m-paste".into())
                     .on_click(cx.listener(|this, _, w, cx| {
                         if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                            this.modal_editor.update(cx, |s, cx| s.set_value(t, w, cx));
+                            this.paste_for_import(t, w, cx);
                         }
                     })),
             )

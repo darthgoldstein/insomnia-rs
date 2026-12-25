@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// How long typing must pause before it is written to disk.
+const SAVE_AFTER_TYPING: Duration = Duration::from_millis(400);
+
 impl Insomnia {
     /// Populate editors from the active request.
     pub(crate) fn load_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -82,8 +85,33 @@ impl Insomnia {
 
     pub(crate) fn on_edit(&mut self, cx: &mut Context<Self>) {
         self.commit(cx);
-        self.data.save();
+        self.save_soon(cx);
         cx.notify();
+    }
+
+    /// Save once typing pauses rather than on every key: a save writes the whole data file, which for a
+    /// collection of thousands of requests took most of the time each typed character needed to appear.
+    pub(crate) fn save_soon(&mut self, cx: &mut Context<Self>) {
+        self.save_pending = true;
+        self.save_gen += 1;
+        let generation = self.save_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SAVE_AFTER_TYPING).await;
+            this.update(cx, |this, _| {
+                if this.save_gen == generation {
+                    this.flush_save();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Write any typing still waiting to be saved.
+    pub(crate) fn flush_save(&mut self) {
+        if std::mem::take(&mut self.save_pending) {
+            self.data.save();
+        }
     }
 
     /// Write editor contents back into the model.

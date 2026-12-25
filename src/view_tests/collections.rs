@@ -6,6 +6,7 @@ use super::sending_paths::new_request;
 use super::*;
 use crate::app::{MenuAction, Modal};
 use crate::model::{Item, ItemKind, ReqProto, RequestData};
+use gpui::Focusable;
 
 fn add_folder(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str, name: &str) {
     let (id, name) = (id.to_string(), name.to_string());
@@ -68,6 +69,14 @@ fn quick_open_finds_a_request_by_name_or_url_and_opens_it(cx: &mut TestAppContex
         act(window, &mut vcx, |app, _, _| app.modal.clone()),
         Some(Modal::QuickOpen)
     ));
+    assert!(
+        act(window, &mut vcx, |app, w, cx| app
+            .quick_input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(w)),
+        "typing goes straight into the search box"
+    );
     act(window, &mut vcx, |app, w, cx| {
         app.quick_input.update(cx, |s, cx| s.set_value("ORDERS", w, cx));
     });
@@ -275,4 +284,69 @@ fn a_postman_environment_joins_the_open_collection_and_otherwise_becomes_its_own
     let first = act(window, &mut vcx, |app, _, _| app.data.workspaces[0].clone());
     assert_eq!(first.name, "Staging");
     assert_eq!(first.environments.len(), 1);
+}
+
+#[gpui::test]
+fn the_window_takes_keys_with_nothing_clicked_so_shortcuts_work(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |_, w, cx| w.blur(cx));
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |_, w, cx| w.focused(cx).is_some()));
+}
+
+#[gpui::test]
+fn the_sidebar_builds_only_the_rows_in_view(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, w, cx| {
+        app.create_workspace("Many", w, cx);
+        let ws = app.ws_mut().expect("just created");
+        for i in 0..2000 {
+            ws.items.push(Item {
+                id: format!("req_many_{i}"),
+                parent: None,
+                name: format!("Request {i}"),
+                expanded: false,
+                kind: ItemKind::Request(Box::default()),
+            });
+        }
+        cx.notify();
+    });
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("sidebar-row-0").is_some());
+    assert!(
+        vcx.debug_bounds("sidebar-row-1999").is_none(),
+        "rows far below the view are not built"
+    );
+}
+
+#[gpui::test]
+fn typing_is_saved_once_it_pauses(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Typed", ReqProto::Http);
+    act(window, &mut vcx, |app, _, cx| {
+        app.save_soon(cx);
+        app.save_soon(cx);
+    });
+    assert!(act(window, &mut vcx, |app, _, _| app.save_pending));
+    vcx.executor().advance_clock(std::time::Duration::from_secs(1));
+    vcx.run_until_parked();
+    assert!(
+        !act(window, &mut vcx, |app, _, _| app.save_pending),
+        "saved after the pause"
+    );
+    act(window, &mut vcx, |app, _, _| app.flush_save());
+    assert!(!act(window, &mut vcx, |app, _, _| app.save_pending));
+}
+
+#[gpui::test]
+fn typing_not_yet_saved_is_saved_when_the_app_quits(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Typed", ReqProto::Http);
+    act(window, &mut vcx, |app, _, cx| app.save_soon(cx));
+    assert!(act(window, &mut vcx, |app, _, _| app.save_pending));
+    act(window, &mut vcx, |_, w, cx| {
+        w.dispatch_action(Box::new(crate::app::Quit), cx)
+    });
+    vcx.run_until_parked();
+    assert!(!act(window, &mut vcx, |app, _, _| app.save_pending));
 }

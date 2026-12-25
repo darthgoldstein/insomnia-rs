@@ -1,0 +1,423 @@
+[
+  {
+    "label": "insomnia-rs before the fixes",
+    "build": "38946b6",
+    "lines": [
+      {
+        "app": "insomnia-rs",
+        "imports": [
+          {
+            "requests": 1000,
+            "import_ms": 217.43413400054123,
+            "memory_after_mb": 287.0615234375
+          },
+          {
+            "requests": 1000,
+            "import_ms": 221.10312600034376,
+            "memory_after_mb": 286.802734375
+          },
+          {
+            "requests": 1000,
+            "import_ms": 233.52869199970883,
+            "memory_after_mb": 286.8798828125
+          },
+          {
+            "requests": 1000,
+            "import_ms": 197.08051899942802,
+            "memory_after_mb": 286.8720703125
+          },
+          {
+            "requests": 1000,
+            "import_ms": 194.34119299967278,
+            "memory_after_mb": 286.93359375
+          },
+          {
+            "requests": 10000,
+            "import_ms": 4333.654453000236,
+            "memory_after_mb": 1126.90625
+          }
+        ]
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 516.6024729996934,
+          "start_settled_ms": 516.8567609998718,
+          "open_collection_ms": 1866.7048460001752,
+          "start_to_requests_ms": 2383.561607000047,
+          "memory_open_mb": 725.302734375,
+          "search_ms": 669.8660940000991,
+          "big_response_ms": 12447.418742000082,
+          "big_response_memory_mb": 905.140625,
+          "big_response_memory_added_mb": 159.298828125,
+          "keypress_ms": 782.4098740002228,
+          "keypress_worst_ms": 2955.5976399997235,
+          "keypress_samples": 39
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 516.7263700004696,
+          "start_settled_ms": 516.9368650003889,
+          "open_collection_ms": 1763.899957999456,
+          "start_to_requests_ms": 2280.836822999845,
+          "memory_open_mb": 724.8984375,
+          "search_ms": 9404.777975999423,
+          "big_response_ms": 6233.605227000226,
+          "big_response_memory_mb": 904.5859375,
+          "big_response_memory_added_mb": 155.2734375,
+          "keypress_ms": 731.8875459995979,
+          "keypress_worst_ms": 2979.239833000065,
+          "keypress_samples": 37
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 517.2247070004232,
+          "start_settled_ms": 517.4347239999406,
+          "open_collection_ms": 1594.7604440007126,
+          "start_to_requests_ms": 2112.195168000653,
+          "memory_open_mb": 725.4033203125,
+          "search_ms": 8554.35323599977,
+          "big_response_ms": 9496.451131999493,
+          "big_response_memory_mb": 905.4306640625,
+          "big_response_memory_added_mb": 155.5625,
+          "keypress_ms": 801.9113430000289,
+          "keypress_worst_ms": 3000.093065999863,
+          "keypress_samples": 33
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 516.238214000623,
+          "start_settled_ms": 516.4852730003986,
+          "open_collection_ms": 1542.8638229996068,
+          "start_to_requests_ms": 2059.3490960000054,
+          "memory_open_mb": 724.8369140625,
+          "search_ms": 873.9043239993407,
+          "big_response_ms": 7832.982309999352,
+          "big_response_memory_mb": 904.3916015625,
+          "big_response_memory_added_mb": 159.1953125,
+          "keypress_ms": 732.6762960001361,
+          "keypress_worst_ms": 2994.470025000737,
+          "keypress_samples": 37
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 516.2751429998025,
+          "start_settled_ms": 516.6089289996307,
+          "open_collection_ms": 1476.512384999296,
+          "start_to_requests_ms": 1993.1213139989268,
+          "memory_open_mb": 725.2158203125,
+          "search_ms": 8573.911079000027,
+          "big_response_ms": 9642.630975999964,
+          "big_response_memory_mb": 905.017578125,
+          "big_response_memory_added_mb": 155.27734375,
+          "keypress_ms": 787.6890739998998,
+          "keypress_worst_ms": 2994.199677999859,
+          "keypress_samples": 37
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "long": {
+          "memory_every_100_mb": [
+            179.048828125, 181.611328125, 181.666015625, 181.716796875, 181.720703125, 181.787109375
+          ],
+          "send_settled_median_ms": 27.02079299979232,
+          "sends_seen": 500,
+          "sends": 500
+        }
+      }
+    ]
+  },
+  {
+    "label": "insomnia-rs",
+    "build": "this commit",
+    "lines": [
+      {
+        "app": "insomnia-rs",
+        "imports": [
+          {
+            "requests": 1000,
+            "import_ms": 519.7471039991797,
+            "memory_after_mb": 247.130859375
+          },
+          {
+            "requests": 1000,
+            "import_ms": 730.0406809990818,
+            "memory_after_mb": 248.140625
+          },
+          {
+            "requests": 1000,
+            "import_ms": 487.94013500082656,
+            "memory_after_mb": 248.2529296875
+          },
+          {
+            "requests": 1000,
+            "import_ms": 513.3867690001352,
+            "memory_after_mb": 248.4677734375
+          },
+          {
+            "requests": 1000,
+            "import_ms": 487.74125799900503,
+            "memory_after_mb": 247.7490234375
+          },
+          {
+            "requests": 10000,
+            "import_ms": 323.51732600000105,
+            "memory_after_mb": 225.708984375
+          }
+        ]
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 515.961396999046,
+          "start_settled_ms": 516.1485539993009,
+          "open_collection_ms": 66.47742700079107,
+          "start_to_requests_ms": 582.625981000092,
+          "memory_open_mb": 201.64453125,
+          "search_first_ms": 22.843586000817595,
+          "search_ms": 22.843586000817595,
+          "big_response_ms": 3718.267771000683,
+          "big_response_memory_mb": 378.865234375,
+          "big_response_memory_added_mb": 172.974609375,
+          "keypress_ms": 17.340717999104527,
+          "keypress_worst_ms": 45.03773299984459,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 515.8403730001737,
+          "start_settled_ms": 516.0163239997928,
+          "open_collection_ms": 66.79924600030063,
+          "start_to_requests_ms": 582.8155700000934,
+          "memory_open_mb": 201.505859375,
+          "search_first_ms": 22.606648999499157,
+          "search_ms": 22.606648999499157,
+          "big_response_ms": 2968.2299549986055,
+          "big_response_memory_mb": 379.185546875,
+          "big_response_memory_added_mb": 173.56640625,
+          "keypress_ms": 17.23413800027629,
+          "keypress_worst_ms": 274.36245399985637,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 516.935392999585,
+          "start_settled_ms": 517.1523459994205,
+          "open_collection_ms": 67.75176399969496,
+          "start_to_requests_ms": 584.9041099991155,
+          "memory_open_mb": 200.1572265625,
+          "search_first_ms": 24.081237001155387,
+          "search_ms": 413.7125270008255,
+          "big_response_ms": 2902.5372939995577,
+          "big_response_memory_mb": 377.6962890625,
+          "big_response_memory_added_mb": 174.1640625,
+          "keypress_ms": 17.453745000238996,
+          "keypress_worst_ms": 22.45214199865586,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 515.9994410005311,
+          "start_settled_ms": 516.1923400009982,
+          "open_collection_ms": 67.51609099956113,
+          "start_to_requests_ms": 583.7084310005594,
+          "memory_open_mb": 200.0830078125,
+          "search_first_ms": 38.87681499872997,
+          "search_ms": 491.51515499943343,
+          "big_response_ms": 3048.1438450005953,
+          "big_response_memory_mb": 377.2587890625,
+          "big_response_memory_added_mb": 172.50390625,
+          "keypress_ms": 15.913999000986223,
+          "keypress_worst_ms": 20.82447200155002,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "run": {
+          "start_window_ms": 519.0250549985649,
+          "start_settled_ms": 519.2484969993529,
+          "open_collection_ms": 66.9155249997857,
+          "start_to_requests_ms": 586.1640219991386,
+          "memory_open_mb": 200.1435546875,
+          "search_first_ms": 24.88531199924182,
+          "search_ms": 413.28161799901864,
+          "big_response_ms": 2744.0599390010902,
+          "big_response_memory_mb": 377.3896484375,
+          "big_response_memory_added_mb": 172.34765625,
+          "keypress_ms": 16.65413000046101,
+          "keypress_worst_ms": 21.922267000263673,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia-rs",
+        "long": {
+          "memory_every_100_mb": [
+            173.3623046875, 176.3076171875, 176.3427734375, 176.4169921875, 176.5029296875, 176.5341796875
+          ],
+          "send_settled_median_ms": 26.90473800066684,
+          "sends_seen": 500,
+          "sends": 500
+        }
+      }
+    ]
+  },
+  {
+    "label": "Insomnia 13.5.0",
+    "build": "13.5.0 Linux tarball",
+    "lines": [
+      {
+        "app": "insomnia",
+        "imports": [
+          {
+            "requests": 1000,
+            "import_ms": 2501.927192000039,
+            "memory_after_mb": 1010.1201171875
+          },
+          {
+            "requests": 1000,
+            "import_ms": 2502.1401610001703,
+            "memory_after_mb": 929.8662109375
+          },
+          {
+            "requests": 1000,
+            "import_ms": 5006.352276000143,
+            "memory_after_mb": 1073.158203125
+          },
+          {
+            "requests": 1000,
+            "import_ms": 4003.8681360001647,
+            "memory_after_mb": 1053.0673828125
+          },
+          {
+            "requests": 1000,
+            "import_ms": 2502.253521000057,
+            "memory_after_mb": 1015.1689453125
+          },
+          {
+            "requests": 10000,
+            "import_ms": 1303563.7966599998,
+            "memory_after_mb": 3187.0224609375
+          }
+        ]
+      },
+      {
+        "app": "insomnia",
+        "run": {
+          "start_window_ms": 1519.5094979990245,
+          "start_to_requests_ms": 18528.875079999125,
+          "memory_open_mb": 2861.822265625,
+          "search_first_ms": 40.08908600007999,
+          "search_ms": 637.3897730009048,
+          "big_response_ms": 621.6601190008078,
+          "big_response_hidden": true,
+          "big_response_show_anyway_ms": 698.9882830002898,
+          "big_response_memory_mb": 3370.6572265625,
+          "big_response_memory_added_mb": 186.97265625,
+          "keypress_ms": 496.9180039988714,
+          "keypress_worst_ms": 2461.3081780007633,
+          "keypress_samples": 39
+        }
+      },
+      {
+        "app": "insomnia",
+        "run": {
+          "start_window_ms": 1524.177310999221,
+          "start_to_requests_ms": 16770.759313998497,
+          "memory_open_mb": 3015.6640625,
+          "search_first_ms": 41.853452999930596,
+          "search_ms": 638.7802089993784,
+          "big_response_ms": 660.211435999372,
+          "big_response_hidden": true,
+          "big_response_show_anyway_ms": 726.9372430000658,
+          "big_response_memory_mb": 2819.416015625,
+          "big_response_memory_added_mb": -537.7060546875,
+          "keypress_ms": 940.2927520004596,
+          "keypress_worst_ms": 940.2927520004596,
+          "keypress_samples": 1
+        }
+      },
+      {
+        "app": "insomnia",
+        "run": {
+          "start_window_ms": 1520.314913999755,
+          "start_to_requests_ms": 19136.871343000166,
+          "memory_open_mb": 3114.5458984375,
+          "search_first_ms": 25.219735000064247,
+          "search_ms": 622.957999999926,
+          "big_response_ms": 565.5249260016717,
+          "big_response_hidden": true,
+          "big_response_show_anyway_ms": 686.70838899925,
+          "big_response_memory_mb": 2974.1708984375,
+          "big_response_memory_added_mb": 135.3681640625,
+          "keypress_ms": 561.1227669996879,
+          "keypress_worst_ms": 1578.9042169999448,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia",
+        "run": {
+          "start_window_ms": 1521.6242670012434,
+          "start_to_requests_ms": 19392.338016001304,
+          "memory_open_mb": 3149.7626953125,
+          "search_first_ms": 40.34675600087212,
+          "search_ms": 637.6517329990747,
+          "big_response_ms": 605.6314249999559,
+          "big_response_hidden": true,
+          "big_response_show_anyway_ms": 769.7766849996697,
+          "big_response_memory_mb": 2949.10546875,
+          "big_response_memory_added_mb": -542.955078125,
+          "keypress_ms": 966.0943929993664,
+          "keypress_worst_ms": 966.0943929993664,
+          "keypress_samples": 1
+        }
+      },
+      {
+        "app": "insomnia",
+        "run": {
+          "start_window_ms": 1522.5812370008498,
+          "start_to_requests_ms": 21315.078117000667,
+          "memory_open_mb": 3959.6552734375,
+          "search_first_ms": 41.48879300009867,
+          "search_ms": 640.3601830006664,
+          "big_response_ms": 608.9331980001589,
+          "big_response_hidden": true,
+          "big_response_show_anyway_ms": 770.2066129986633,
+          "big_response_memory_mb": 3048.8955078125,
+          "big_response_memory_added_mb": -1116.1650390625,
+          "keypress_ms": 569.6843789992272,
+          "keypress_worst_ms": 1814.8178699993878,
+          "keypress_samples": 40
+        }
+      },
+      {
+        "app": "insomnia",
+        "long": {
+          "memory_every_100_mb": [
+            779.4599609375, 977.505859375, 1140.771484375, 1275.505859375, 1398.8310546875, 1399.6396484375
+          ],
+          "send_settled_median_ms": 348.93020799972874,
+          "sends_seen": 500,
+          "sends": 500
+        }
+      }
+    ]
+  }
+]

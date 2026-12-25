@@ -29,9 +29,10 @@ impl Render for Insomnia {
             .ac
             .as_ref()
             .is_some_and(|ac| ac.target.read(cx).focus_handle(cx).is_focused(window));
-        // A dialog opened by any path needs keys to reach the app's actions (Escape closes it), so when a
-        // dialog is open and nothing has focus, focus the root.
-        if self.modal.is_some() && window.focused(cx).is_none() {
+        // Keys reach the app's actions (shortcuts, and Escape closing a dialog) only when something in the window
+        // has focus, so when nothing has, focus the root. Without this, shortcuts did nothing after opening a
+        // collection until something in the window was clicked.
+        if window.focused(cx).is_none() {
             window.focus(&self.focus, cx);
         }
         let p = self.pal;
@@ -246,7 +247,11 @@ impl Insomnia {
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &GoDashboard, _w, cx| this.go_dashboard(cx)))
-            .on_action(|_: &Quit, _w, cx| cx.quit())
+            .on_action(cx.listener(|this, _: &Quit, _w, cx| {
+                // Typing waiting to be saved is written first.
+                this.flush_save();
+                cx.quit();
+            }))
     }
 
     /// Resize the sidebar or the request/response split while a divider is being dragged.

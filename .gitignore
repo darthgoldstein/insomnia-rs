@@ -6,3 +6,4 @@ target/
 crash-*.log
 node_modules/
 .repowise/
+__pycache__/

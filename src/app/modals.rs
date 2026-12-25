@@ -1,6 +1,9 @@
 //! Dialogs: name prompts, confirmations, text viewers and the environment editor.
 use super::*;
 
+/// Pasted text larger than this (in bytes) is imported straight away instead of being shown in the import dialog.
+const IMPORT_PREVIEW_LIMIT: usize = 512 * 1024;
+
 impl Insomnia {
     pub fn open_name_modal(&mut self, kind: NameKind, initial: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.modal_input.update(cx, |s, cx| {
@@ -90,6 +93,11 @@ impl Insomnia {
             Modal::Import => {
                 let t = self.modal_editor.read(cx).value().to_string();
                 self.import_text(&t, window, cx);
+                // Once the import has closed the dialog, empty the editor: it kept the pasted document (megabytes
+                // for a large collection), with its highlighting and memory. A failed import leaves it for fixing.
+                if self.modal.is_none() {
+                    self.modal_editor.update(cx, |s, cx| s.set_value("", window, cx));
+                }
             }
             Modal::Confirm(_, a) => self.confirm_action(a, window, cx),
             _ => self.modal = None,
@@ -297,12 +305,25 @@ impl Insomnia {
         cx.notify();
     }
 
+    /// Put pasted text in the import dialog's editor, or import it at once when it is too large to show there:
+    /// laying out and highlighting megabytes of text took seconds and hundreds of megabytes of memory.
+    pub(crate) fn paste_for_import(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if text.len() > IMPORT_PREVIEW_LIMIT {
+            self.import_text(&text, window, cx);
+        } else {
+            self.modal_editor.update(cx, |s, cx| s.set_value(text, window, cx));
+        }
+    }
+
     /// Open Quick Open (⌘P) with an empty search.
     pub(crate) fn open_quick_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.ws().is_none() {
             return;
         }
-        self.quick_input.update(cx, |s, cx| s.set_value("", window, cx));
+        self.quick_input.update(cx, |s, cx| {
+            s.set_value("", window, cx);
+            s.focus(window, cx);
+        });
         self.modal = Some(Modal::QuickOpen);
         cx.notify();
     }
