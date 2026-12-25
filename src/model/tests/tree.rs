@@ -209,3 +209,33 @@ fn the_shared_copy_of_a_collection_leaves_out_private_environments() {
     );
     assert_eq!(ws.environments.len(), 2, "the local collection keeps every environment");
 }
+
+#[test]
+fn request_order_is_the_item_list_order_and_survives_a_save() {
+    let mut ws = Workspace::new("order");
+    for id in ["a", "b", "c", "d"] {
+        request(&mut ws, id, None, &format!("https://x/{id}"));
+    }
+    // Drag "d" above "b", then "a" to the end.
+    ws.move_item("d", None, Some("b"));
+    ws.move_item("a", None, None);
+    let shown = |ws: &Workspace| -> Vec<String> {
+        ws.visible("")
+            .into_iter()
+            .map(|(i, _)| ws.items[i].id.clone())
+            .collect()
+    };
+    assert_eq!(shown(&ws), vec!["d", "b", "c", "a"]);
+
+    let dir = std::env::temp_dir().join(format!("insomnia-rs-order-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("dir");
+    let path = dir.join("data.json");
+    let mut data = Data::default();
+    data.workspaces.push(ws);
+    data.save_to(&path);
+    let LoadResult::Loaded(back) = load_from(&path) else {
+        panic!("the saved file loads");
+    };
+    assert_eq!(shown(&back.workspaces[0]), vec!["d", "b", "c", "a"]);
+    crate::test_util::remove_tree(&dir);
+}

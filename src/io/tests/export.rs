@@ -133,3 +133,20 @@ fn every_body_auth_and_protocol_round_trips() {
     );
     assert!(items.iter().any(|i| i.req().is_some_and(|r| r.proto == ReqProto::Grpc)));
 }
+
+#[test]
+fn request_order_survives_an_export_and_import() {
+    let mut w = Workspace::new("order");
+    for name in ["third", "first", "second"] {
+        w.items.push(Item {
+            id: new_id("req"),
+            parent: None,
+            name: name.into(),
+            expanded: true,
+            kind: ItemKind::Request(Box::default()),
+        });
+    }
+    let back = import(&export_workspace(&w)).expect("import");
+    let names: Vec<&str> = back[0].items.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, vec!["third", "first", "second"]);
+}
