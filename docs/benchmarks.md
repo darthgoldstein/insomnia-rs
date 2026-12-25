@@ -9,7 +9,7 @@ run is kept beside it in `bench/results/`.
 
 <!-- bench:machine:start -->
 
-Measured 2026-12-25 at commit `3950fb6` on Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores, 15.7 GB), Ubuntu 24.04.5 LTS, Linux 6.18.44-fc-v5705, rustc 1.102.0-nightly (2c3183f9c 2026-12-15). Each number is the median of 10 runs after a warm-up.
+Measured 2026-12-25 at commit `6bc8003` on Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores, 15.7 GB), Ubuntu 24.04.5 LTS, Linux 6.18.44-fc-v5705, rustc 1.102.0-nightly (2c3183f9c 2026-12-15). Each number is the median of 10 runs after a warm-up.
 
 <!-- bench:machine:end -->
 
