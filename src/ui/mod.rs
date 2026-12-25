@@ -1,5 +1,5 @@
-//! Insomnia design tokens (ported from `ui/css/main.css` and the `default` /
-//! `studio-light` plugin themes) plus the small widgets built on them.
+//! Design tokens, derived from Insomnia's `ui/css/main.css` and its `default` and `studio-light` themes
+//! (Apache-2.0, see NOTICE), plus the small widgets built on them.
 //!
 //! Insomnia sets `html { font-size: 11px }` and sizes nearly everything in rem
 //! (including Tailwind's spacing scale), so one rem = 11px and one Tailwind

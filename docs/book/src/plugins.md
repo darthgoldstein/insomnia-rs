@@ -1,4 +1,4 @@
-# Plugin specification
+# Plugins
 
 Plugins are JavaScript files that extend requests and template tags. They follow the shape of Insomnia
 plugins, but run in an embedded JavaScript engine (boa), not Node.js.
@@ -73,7 +73,7 @@ There is no Node runtime. `require()` gives a small set of modules instead, and 
 - No network access, and no filesystem access outside the read-only `fs` above.
 - A loop may run at most 2,000,000 iterations and recursion is limited to 256 frames. A plugin that exceeds
   either is stopped and the error is recorded in the plugin log.
-- There is no separate wall-clock limit; the iteration limit is what stops a runaway plugin.
+- Plugins run in a separate process. A hook or template tag that takes longer than 10 seconds is stopped.
 - A plugin that fails to load or throws does not stop the request. The error is recorded and the request
   goes ahead unchanged.
 

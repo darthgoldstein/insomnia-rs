@@ -166,7 +166,7 @@ Goal: gRPC, client certificates, Git sync and the Tools menu are complete, not p
 - [x] Mock server: mocks as their own collection type, with a dashboard card.
 - [x] Plugins: decide between embedding Node and a sandboxed `require` shim (`path`, `crypto`, read-only `fs`), then build it.
       — chose the shim: no Node runtime to ship or sandbox. `fs` reads only inside the plugins folder, and other plugin
-      files load as `./name`; see `docs/plugins.md`.
+      files load as `./name`; see `docs/book/src/plugins.md`.
 
 **Done when:** a gRPC call can use reflection and its own TLS settings, a `.p12` certificate works, Git sync can switch branches and
 show a diff, and the runner iterates over a data file.
@@ -264,20 +264,23 @@ release on purpose.
       that already has `<name>.insomnia.json` keeps using it.
 - [ ] An original logo, app icon and dashboard artwork; a default palette that is not Insomnia's purple; keep only bundled themes that
       are generic or clearly licensed.
-- [ ] Audit every file ported from Insomnia (`src/ui` tokens, view layout, icons): rewrite it, or keep it with the Apache-2.0 notice.
-      Add a `NOTICE` file and update the licence copyright holder.
+- [x] Audit every file ported from Insomnia (`src/ui` tokens, view layout, icons): rewrite it, or keep it with the Apache-2.0 notice.
+      Add a `NOTICE` file and update the licence copyright holder. — the size tokens and the theme file are kept and listed in
+      `NOTICE`; the views and widgets are this project's own Rust code; the icons are Font Awesome Free (OFL). The copyright
+      holder is "rustomnia contributors".
 - [ ] Remove "ported from Insomnia" wording, Kong-specific UI ("Local Project", inert cloud, team and sign-in affordances) and
       Insomnia-specific copy in dialogs. Describe compatibility factually.
-- [ ] Keep the compatibility layer (Insomnia v4, Postman, HAR, OpenAPI and cURL formats, the `insomnia.*` and `pm.*` script objects,
-      the plugin shape), and add a neutral `api.*` alias.
+- [x] Keep the compatibility layer (Insomnia v4, Postman, HAR, OpenAPI and cURL formats, the `insomnia.*` and `pm.*` script objects,
+      the plugin shape), and add a neutral `api.*` alias. — scripts get the same object as `insomnia`, `pm` and `api`.
 - [ ] Rewrite the README: badges and a screenshot, the motive, the AI-built disclosure near the top, Done, Partial and Not planned
       features, requirements (including disk space), run, build and test instructions, layout, compatibility, security, contributing
       and acknowledgements. A `readme-commands` CI job runs the fenced commands marked `<!-- ci -->`.
 - [ ] AI resource disclosure in `docs/ai-usage.md`: sessions, model IDs and dates, token totals, estimated cost, wall-clock and human
       hours, and a script or checklist to refresh the numbers each release. Mirror a summary in the About dialog, the release notes
       template and `CONTRIBUTING.md`.
-- [ ] User docs as an mdBook: quick start, environments and templating, the scripting API, the plugin spec, import and export
-      formats, keyboard shortcuts.
+- [x] User docs as an mdBook: quick start, environments and templating, the scripting API, the plugin spec, import and export
+      formats, keyboard shortcuts. — `docs/book/` (`mdbook build docs/book`); it replaces `docs/user-guide.md` and
+      `docs/plugins.md`. CI does not build it yet.
 
 **Done when:** `grep -ri "insomnia\|kong"` over `src/ assets/ README.md Cargo.toml .github/` only finds the compatibility code, and a
 stranger can clone, run and build the app from the README on a clean Mac.

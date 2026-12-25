@@ -1,0 +1,6 @@
+[book]
+title = "rustomnia user guide"
+language = "en"
+src = "src"
+
+[output.html]

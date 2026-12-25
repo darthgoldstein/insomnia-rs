@@ -32,10 +32,10 @@ Each job gets a new context: nothing a script defines survives into the next run
 Tested in `src/script/sandbox_tests.rs` (`the_reachable_globals_match_the_review`):
 
 - **Available:** the ECMAScript built-ins boa provides (including `eval`, `Function`, `Date`, `Math.random`,
-  `SharedArrayBuffer` and `Atomics`), the `insomnia` object (`pm` is the same object), `console` and `expect`.
+  `SharedArrayBuffer` and `Atomics`), the `insomnia` object (`pm` and `api` are the same object), `console` and `expect`.
 - **Not available:** `require`, `fetch`, `XMLHttpRequest`, `setTimeout`, `process`, `Intl` and `WebAssembly`. There
   is no file, network or process access, and no way to call into the app beyond the values handed back.
-- **Plugins** additionally get the `require` shim described in `docs/plugins.md`: `path`, `crypto`, a `Buffer`, and a
+- **Plugins** additionally get the `require` shim described in `docs/book/src/plugins.md`: `path`, `crypto`, a `Buffer`, and a
   read-only `fs` whose native half resolves every path (following symlinks) and refuses anything outside the plugins
   folder.
 

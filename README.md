@@ -103,7 +103,7 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 ⌘↵ send · ⌘N new request · ⇧⌘N new folder · ⌘L focus URL · ⌘D duplicate · ⌘P quick open · ⌘\ sidebar · ⌘, preferences · ⇧⌘D dashboard
 
 On Linux and Windows the same shortcuts use Ctrl in place of ⌘. All of them can be changed in Preferences; see
-[the user guide](docs/user-guide.md#keyboard-shortcuts).
+[the user guide](docs/book/src/keyboard.md#keyboard-shortcuts).
 
 ## Performance
 
