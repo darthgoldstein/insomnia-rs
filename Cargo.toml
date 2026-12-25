@@ -59,6 +59,9 @@ proptest = "1.12.0"
 rcgen = "0.14"
 # Builds gzip bodies for the decoding test; the same version reqwest already uses.
 flate2 = "1.1.11"
+# Headless rendering for the snapshot tests (src/view_tests/snapshots.rs): the same versions gpui already uses.
+gpui_renderer_wgpu = { version = "0.3.0", features = ["test-support"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [lints.rust]
 unsafe_code = "forbid"

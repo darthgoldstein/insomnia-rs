@@ -1,2 +1,3 @@
 # Check out text files with LF on every platform, so golden files and fixtures match byte for byte on Windows.
 * text=auto eol=lf
+*.png binary

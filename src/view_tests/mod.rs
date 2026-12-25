@@ -40,6 +40,8 @@ mod sending_paths;
 mod settings_ui;
 mod sidebar_ui;
 mod small_gaps;
+#[cfg(feature = "screenshots")]
+mod snapshots;
 mod tabs_ui;
 mod tools;
 mod tools_flows;

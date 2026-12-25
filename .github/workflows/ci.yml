@@ -248,10 +248,38 @@ jobs:
           cargo fetch --locked
           python3 scripts/unsafe-report.py | tee -a "$GITHUB_STEP_SUMMARY"
 
+  snapshots:
+    name: snapshots (headless rendering)
+    # Pinned: the reference images depend on this release's fonts-dejavu-core and Mesa (lavapipe) packages.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for gpui, lavapipe and the snapshot fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev mesa-vulkan-drivers fonts-dejavu-core
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Each debug scene is drawn with lavapipe and compared with tests/snapshots/<scene>.png.
+      - run: cargo test --locked --features screenshots --lib snapshots -- --ignored
+      - name: Upload the images that changed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapshot-diffs
+          path: /tmp/snapshot-*-actual.png
+          if-no-files-found: ignore
+
   quality:
     name: quality report
     if: always()
-    needs: [fmt, clippy, test, lint, deny, audit, coverage, secrets, docs, vet]
+    needs: [fmt, clippy, test, lint, deny, audit, coverage, secrets, docs, vet, snapshots]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
