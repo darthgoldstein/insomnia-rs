@@ -209,8 +209,8 @@ fn ruby(p: &Prepared) -> String {
         "url = URI({})\n\nhttp = Net::HTTP.new(url.host, url.port)\nhttp.use_ssl = url.scheme == 'https'\n\n",
         q(&p.url)
     );
+    // GET, and any method Net::HTTP has no class for, use Net::HTTP::Get.
     let class = match p.method.as_str() {
-        "GET" => "Get",
         "POST" => "Post",
         "PUT" => "Put",
         "PATCH" => "Patch",

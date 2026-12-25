@@ -20,3 +20,6 @@ mod importer_breadth;
 
 #[cfg(test)]
 mod upstream_fixtures;
+
+#[cfg(test)]
+mod mutants;

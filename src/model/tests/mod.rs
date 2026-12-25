@@ -65,3 +65,6 @@ mod gap;
 
 #[cfg(test)]
 mod migration;
+
+#[cfg(test)]
+mod mutants;
