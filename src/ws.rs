@@ -15,6 +15,25 @@ pub enum Dir {
     Err,
 }
 
+/// The most lines a message log keeps. Past this the oldest tenth is dropped at once, so a long-running
+/// connection holds a bounded amount of memory and the list stays quick to draw.
+pub const LOG_LIMIT: usize = 10_000;
+
+/// The line that stands in for the messages dropped from the start of a log.
+pub const LOG_TRIMMED: &str = "Older messages were removed; the log keeps the last 10,000 lines.";
+
+/// Add `entry` to a message log, dropping the oldest lines once it is longer than [`LOG_LIMIT`].
+pub fn push_capped(log: &mut Vec<(Dir, String)>, entry: (Dir, String)) {
+    log.push(entry);
+    if log.len() > LOG_LIMIT {
+        let notice = matches!(log.first(), Some((Dir::Info, m)) if m == LOG_TRIMMED);
+        log.drain(usize::from(notice)..LOG_LIMIT / 10);
+        if !notice {
+            log.insert(0, (Dir::Info, LOG_TRIMMED.to_string()));
+        }
+    }
+}
+
 /// Log writer for the connection thread. The UI reads the log on a timer while the connection is live.
 struct Sink {
     log: Arc<Mutex<Vec<(Dir, String)>>>,
@@ -22,10 +41,10 @@ struct Sink {
 
 impl Sink {
     fn push(&self, entry: (Dir, String)) {
-        self.log
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(entry);
+        push_capped(
+            &mut self.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+            entry,
+        );
     }
 }
 
@@ -328,6 +347,24 @@ mod tests {
             script(tungstenite::accept(s).unwrap());
         });
         port
+    }
+
+    #[test]
+    fn a_long_log_keeps_its_newest_lines_under_the_limit() {
+        let mut log = vec![];
+        for i in 0..LOG_LIMIT * 3 {
+            push_capped(&mut log, (Dir::In, i.to_string()));
+            assert!(log.len() <= LOG_LIMIT);
+        }
+        assert!(
+            matches!(&log[0], (Dir::Info, m) if m == LOG_TRIMMED),
+            "one notice at the top"
+        );
+        assert_eq!(log.iter().filter(|(_, m)| m == LOG_TRIMMED).count(), 1);
+        assert_eq!(
+            log.last().map(|(_, m)| m.clone()),
+            Some((LOG_LIMIT * 3 - 1).to_string())
+        );
     }
 
     fn mentions(log: &[(Dir, String)], text: &str) -> bool {

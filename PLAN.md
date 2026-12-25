@@ -224,20 +224,25 @@ architectures.
 
 Goal: "faster and lighter than Electron" is a measured, reproducible claim.
 
-- [ ] Profile startup, a 10k-request collection, a 100 MB response and a long WebSocket log; cap the WebSocket log and virtualize
-      its list.
-- [ ] Remove the last `unwrap()` panics on poisoned mutexes.
-- [ ] Benchmark harness under `bench/`, driving both apps only through public interfaces (launch, Xvfb and `xdotool`, a local test
+- [x] Profile startup, a 10k-request collection, a 100 MB response and a long WebSocket log; cap the WebSocket log and virtualize
+      its list. — import and data-file loading made two to three times faster for large collections; the log keeps 10,000
+      lines and draws only the visible ones. Findings and before/after numbers in `docs/benchmarks.md`.
+- [x] Remove the last `unwrap()` panics on poisoned mutexes. — none were left; clippy's `unwrap_used` and `expect_used` keep it
+      so.
+- [x] Benchmark harness under `bench/`, driving both apps only through public interfaces (launch, Xvfb and `xdotool`, a local test
       server). Pin both versions, use the same imported collection, run each measurement 10 times after a warm-up, and record median,
       p95 and spread with the hardware details.
-- [ ] Metrics: cold startup, idle memory and CPU, binary and install size, send latency (1, 100 and 1,000 requests), throughput,
+- [x] Metrics: cold startup, idle memory and CPU, binary and install size, send latency (1, 100 and 1,000 requests), throughput,
       large responses (10 MB, 100 MB, 1 GB), large collections (1k, 10k, 50k), keypress-to-paint latency, import and export time,
-      code generation, WebSocket and gRPC message rates, and script execution.
-- [ ] Results stored as JSON under `bench/results/`, a generated Markdown summary, and a `bench/README.md` that explains how to
+      code generation, WebSocket and gRPC message rates, and script execution. — all but the two below.
+- [ ] Keypress-to-paint latency, and Insomnia's own numbers for the engine metrics (sends, responses, imports and the
+      rest); both need a desktop with a GPU and UI automation, see "Not measured" in `docs/benchmarks.md`.
+- [x] Results stored as JSON under `bench/results/`, a generated Markdown summary, and a `bench/README.md` that explains how to
       reproduce every number.
-- [ ] A nightly `bench.yml` that runs a reduced set on Linux and fails on a regression of more than 10% in startup, idle memory or send
+- [x] A nightly `bench.yml` that runs a reduced set on Linux and fails on a regression of more than 10% in startup, idle memory or send
       latency.
-- [ ] Check Insomnia's licence and terms on publishing benchmarks before publishing any comparison.
+- [x] Check Insomnia's licence and terms on publishing benchmarks before publishing any comparison. — Insomnia is Apache-2.0,
+      and its terms of service (insomnia.rest/terms) say nothing about benchmarks or comparisons.
 
 **Done when:** `bench/` reproduces every metric on Linux, and the README's comparison table is generated from a committed results file.
 

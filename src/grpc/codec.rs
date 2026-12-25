@@ -2,9 +2,15 @@
 
 use super::*;
 
-pub(super) struct RawCodec;
-pub(super) struct RawEnc;
-pub(super) struct RawDec;
+/// Passes gRPC message bytes through untouched; public so the benchmark server can use it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RawCodec;
+/// The encoder half of [`RawCodec`].
+#[derive(Debug)]
+pub struct RawEnc;
+/// The decoder half of [`RawCodec`].
+#[derive(Debug)]
+pub struct RawDec;
 
 impl Encoder for RawEnc {
     type Item = Vec<u8>;

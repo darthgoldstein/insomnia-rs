@@ -126,6 +126,18 @@ pub(crate) fn migrate(mut v: serde_json::Value, from: u32) -> serde_json::Value 
 
 /// Parse and migrate the text of a data file.
 pub(crate) fn decode(text: &str) -> Result<Data, String> {
+    // A file in the current format is read straight into `Data`; building a JSON tree first, as a migration
+    // needs, would hold the whole file twice over.
+    #[derive(serde::Deserialize)]
+    struct Version {
+        format_version: Option<u64>,
+    }
+    let version = serde_json::from_str::<Version>(text)
+        .map_err(|e| e.to_string())?
+        .format_version;
+    if version == Some(u64::from(FORMAT_VERSION)) {
+        return serde_json::from_str(text).map_err(|e| e.to_string());
+    }
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let version = v.get("format_version").and_then(serde_json::Value::as_u64).unwrap_or(0);
     if version > u64::from(FORMAT_VERSION) {

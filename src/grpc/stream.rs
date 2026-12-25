@@ -32,7 +32,7 @@ impl Drop for GrpcStream {
 }
 
 fn push(log: &Log, d: Dir, s: impl Into<String>) {
-    log.lock().unwrap_or_else(PoisonError::into_inner).push((d, s.into()));
+    crate::ws::push_capped(&mut log.lock().unwrap_or_else(PoisonError::into_inner), (d, s.into()));
 }
 
 /// Everything the worker thread shares with the UI.

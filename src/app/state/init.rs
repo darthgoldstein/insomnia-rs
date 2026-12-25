@@ -272,8 +272,12 @@ impl Insomnia {
             ws_conns: HashMap::new(),
             ws_binary: HashSet::new(),
             ws_history: HashMap::new(),
-            log_scroll: ScrollHandle::new(),
-            log_seen: 0,
+            log_list: {
+                let list = ListState::new(0, ListAlignment::Top, px(400.));
+                list.set_follow_mode(FollowMode::Tail);
+                list
+            },
+            log_key: 0,
             grpc_streams: HashMap::new(),
             grpc_input,
             grpc_include_input,

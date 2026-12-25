@@ -79,6 +79,12 @@ flate2 = "1.1.11"
 gpui_renderer_wgpu = { version = "0.3.0", features = ["test-support"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
+# Engine benchmarks (bench/README.md). `harness = false`: bench/engine.rs has its own main.
+[[bench]]
+name = "engine"
+path = "bench/engine.rs"
+harness = false
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"

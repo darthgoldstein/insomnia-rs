@@ -13,7 +13,7 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
 pub fn import_exact(text: &str) -> Result<Vec<Workspace>, String> {
     let v = parse_any(text.trim())?;
     if v.get("resources").is_some() && v.get("__export_format").and_then(Value::as_u64).unwrap_or(4) >= 3 {
-        return import_with(&serde_json::to_string(&v).unwrap_or_default(), false);
+        return import_value(&v, false);
     }
     import_any(text)
 }
@@ -24,6 +24,12 @@ fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
         return import_curl(text);
     }
     let v: Value = serde_json::from_str(text).map_err(|e| format!("Not valid JSON: {e}"))?;
+    import_value(&v, fresh)
+}
+
+/// An Insomnia export already parsed, so a caller that has the parsed value does not parse the text again.
+/// `fresh` gives every item a new id.
+pub(crate) fn import_value(v: &Value, fresh: bool) -> Result<Vec<Workspace>, String> {
     let resources = v
         .get("resources")
         .and_then(|r| r.as_array())
@@ -45,16 +51,18 @@ fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
     }
 
     let ws_ids: Vec<String> = workspaces.iter().map(|w| w.id.clone()).collect();
+    // Each resource's parent and type by id, looked up once: walking the list for every item made a large
+    // export take time that grew with the square of its size.
+    let by_id: std::collections::HashMap<String, (String, String)> = resources
+        .iter()
+        .map(|r| (s(r, "_id"), (s(r, "parentId"), s(r, "_type"))))
+        .collect();
     let root_of = |mut pid: String| -> Option<usize> {
         for _ in 0..64 {
             if let Some(i) = ws_ids.iter().position(|w| *w == pid) {
                 return Some(i);
             }
-            let next = resources
-                .iter()
-                .find(|r| s(r, "_id") == pid)
-                .map(|r| s(r, "parentId"))?;
-            pid = next;
+            pid = by_id.get(&pid).map(|(parent, _)| parent.clone())?;
         }
         None
     };
@@ -116,9 +124,7 @@ fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
                     .get("data")
                     .map(|d| serde_json::to_string_pretty(d).unwrap_or_default())
                     .unwrap_or_else(|| "{}".into());
-                let parent_is_folder = resources
-                    .iter()
-                    .any(|x| s(x, "_id") == pid && s(x, "_type") == "request_group");
+                let parent_is_folder = by_id.get(&pid).is_some_and(|(_, ty)| ty == "request_group");
                 if is_ws_parent || s(r, "name") == "Base Environment" {
                     workspaces[wi].base_env = data;
                 } else if parent_is_folder {

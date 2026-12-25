@@ -1,7 +1,7 @@
 //! gRPC support: `.proto` files are compiled with `protox`, messages are (de)serialised to/from JSON with
 //! `prost-reflect`, and calls go through tonic using a raw-bytes codec. Unary and server-streaming calls.
 
-mod codec;
+pub mod codec;
 mod reflection;
 mod stream;
 use codec::*;

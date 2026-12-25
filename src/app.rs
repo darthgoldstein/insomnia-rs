@@ -361,10 +361,10 @@ pub struct Insomnia {
     pub ws_binary: HashSet<String>,
     /// Messages sent per WebSocket request, newest last, for the "recent" row.
     pub ws_history: HashMap<String, Vec<String>>,
-    /// Scroll position of the message log (WebSocket and gRPC call); it follows new rows while at the bottom.
-    pub log_scroll: ScrollHandle,
-    /// Rows the message log showed on its last render.
-    pub log_seen: usize,
+    /// The message log's list: only the rows in view are drawn, and it follows new rows while scrolled to the end.
+    pub log_list: ListState,
+    /// Which log the list was last laid out for (its address), so a different log starts afresh.
+    pub log_key: usize,
     /// Live client-streaming and bidirectional gRPC calls, one per request.
     pub grpc_streams: HashMap<String, crate::grpc::GrpcStream>,
     /// gRPC: `.proto` path input of the active request

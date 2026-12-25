@@ -54,63 +54,23 @@ impl Insomnia {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let p = self.pal;
-        let mut rows: Vec<AnyElement> = vec![];
-        let mut count = 0;
-        if let Some(log) = &log {
-            for (i, (d, m)) in log.lock().unwrap_or_else(PoisonError::into_inner).iter().enumerate() {
-                let (glyph, col) = match d {
-                    Dir::In => ("↓", p.accent),
-                    Dir::Out => ("↑", p.success),
-                    Dir::Info => ("•", p.muted),
-                    Dir::Err => ("!", p.danger),
-                };
-                if matches!(d, Dir::In | Dir::Out) {
-                    count += 1;
-                }
-                // A message sent on a gRPC call can be put back in the editor or sent again.
-                let actions = (clear_id == "grpc-clear" && matches!(d, Dir::Out)).then(|| {
-                    let (edit, resend) = (m.clone(), m.clone());
-                    h_flex()
-                        .flex_none()
-                        .gap(sp(1.))
-                        .child(
-                            header_button(("grpc-edit", i), "Edit", &p)
-                                .debug_selector(move || format!("grpc-edit-{i}"))
-                                .on_click(
-                                    cx.listener(move |this, _, w, cx| this.grpc_edit_message(edit.clone(), w, cx)),
-                                ),
-                        )
-                        .child(
-                            header_button(("grpc-resend", i), "Send again", &p)
-                                .debug_selector(move || format!("grpc-resend-{i}"))
-                                .on_click(cx.listener(move |this, _, w, cx| this.grpc_resend(resend.clone(), w, cx))),
-                        )
-                });
-                rows.push(
-                    h_flex()
-                        .id((clear_id, i))
-                        .px(pad_md())
-                        .py(sp(1.))
-                        .gap(sp(2.))
-                        .border_b_1()
-                        .border_color(p.hl_sm)
-                        .font_family(MONO)
-                        .text_size(fs_sm())
-                        .child(div().w(px(12.)).flex_none().text_color(col).child(glyph))
-                        .child(div().flex_1().min_w_0().child(m.clone()))
-                        .children(actions)
-                        .into_any_element(),
-                );
-            }
+        let (len, count) = log.as_ref().map_or((0, 0), |log| {
+            let log = log.lock().unwrap_or_else(PoisonError::into_inner);
+            (
+                log.len(),
+                log.iter().filter(|(d, _)| matches!(d, Dir::In | Dir::Out)).count(),
+            )
+        });
+        // Lay the list out again for another log, or when lines were cleared or trimmed from the start.
+        let key = log.as_ref().map_or(0, |l| Arc::as_ptr(l) as usize);
+        let known = self.log_list.item_count();
+        if key != self.log_key || len < known {
+            self.log_key = key;
+            self.log_list.reset(len);
+            self.log_list.set_follow_mode(FollowMode::Tail);
+        } else if len > known {
+            self.log_list.splice(known..known, len - known);
         }
-        // Follow new rows while the log is scrolled to its end; a reader who scrolled up keeps their place.
-        let handle = self.log_scroll.clone();
-        let (offset, max) = (f32::from(handle.offset().y), f32::from(handle.max_offset().y));
-        let following = -offset >= max - 2.0;
-        if rows.len() > self.log_seen && following {
-            handle.scroll_to_bottom();
-        }
-        self.log_seen = rows.len();
         let header = h_flex()
             .h(lh_sm())
             .flex_none()
@@ -130,7 +90,8 @@ impl Insomnia {
                         &p,
                     )),
             )
-            .child(
+            .child({
+                let log = log.clone();
                 header_button(clear_id, "Clear", &p)
                     .debug_selector(move || clear_id.into())
                     .on_click(cx.listener(move |_this, _, _w, cx| {
@@ -138,10 +99,10 @@ impl Insomnia {
                             log.lock().unwrap_or_else(PoisonError::into_inner).clear();
                         }
                         cx.notify();
-                    })),
-            );
-        let body: AnyElement = if rows.is_empty() {
-            v_flex()
+                    }))
+            });
+        let body: AnyElement = match log.filter(|_| len > 0) {
+            None => v_flex()
                 .size_full()
                 .items_center()
                 .justify_center()
@@ -149,15 +110,20 @@ impl Insomnia {
                 .text_color(p.muted)
                 .child(logo(&p))
                 .child(div().text_size(fs_sm()).child(empty.to_string()))
-                .into_any_element()
-        } else {
-            div()
-                .id(clear_id)
+                .into_any_element(),
+            Some(log) => {
+                let this = cx.entity().downgrade();
+                list(self.log_list.clone(), move |i, _w, _cx| {
+                    let entry = log.lock().unwrap_or_else(PoisonError::into_inner).get(i).cloned();
+                    // A line cleared between the count and the draw draws as nothing.
+                    entry.map_or_else(
+                        || div().into_any_element(),
+                        |(d, m)| log_row(p, clear_id, i, &d, m, this.clone()),
+                    )
+                })
                 .size_full()
-                .overflow_y_scroll()
-                .track_scroll(&handle)
-                .children(rows)
                 .into_any_element()
+            }
         };
         v_flex()
             .size_full()
@@ -165,4 +131,48 @@ impl Insomnia {
             .child(header)
             .child(div().flex_1().min_h_0().child(body))
     }
+}
+
+/// One line of a message log. A message sent on a gRPC call can be put back in the editor or sent again.
+fn log_row(p: Pal, clear_id: &'static str, i: usize, d: &Dir, m: String, this: WeakEntity<Insomnia>) -> AnyElement {
+    let (glyph, col) = match d {
+        Dir::In => ("↓", p.accent),
+        Dir::Out => ("↑", p.success),
+        Dir::Info => ("•", p.muted),
+        Dir::Err => ("!", p.danger),
+    };
+    let actions = (clear_id == "grpc-clear" && matches!(d, Dir::Out)).then(|| {
+        let (edit, resend) = (m.clone(), m.clone());
+        let (this2, this) = (this.clone(), this);
+        h_flex()
+            .flex_none()
+            .gap(sp(1.))
+            .child(
+                header_button(("grpc-edit", i), "Edit", &p)
+                    .debug_selector(move || format!("grpc-edit-{i}"))
+                    .on_click(move |_, w, cx| {
+                        let _ = this.update(cx, |this, cx| this.grpc_edit_message(edit.clone(), w, cx));
+                    }),
+            )
+            .child(
+                header_button(("grpc-resend", i), "Send again", &p)
+                    .debug_selector(move || format!("grpc-resend-{i}"))
+                    .on_click(move |_, w, cx| {
+                        let _ = this2.update(cx, |this, cx| this.grpc_resend(resend.clone(), w, cx));
+                    }),
+            )
+    });
+    h_flex()
+        .id((clear_id, i))
+        .px(pad_md())
+        .py(sp(1.))
+        .gap(sp(2.))
+        .border_b_1()
+        .border_color(p.hl_sm)
+        .font_family(MONO)
+        .text_size(fs_sm())
+        .child(div().w(px(12.)).flex_none().text_color(col).child(glyph))
+        .child(div().flex_1().min_w_0().child(m))
+        .children(actions)
+        .into_any_element()
 }

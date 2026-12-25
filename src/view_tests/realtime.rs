@@ -503,9 +503,8 @@ fn the_message_log_follows_new_rows_until_the_reader_scrolls_up(cx: &mut TestApp
     };
     let at_end = |window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext| {
         act(window, vcx, |app, _, _| {
-            let offset = f32::from(app.log_scroll.offset().y);
-            let max = f32::from(app.log_scroll.max_offset().y);
-            max > 0.0 && (-offset - max).abs() < 2.0
+            let last = app.log_list.item_count().saturating_sub(1);
+            app.log_list.is_following_tail() && app.log_list.item_is_below_viewport(last) == Some(false)
         })
     };
 
@@ -520,7 +519,10 @@ fn the_message_log_follows_new_rows_until_the_reader_scrolls_up(cx: &mut TestApp
     assert!(at_end(window, &mut vcx), "new rows keep the log at its end");
 
     act(window, &mut vcx, |app, _, _| {
-        app.log_scroll.set_offset(gpui::point(gpui::px(0.), gpui::px(0.)))
+        app.log_list.scroll_to(gpui::ListOffset {
+            item_ix: 0,
+            offset_in_item: gpui::px(0.),
+        })
     });
     frame(window, &mut vcx);
     add(window, &mut vcx, "after", 5);

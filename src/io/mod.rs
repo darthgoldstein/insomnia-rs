@@ -15,6 +15,7 @@ pub use data_file::*;
 pub use har::*;
 pub use insomnia::*;
 pub use legacy::postman_environment;
+use legacy::postman_environment_value;
 pub use openapi::*;
 pub use postman::*;
 
@@ -57,16 +58,17 @@ pub fn import_any(text: &str) -> Result<Vec<Workspace>, String> {
         return import(t);
     }
     let v = parse_any(t)?;
+    // The text is parsed once here; each importer below works on the parsed value.
     if let Some(upgraded) = legacy::upgrade_legacy_insomnia(&v) {
-        return import(&upgraded.to_string());
+        return import_value(&upgraded, true);
     }
-    if let Some(env) = postman_environment(t) {
+    if let Some(env) = postman_environment_value(&v) {
         let mut w = Workspace::new(&env.name);
         w.environments.push(env);
         return Ok(vec![w]);
     }
     if v.get("_type").and_then(|x| x.as_str()) == Some("export") || v.get("resources").is_some() {
-        return import(&serde_json::to_string(&v).unwrap_or_default());
+        return import_value(&v, true);
     }
     if v["info"]["schema"]
         .as_str()

@@ -101,6 +101,24 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 On Linux and Windows the same shortcuts use Ctrl in place of ⌘. All of them can be changed in Preferences; see
 [the user guide](docs/user-guide.md#keyboard-shortcuts).
 
+## Performance
+
+Measured on Linux with both apps started the same way from outside; the table is generated from
+[`bench/results/latest.json`](bench/results/latest.json). [docs/benchmarks.md](docs/benchmarks.md) has the machine,
+every measurement, what was not measured and why, and [bench/README.md](bench/README.md) says how to rerun it.
+
+<!-- bench:comparison:start -->
+
+|                                  | insomnia-rs 0.1.0 | Insomnia 13.5.0 |
+| -------------------------------- | ----------------: | --------------: |
+| Start, launch to window shown    |            567 ms |        1,524 ms |
+| Idle memory (PSS, all processes) |           161 MiB |         773 MiB |
+| Idle CPU (share of one core)     |            0.50 % |          66.6 % |
+| Processes                        |                 1 |               7 |
+| Size on disk                     |          62.9 MiB |       1,652 MiB |
+
+<!-- bench:comparison:end -->
+
 ## Project layout
 
 - `model`: the data model (workspaces, items, environments, settings), template rendering, and storage.

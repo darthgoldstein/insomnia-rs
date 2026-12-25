@@ -172,8 +172,12 @@ fn basic_auth(a: Option<&Value>) -> Option<Value> {
 
 /// A Postman environment or globals export, as an environment holding its enabled values.
 pub fn postman_environment(text: &str) -> Option<Environment> {
-    let v = parse_any(text.trim()).ok()?;
-    let scope = s(&v, "_postman_variable_scope");
+    postman_environment_value(&parse_any(text.trim()).ok()?)
+}
+
+/// [`postman_environment`] for a value already parsed.
+pub(crate) fn postman_environment_value(v: &Value) -> Option<Environment> {
+    let scope = s(v, "_postman_variable_scope");
     if scope != "environment" && scope != "globals" {
         return None;
     }
@@ -183,7 +187,7 @@ pub fn postman_environment(text: &str) -> Option<Environment> {
             data.insert(s(value, "key"), value.get("value").cloned().unwrap_or(Value::Null));
         }
     }
-    let name = match s(&v, "name") {
+    let name = match s(v, "name") {
         n if n.is_empty() && scope == "globals" => "Postman Globals".to_string(),
         n if n.is_empty() => "Postman Environment".to_string(),
         n => n,

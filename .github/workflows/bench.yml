@@ -1,0 +1,60 @@
+name: Benchmarks
+
+# A reduced benchmark set every night on Linux (bench/README.md). It fails when insomnia-rs's start time, idle memory
+# or per-request send time is more than 10% worse than the last night's result, kept in the Actions cache.
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  bench:
+    name: nightly benchmarks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for gpui, a virtual display and xdotool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libasound2-dev libvulkan-dev mesa-vulkan-drivers xvfb xdotool
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly-2026-12-16
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Last night's result
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: baseline.json
+          key: bench-baseline-${{ github.run_id }}
+          restore-keys: bench-baseline-
+      - name: Run the nightly subset
+        run: bench/run.py --quick --runs 5 --out tonight.json
+      - name: Compare with last night
+        run: |
+          if [ -f baseline.json ]; then
+            bench/check.py baseline.json tonight.json
+          else
+            echo "No earlier result to compare with; tonight's becomes the baseline."
+          fi
+      - name: Keep tonight's result as the next baseline
+        run: cp tonight.json baseline.json
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: baseline.json
+          key: bench-baseline-${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-results
+          path: tonight.json

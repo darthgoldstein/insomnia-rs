@@ -427,17 +427,17 @@ fn shortcut_hints_show_the_key_in_effect_as_the_platform_writes_it(cx: &mut Test
 fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     use super::request_view::MENU_ITEMS;
     let (window, mut vcx) = open_app(cx);
-    if crate::bootstrap::in_window_menu() {
-        click(window, &mut vcx, "hdr-menu");
-    } else {
-        // macOS has the system menu bar and no Menu button; open the same list directly.
-        assert!(vcx.debug_bounds("hdr-menu").is_none(), "no Menu button on macOS");
-        act(window, &mut vcx, |app, _, cx| {
-            let items = crate::views::app_menu(&app.data.settings.shortcuts);
-            app.open_menu(point(px(400.), px(40.)), items, 240.0, cx);
-        });
-        frame(window, &mut vcx);
-    }
+    // The Menu button is there only where there is no system menu bar (Linux and Windows).
+    assert_eq!(
+        vcx.debug_bounds("hdr-menu").is_some(),
+        crate::bootstrap::in_window_menu()
+    );
+    // Open the list the button opens; the keyboard test presses the button itself.
+    act(window, &mut vcx, |app, _, cx| {
+        let items = crate::views::app_menu(&app.data.settings.shortcuts);
+        app.open_menu(point(px(400.), px(40.)), items, 240.0, cx);
+    });
+    frame(window, &mut vcx);
     let labels: Vec<String> = act(window, &mut vcx, |app, _, _| {
         app.menu
             .as_ref()
@@ -539,16 +539,12 @@ fn a_focused_control_is_pressed_with_the_keyboard(cx: &mut TestAppContext) {
             w.dispatch_event(gpui::KeyUpEvent { keystroke: enter }.to_platform_input(), cx);
         });
     };
-    let mut pressed = false;
-    for _ in 0..30 {
-        press_enter(&mut vcx);
-        frame(window, &mut vcx);
-        if act(window, &mut vcx, |app, _, _| app.modal.is_some() || app.menu.is_some()) {
-            pressed = true;
-            break;
-        }
-        vcx.simulate_keystrokes("tab");
-        frame(window, &mut vcx);
-    }
-    assert!(pressed, "Enter on a focused control opened its menu or dialog");
+    // The first control is the title bar's Menu button (Preferences on macOS); Enter presses it.
+    act(window, &mut vcx, |app, window, cx| window.focus(&app.focus, cx));
+    vcx.simulate_keystrokes("tab");
+    frame(window, &mut vcx);
+    press_enter(&mut vcx);
+    frame(window, &mut vcx);
+    let opened = act(window, &mut vcx, |app, _, _| app.menu.is_some() || app.modal.is_some());
+    assert!(opened, "Enter on the focused control opened its menu or dialog");
 }

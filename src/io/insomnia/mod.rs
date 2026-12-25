@@ -5,6 +5,7 @@
 mod export;
 pub use export::*;
 mod import;
+pub(crate) use import::import_value;
 pub use import::*;
 
 use super::*;
