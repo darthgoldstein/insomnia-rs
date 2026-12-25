@@ -101,8 +101,9 @@ const PRELUDE: &str = r#"
   };
   const result = { error: null };
   try {
-    const f = new Function('insomnia', 'pm', 'console', 'expect', __CODE__);
-    f(insomnia, insomnia, console, expect);
+    // The same object under three names: Insomnia's and Postman's, so their scripts run unchanged, and `api`.
+    const f = new Function('insomnia', 'pm', 'api', 'console', 'expect', __CODE__);
+    f(insomnia, insomnia, insomnia, console, expect);
   } catch (e) { result.error = String((e && e.stack && !String(e.message) ? e.stack : (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e))); }
   result.request = { url: request.url, method: request.method, headers: hdrs.map((h) => [h.key, h.value]), body: request.body.raw };
   result.env = env; result.logs = logs; result.tests = tests;
@@ -267,6 +268,20 @@ mod tests {
         assert_eq!(out.request["headers"][1][0], "X");
         assert_eq!(out.env["n"], 5);
         assert_eq!(out.logs[0], "hi {\"a\":1}");
+    }
+
+    #[test]
+    fn the_script_object_answers_to_insomnia_pm_and_api() {
+        let input = json!({"request": request_json("u", "GET", &[], ""), "environment": {}});
+        let out = run(
+            "insomnia.environment.set('a', 1); pm.environment.set('b', 2); api.environment.set('c', api === pm && pm === insomnia);",
+            &input,
+        );
+        assert_eq!(out.error, None);
+        assert_eq!(
+            (out.env["a"].clone(), out.env["b"].clone(), out.env["c"].clone()),
+            (json!(1), json!(2), json!(true))
+        );
     }
 
     #[test]

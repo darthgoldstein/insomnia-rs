@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// A fresh scratch directory for one test.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-tools-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-tools-{name}-{}", std::process::id()));
     crate::test_util::remove_tree(&dir);
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
@@ -30,9 +30,9 @@ fn git_init(dir: &Path) {
 }
 
 fn set_input(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    which: fn(&Insomnia) -> &Entity<gpui_component::input::InputState>,
+    which: fn(&Rustomnia) -> &Entity<gpui_component::input::InputState>,
     text: &str,
 ) {
     let text = text.to_string();
@@ -41,15 +41,15 @@ fn set_input(
     });
 }
 
-fn git_dir_input(app: &Insomnia) -> &Entity<gpui_component::input::InputState> {
+fn git_dir_input(app: &Rustomnia) -> &Entity<gpui_component::input::InputState> {
     &app.git_inputs[0]
 }
 
-fn git_msg_input(app: &Insomnia) -> &Entity<gpui_component::input::InputState> {
+fn git_msg_input(app: &Rustomnia) -> &Entity<gpui_component::input::InputState> {
     &app.git_inputs[1]
 }
 
-fn wait_for_git(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn wait_for_git(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     let done = wait_for(window, vcx, |app| !app.git_log.starts_with("Running"));
     assert!(done, "git finishes");
 }
@@ -123,7 +123,7 @@ fn git_commit_pull_push_and_status_run_against_a_real_repository(cx: &mut TestAp
 fn git_pull_refuses_a_file_that_is_not_a_collection(cx: &mut TestAppContext) {
     let repo = scratch("garbage");
     git_init(&repo);
-    let file = format!("{}.insomnia.json", "Garbage".replace(['/', '\\'], "_"));
+    let file = format!("{}.rustomnia.json", "Garbage".replace(['/', '\\'], "_"));
     std::fs::write(repo.join(&file), "not a collection").expect("write");
     let (window, mut vcx) = open_app(cx);
     act(window, &mut vcx, |app, window, cx| {
@@ -323,7 +323,7 @@ fn diverged_collection(name: &str) -> (PathBuf, PathBuf, PathBuf, String) {
     git_must(&remote, &["init", "-q", "--bare"]);
     git_init(&repo);
     git_must(&repo, &["remote", "add", "origin", &remote.to_string_lossy()]);
-    let file = "Sync.insomnia.json".to_string();
+    let file = "Sync.rustomnia.json".to_string();
     (remote, repo, other, file)
 }
 
@@ -361,7 +361,7 @@ fn a_merge_conflict_is_reported_and_keep_mine_or_take_theirs_resolves_it(cx: &mu
     wait_for_git(window, &mut vcx);
     assert!(act(window, &mut vcx, |app, _, _| app
         .git_log
-        .contains("Merge conflicts in: Sync.insomnia.json")));
+        .contains("Merge conflicts in: Sync.rustomnia.json")));
     assert!(act(window, &mut vcx, |app, _, _| app
         .ws()
         .is_some_and(|w| w.name == "Sync")));

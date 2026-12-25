@@ -1,7 +1,7 @@
 //! WebSocket and gRPC panes: connections, messages and method selection.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn ws_live(&self, id: &str) -> bool {
         self.ws_conns
             .get(id)

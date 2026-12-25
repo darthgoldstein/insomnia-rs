@@ -134,7 +134,7 @@ pub(super) const PRELUDE: &str = r#"
       const file = name.slice(2);
       for (const f of [file, file + '.js']) if (byName[f] !== undefined) return load(f, byName[f]);
     }
-    throw new Error('require("' + m + '") is not available in insomnia-rs plugins; available: path, crypto, fs (read-only), and other plugin files as ./name');
+    throw new Error('require("' + m + '") is not available in rustomnia plugins; available: path, crypto, fs (read-only), and other plugin files as ./name');
   };
 
   const plugins = [];

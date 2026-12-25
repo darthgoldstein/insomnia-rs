@@ -7,7 +7,7 @@ use super::*;
 use crate::app::ReqTab;
 use crate::model::ReqProto;
 
-fn tab_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> ReqTab {
+fn tab_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> ReqTab {
     act(window, vcx, |app, _, _| app.req_tab)
 }
 

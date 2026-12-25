@@ -7,12 +7,12 @@ use super::*;
 use crate::app::{MenuAction, ReqTab};
 use crate::model::{BodyKind, ReqProto};
 
-fn open_body_tab(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn open_body_tab(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, _| app.req_tab = ReqTab::Body);
     frame(window, vcx);
 }
 
-fn toast_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Option<String> {
+fn toast_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Option<String> {
     act(window, vcx, |app, _, _| app.toast.clone())
 }
 
@@ -145,7 +145,7 @@ fn save_as_writes_the_chosen_file_and_copy_headers_puts_the_headers_on_the_clipb
     click(window, &mut vcx, "send");
     let res = finished_response(window, &mut vcx, &id).expect("response");
 
-    let path = std::env::temp_dir().join(format!("insomnia-save-as-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("rustomnia-save-as-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&path);
     act(window, &mut vcx, {
         let path = path.clone();
@@ -258,7 +258,7 @@ fn the_console_full_bytes_show_the_body_as_sent_and_the_response_body(cx: &mut T
 fn a_response_that_cannot_be_saved_says_why(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     new_request(window, &mut vcx, "Unsaved", ReqProto::Http);
-    let bad = std::env::temp_dir().join("insomnia-rs-no-such-dir").join("out.bin");
+    let bad = std::env::temp_dir().join("rustomnia-no-such-dir").join("out.bin");
     act(window, &mut vcx, move |app, _w, cx| {
         app.write_response_to(&bad, b"x", cx)
     });

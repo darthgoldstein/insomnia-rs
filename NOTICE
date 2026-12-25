@@ -1,0 +1,19 @@
+rustomnia
+Copyright (c) 2026 rustomnia contributors
+
+rustomnia is an independent API client. It is not affiliated with, endorsed by or sponsored by Kong Inc. or the
+Insomnia project. "Insomnia" is used here only to describe the file formats and script objects rustomnia can read.
+
+This product includes material derived from Insomnia (https://github.com/Kong/insomnia), which is licensed under
+the Apache License, Version 2.0, and is copyright Kong Inc. and the Insomnia contributors:
+
+- assets/themes.json: colour themes generated from Insomnia's plugins/themes sources.
+- src/ui/tokens.rs: sizes, spacing and colour roles derived from Insomnia's ui/css/main.css.
+- The shape of the `insomnia.*` script object and of plugins, kept so that existing scripts and plugins run.
+
+These files carry the changes made for rustomnia; the Apache License, Version 2.0 is in LICENSE-APACHE.
+
+This product bundles the Font Awesome Free solid icon font (assets/fa-solid-900.ttf), copyright Fonticons, Inc.,
+licensed under the SIL Open Font License, Version 1.1 (https://scripts.sil.org/OFL).
+
+Dependencies keep their own licences; `cargo deny check licenses` lists them.

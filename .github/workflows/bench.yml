@@ -1,6 +1,6 @@
 name: Benchmarks
 
-# A reduced benchmark set every night on Linux (bench/README.md). It fails when insomnia-rs's start time, idle memory
+# A reduced benchmark set every night on Linux (bench/README.md). It fails when rustomnia's start time, idle memory
 # or per-request send time is more than 10% worse than the last night's result, kept in the Actions cache.
 
 on:

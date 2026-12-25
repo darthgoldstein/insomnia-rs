@@ -163,7 +163,7 @@ fn focusing_a_row_description_or_a_path_parameter_is_not_an_edit(cx: &mut TestAp
     assert!(act(window, &mut vcx, |app, _, _| app.sending.is_empty()));
 }
 
-fn dispatch(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, action: impl gpui::Action) {
+fn dispatch(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, action: impl gpui::Action) {
     act(window, vcx, |app, window, cx| app.focus.focus(window, cx));
     vcx.dispatch_action(action);
     frame(window, vcx);

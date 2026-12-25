@@ -5,7 +5,7 @@ use super::inputs::focus_editor;
 use super::*;
 use crate::app::NameKind;
 
-fn confirm_name_with(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, kind: NameKind) {
+fn confirm_name_with(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, kind: NameKind) {
     act(window, vcx, move |app, window, cx| {
         app.open_name_modal(kind, "Renamed", window, cx)
     });

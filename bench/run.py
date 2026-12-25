@@ -2,7 +2,7 @@
 """Run the benchmarks and record the results.
 
     bench/run.py --insomnia /path/to/Insomnia.Core-13.5.0/insomnia      # everything, 10 runs each
-    bench/run.py --quick                                                # the nightly subset, insomnia-rs only
+    bench/run.py --quick                                                # the nightly subset, rustomnia only
 
 Writes bench/results/<date>-<os>-<arch>.json (and latest.json when --save is given), then regenerates the tables
 in docs/benchmarks.md and README.md from that file. See bench/README.md.
@@ -142,24 +142,24 @@ def main():
     args = ap.parse_args()
 
     sh(["cargo", "build", "--release", "--locked"])
-    exe = os.path.join(ROOT, "target", "release", "insomnia-rs")
+    exe = os.path.join(ROOT, "target", "release", "rustomnia")
     result = {
         "date": datetime.date.today().isoformat(),
         "commit": sh(["git", "rev-parse", "--short", "HEAD"]),
         "machine": machine(),
-        "apps": {"insomnia-rs": {"version": app_version()}},
+        "apps": {"rustomnia": {"version": app_version()}},
         "engine": {},
         "window": {},
     }
     print("engine", file=sys.stderr)
     result["engine"] = engine(QUICK_CASES if args.quick else ENGINE_CASES, args.runs)
-    print("window: insomnia-rs", file=sys.stderr)
-    result["window"]["insomnia-rs"] = gui("insomnia-rs", exe, args.runs)
+    print("window: rustomnia", file=sys.stderr)
+    result["window"]["rustomnia"] = gui("rustomnia", exe, args.runs)
     if not args.quick:
-        data = os.path.join("/tmp", "insomnia-rs-bench-10k", "data.json")
+        data = os.path.join("/tmp", "rustomnia-bench-10k", "data.json")
         sh(["cargo", "bench", "--locked", "-q", "--bench", "engine", "--", "make-data", "10000", data])
-        print("window: insomnia-rs with 10,000 requests", file=sys.stderr)
-        result["window"]["insomnia-rs-10k"] = gui("insomnia-rs", exe, args.runs, data)
+        print("window: rustomnia with 10,000 requests", file=sys.stderr)
+        result["window"]["rustomnia-10k"] = gui("rustomnia", exe, args.runs, data)
     if args.insomnia:
         print("window: Insomnia", file=sys.stderr)
         result["apps"]["insomnia"] = {"version": insomnia_version(args.insomnia)}

@@ -10,7 +10,7 @@ use gpui_component::input::Editor;
 use gpui_component::input::Input;
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(in crate::overlays) fn modal_code(&mut self, p: Pal, _code: String, cx: &mut Context<Self>) -> AnyElement {
         let mut langs = h_flex().gap_1().flex_wrap().px_3().py_2();
         for (i, name) in crate::codegen::LANGS.iter().enumerate() {

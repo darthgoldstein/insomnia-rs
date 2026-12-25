@@ -2,13 +2,13 @@
 //! stopped when its time is up instead of running on in the background.
 #![allow(clippy::panic, clippy::unwrap_used)]
 
-use insomnia_rs::sandbox::{Job, Outcome, run_in};
+use rustomnia::sandbox::{Job, Outcome, run_in};
 use serde_json::json;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 fn exe() -> &'static Path {
-    Path::new(env!("CARGO_BIN_EXE_insomnia-rs"))
+    Path::new(env!("CARGO_BIN_EXE_rustomnia"))
 }
 
 fn input() -> serde_json::Value {

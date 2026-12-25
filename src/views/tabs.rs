@@ -1,7 +1,7 @@
 //! Request tabs and the pane header above the editor.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_tab_strip(&mut self, ws: &Workspace, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = self.pal;
         let active = ws.active_request.clone();
@@ -163,7 +163,7 @@ impl Insomnia {
                             .cursor_pointer()
                             .rounded(px(1.4))
                             .hover(move |s| s.bg(p.hl_xs))
-                            .child(crumb("Local".into(), false))
+                            .child(crumb("Collections".into(), false))
                             .pressable("Back to the dashboard", &p)
                             .on_click(cx.listener(|this, _, _w, cx| this.go_dashboard(cx))),
                     )

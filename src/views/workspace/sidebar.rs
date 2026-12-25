@@ -4,7 +4,7 @@ use super::*;
 use std::ops::Range;
 use std::rc::Rc;
 
-impl Insomnia {
+impl Rustomnia {
     // ===================================================================
     // Project navigation sidebar
     // ===================================================================

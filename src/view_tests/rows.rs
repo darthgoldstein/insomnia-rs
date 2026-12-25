@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::{KvKind, ReqTab};
 
-pub(super) fn new_http(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str) {
+pub(super) fn new_http(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, name: &str) {
     act(window, vcx, |app, window, cx| {
         let none = app.ws().is_none();
         none.then(|| app.create_workspace("Rows", window, cx));
@@ -14,7 +14,7 @@ pub(super) fn new_http(window: WindowHandle<Insomnia>, vcx: &mut VisualTestConte
     frame(window, vcx);
 }
 
-fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
+fn set_url(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, url: &str) {
     let url = url.to_string();
     act(window, vcx, move |app, window, cx| {
         app.url.update(cx, |s, cx| s.set_value(url, window, cx));
@@ -22,7 +22,7 @@ fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &st
     frame(window, vcx);
 }
 
-fn with_row_name(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, kind: KvKind, idx: usize, text: &str) {
+fn with_row_name(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, kind: KvKind, idx: usize, text: &str) {
     let text = text.to_string();
     act(window, vcx, move |app, window, cx| {
         let row = app.rows(kind)[idx].clone();
@@ -64,7 +64,7 @@ fn the_blank_row_is_promoted_only_when_it_has_text(cx: &mut TestAppContext) {
 
     // Fill one side of a table's blank row (0 = params, 1 = headers, 2 = form) with text.
     let fill = |table: usize, side: usize| {
-        move |app: &mut Insomnia, window: &mut gpui::Window, cx: &mut gpui::Context<Insomnia>| {
+        move |app: &mut Rustomnia, window: &mut gpui::Window, cx: &mut gpui::Context<Rustomnia>| {
             let b = app.blanks[table].clone();
             let e = if side == 0 { b.name } else { b.value };
             e.update(cx, |s, cx| s.set_value("from-blank".to_string(), window, cx));
@@ -254,7 +254,7 @@ fn query_strings_move_from_the_url_into_the_params_table(cx: &mut TestAppContext
     assert_eq!(names, vec!["a", "b", "c"]);
 }
 
-pub(super) fn env_with_host(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+pub(super) fn env_with_host(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, _| {
         app.ws_mut().expect("workspace").base_env = "{\"host\": \"api.test\", \"nested\": {\"deep\": 1}}".into();
     });

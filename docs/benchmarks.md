@@ -1,6 +1,6 @@
 # Performance and benchmarks
 
-What was measured, on what, the numbers, how insomnia-rs compares with Insomnia, and what changed after profiling.
+What was measured, on what, the numbers, how rustomnia compares with Insomnia, and what changed after profiling.
 [`bench/README.md`](../bench/README.md) says how to rerun every number. The tables between the `bench:` markers
 are generated from [`bench/results/latest.json`](../bench/results/latest.json) by `bench/summary.py`; every earlier
 run is kept beside it in `bench/results/`.
@@ -14,55 +14,55 @@ Measured 2026-12-25 at commit `6bc8003` on Intel(R) Xeon(R) Processor @ 2.10GHz 
 <!-- bench:machine:end -->
 
 Both apps ran on a virtual X display (`Xvfb`) and drew with a software renderer, because the machine has no GPU:
-insomnia-rs through Mesa's lavapipe, Insomnia through Chromium's SwiftShader, which it ships. Start times and idle
+rustomnia through Mesa's lavapipe, Insomnia through Chromium's SwiftShader, which it ships. Start times and idle
 CPU on a desktop with a GPU will be lower for both.
 
-## insomnia-rs and Insomnia
+## rustomnia and Insomnia
 
 The same measurement, made the same way from outside each app (see bench/README.md): an empty profile, launch to
 window shown, then memory and CPU while idle.
 
 <!-- bench:comparison:start -->
 
-|                                  | insomnia-rs 0.1.0 | Insomnia 13.5.0 |
-| -------------------------------- | ----------------: | --------------: |
-| Start, launch to window shown    |            567 ms |        1,524 ms |
-| Idle memory (PSS, all processes) |           161 MiB |         773 MiB |
-| Idle CPU (share of one core)     |            0.50 % |          66.6 % |
-| Processes                        |                 1 |               7 |
-| Size on disk                     |          62.9 MiB |       1,652 MiB |
+|                                  | rustomnia 0.1.0 | Insomnia 13.5.0 |
+| -------------------------------- | --------------: | --------------: |
+| Start, launch to window shown    |          567 ms |        1,524 ms |
+| Idle memory (PSS, all processes) |         161 MiB |         773 MiB |
+| Idle CPU (share of one core)     |          0.50 % |          66.6 % |
+| Processes                        |               1 |               7 |
+| Size on disk                     |        62.9 MiB |       1,652 MiB |
 
 <!-- bench:comparison:end -->
 
 Insomnia is version 13.5.0 for Linux, the release this project tracks in `upstream.lock`, downloaded from its GitHub
 release (`Insomnia.Core-13.5.0.tar.gz`, SHA-256 `c6817a17…ca6395`). Its update check and telemetry could not reach the
-network during the runs, as with insomnia-rs. Insomnia's idle CPU may include retries of those calls and redraws in
+network during the runs, as with rustomnia. Insomnia's idle CPU may include retries of those calls and redraws in
 SwiftShader; the benchmark does not tell the two apart.
 
 ## Window runs in detail
 
 <!-- bench:window:start -->
 
-| Run                          | Metric                           |   Median |      p95 | Spread |
-| ---------------------------- | -------------------------------- | -------: | -------: | -----: |
-| insomnia-rs, empty           | Start, launch to window shown    |   567 ms |   568 ms |     9% |
-| insomnia-rs, empty           | Idle memory (PSS, all processes) |  161 MiB |  162 MiB |     0% |
-| insomnia-rs, empty           | Idle CPU (share of one core)     |   0.50 % |   0.70 % |    40% |
-| insomnia-rs, empty           | Processes                        |        1 |        1 |     0% |
-| insomnia-rs, 10,000 requests | Start, launch to window shown    |   518 ms |   568 ms |    10% |
-| insomnia-rs, 10,000 requests | Idle memory (PSS, all processes) |  198 MiB |  199 MiB |     1% |
-| insomnia-rs, 10,000 requests | Idle CPU (share of one core)     |   0.60 % |   0.70 % |    50% |
-| insomnia-rs, 10,000 requests | Processes                        |        1 |        1 |     0% |
-| Insomnia, empty              | Start, launch to window shown    | 1,524 ms | 1,526 ms |     0% |
-| Insomnia, empty              | Idle memory (PSS, all processes) |  773 MiB |  778 MiB |     1% |
-| Insomnia, empty              | Idle CPU (share of one core)     |   66.6 % |    102 % |    67% |
-| Insomnia, empty              | Processes                        |        7 |        7 |     0% |
+| Run                        | Metric                           |   Median |      p95 | Spread |
+| -------------------------- | -------------------------------- | -------: | -------: | -----: |
+| rustomnia, empty           | Start, launch to window shown    |   567 ms |   568 ms |     9% |
+| rustomnia, empty           | Idle memory (PSS, all processes) |  161 MiB |  162 MiB |     0% |
+| rustomnia, empty           | Idle CPU (share of one core)     |   0.50 % |   0.70 % |    40% |
+| rustomnia, empty           | Processes                        |        1 |        1 |     0% |
+| rustomnia, 10,000 requests | Start, launch to window shown    |   518 ms |   568 ms |    10% |
+| rustomnia, 10,000 requests | Idle memory (PSS, all processes) |  198 MiB |  199 MiB |     1% |
+| rustomnia, 10,000 requests | Idle CPU (share of one core)     |   0.60 % |   0.70 % |    50% |
+| rustomnia, 10,000 requests | Processes                        |        1 |        1 |     0% |
+| Insomnia, empty            | Start, launch to window shown    | 1,524 ms | 1,526 ms |     0% |
+| Insomnia, empty            | Idle memory (PSS, all processes) |  773 MiB |  778 MiB |     1% |
+| Insomnia, empty            | Idle CPU (share of one core)     |   66.6 % |    102 % |    67% |
+| Insomnia, empty            | Processes                        |        7 |        7 |     0% |
 
 <!-- bench:window:end -->
 
 ## Engine
 
-The work behind the window, measured in insomnia-rs only (see "Not measured" for why Insomnia is not in this table).
+The work behind the window, measured in rustomnia only (see "Not measured" for why Insomnia is not in this table).
 All servers run on the same machine, so network time is close to zero and the numbers show the app's own cost.
 
 <!-- bench:engine:start -->
@@ -105,48 +105,48 @@ table is printed by `bench/compare_summary.py`.
 
 <!-- bench:jobs:start -->
 
-| Job                                                        | insomnia-rs before the fixes | insomnia-rs | Insomnia 13.5.0 |
-| ---------------------------------------------------------- | ---------------------------: | ----------: | --------------: |
-| Import 1,000 requests                                      |                       217 ms |      513 ms |          2.50 s |
-| Import 10,000 requests (one run)                           |                       4.33 s |      324 ms |        21.7 min |
-| Memory just after importing 10,000                         |                    1,127 MiB |     226 MiB |       3,187 MiB |
-| Start with 10,000 requests, launch to requests shown       |                       2.11 s |      584 ms |          19.1 s |
-| Memory with the 10,000 requests shown                      |                      725 MiB |     200 MiB |       3,115 MiB |
-| Search the 10,000 by name, last key to first screen update |                 not measured |     24.1 ms |         40.3 ms |
-| Search, last key to screen still                           |                       8.55 s |      413 ms |          638 ms |
-| Receive a 50 MB JSON response, Ctrl+Enter to screen still  |                       9.50 s |      2.97 s |          609 ms |
-| Memory after that response                                 |                      905 MiB |     378 MiB |       2,974 MiB |
-| Typing in the URL bar, key to screen (median)              |                       782 ms |     17.2 ms |          570 ms |
-| Typing in the URL bar, slowest key                         |                       2.99 s |     22.5 ms |          1.58 s |
-| Send a small request, key to response shown                |                      27.0 ms |     26.9 ms |          349 ms |
-| Memory before 500 sends                                    |                      179 MiB |     173 MiB |         779 MiB |
-| Memory after 500 sends                                     |                      182 MiB |     177 MiB |       1,400 MiB |
+| Job                                                        | rustomnia before the fixes | rustomnia | Insomnia 13.5.0 |
+| ---------------------------------------------------------- | -------------------------: | --------: | --------------: |
+| Import 1,000 requests                                      |                     217 ms |    513 ms |          2.50 s |
+| Import 10,000 requests (one run)                           |                     4.33 s |    324 ms |        21.7 min |
+| Memory just after importing 10,000                         |                  1,127 MiB |   226 MiB |       3,187 MiB |
+| Start with 10,000 requests, launch to requests shown       |                     2.11 s |    584 ms |          19.1 s |
+| Memory with the 10,000 requests shown                      |                    725 MiB |   200 MiB |       3,115 MiB |
+| Search the 10,000 by name, last key to first screen update |               not measured |   24.1 ms |         40.3 ms |
+| Search, last key to screen still                           |                     8.55 s |    413 ms |          638 ms |
+| Receive a 50 MB JSON response, Ctrl+Enter to screen still  |                     9.50 s |    2.97 s |          609 ms |
+| Memory after that response                                 |                    905 MiB |   378 MiB |       2,974 MiB |
+| Typing in the URL bar, key to screen (median)              |                     782 ms |   17.2 ms |          570 ms |
+| Typing in the URL bar, slowest key                         |                     2.99 s |   22.5 ms |          1.58 s |
+| Send a small request, key to response shown                |                    27.0 ms |   26.9 ms |          349 ms |
+| Memory before 500 sends                                    |                    179 MiB |   173 MiB |         779 MiB |
+| Memory after 500 sends                                     |                    182 MiB |   177 MiB |       1,400 MiB |
 
 <!-- bench:jobs:end -->
 
 What each row means, and where the two apps differ in what they do:
 
-- **Import:** insomnia-rs takes the export pasted into its import dialog; Insomnia takes it from a local URL in its
-  "Import URL" form. For insomnia-rs the time covers both the paste and the import. In the build before the fixes it
+- **Import:** rustomnia takes the export pasted into its import dialog; Insomnia takes it from a local URL in its
+  "Import URL" form. For rustomnia the time covers both the paste and the import. In the build before the fixes it
   covers only the Import button: pasting 2.7 MB into the dialog first took another 4 s. Insomnia adds requests one at
   a time and the time is read from its database file, which it writes about every 2.5 s, so its 1,000-request time
   is only good to about 2.5 s (the five runs gave 2.5 to 5 s). Its 10,000-request import slowed down as it went: about 13 requests a second over the first 5 minutes, about 4 over the last 8.
-- **Start:** Insomnia reopens the last collection by itself. insomnia-rs opens on its collection list, so its time
+- **Start:** Insomnia reopens the last collection by itself. rustomnia opens on its collection list, so its time
   includes one click to open the collection (66 ms of the 584 ms).
-- **Search:** Quick Open (Ctrl+P), "Request 9999" typed, and the time after the last key. insomnia-rs draws the
+- **Search:** Quick Open (Ctrl+P), "Request 9999" typed, and the time after the last key. rustomnia draws the
   matches in the same frame as the letter, so the first update is the result; in three of its five runs a second
   update came about 0.4 s later, which the harness could not tell apart from the text cursor starting to blink again.
   Insomnia's screen kept changing until about 0.64 s after the key in every run. In the build before the fixes each
   frame took about 0.7 s, so the blinking cursor kept the screen busy and the "screen still" times (0.7 to 9.4 s)
   are not reliable.
-- **Big response:** a 50 MB JSON array. insomnia-rs receives it in about 40 ms and spends the rest formatting and
+- **Big response:** a 50 MB JSON array. rustomnia receives it in about 40 ms and spends the rest formatting and
   showing the whole body. Insomnia hides any body over 5 MB "for performance reasons" and shows a notice with a
   "Show Anyway" button, so its 0.6 s is the time to that notice. After "Show Anyway", its body took 5 s and 13 s to
   appear in two tries, and its memory reached about 4.9 GiB. Insomnia's memory moves by hundreds of megabytes at a time as
   its JavaScript engine frees memory, so the memory a response adds is not given for it.
 - **Typing:** 20 letters and 20 backspaces at the end of a request's URL. In two of Insomnia's five runs, all but one
   key drew nothing within 3 s; the medians of its other three runs were 497 to 570 ms.
-- **Long session:** one small request sent 500 times with Ctrl+Enter. insomnia-rs stayed within 4 MiB; Insomnia grew by 120 to 200 MiB per 100 sends for the first 400, then held at about 1.4 GiB.
+- **Long session:** one small request sent 500 times with Ctrl+Enter. rustomnia stayed within 4 MiB; Insomnia grew by 120 to 200 MiB per 100 sends for the first 400, then held at about 1.4 GiB.
 
 ## What changed after profiling
 
@@ -186,7 +186,7 @@ lints, which CI runs with warnings as errors, keep it that way outside tests.
   on the collection list, so a 10,000-request collection does not make it slower; opening that collection takes
   66 ms more.
 - **Showing a 50 MB response:** about 3 s, nearly all of it formatting and laying out the whole body. Insomnia
-  avoids this by hiding large bodies; insomnia-rs shows them, and the time is left as it is for now.
+  avoids this by hiding large bodies; rustomnia shows them, and the time is left as it is for now.
 - **Memory with a large collection:** a 10,000-request collection adds about 37 MiB to the idle window (see "Window
   runs in detail"), which is the requests as the app keeps them in memory, with every field.
 - **Large responses:** a body above the in-memory limit is written to a temporary file as it arrives, so receiving

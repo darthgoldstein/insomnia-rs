@@ -20,7 +20,7 @@ mod workspace;
 use chrome::{header_button, logo, shortcut_row};
 pub use menus::{app_menu, create_menu, item_menu, new_request_items, ws_menu};
 
-impl Render for Insomnia {
+impl Render for Rustomnia {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Interface zoom: gpui sizes every rem-based length from the window's rem size.
         window.set_rem_size(px(16.0 * self.data.settings.ui_scale.clamp(0.7, 2.0)));
@@ -48,7 +48,7 @@ impl Render for Insomnia {
             .bg(p.bg)
             .text_color(p.text)
             .text_size(rem(1.0))
-            .key_context("InsomniaApp")
+            .key_context("App")
             .track_focus(&self.focus);
         self.bind_root_actions(root, cx)
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, window, cx| this.drag_to(ev, window, cx)))
@@ -105,7 +105,7 @@ fn brand(p: Pal) -> impl IntoElement {
                 .items_center()
                 .text_size(fs_sm())
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Local"),
+                .child("rustomnia"),
         )
 }
 
@@ -125,7 +125,7 @@ fn toast_view(p: Pal, msg: String) -> impl IntoElement {
     )
 }
 
-impl Insomnia {
+impl Rustomnia {
     fn title_bar(&mut self, p: Pal, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         h_flex()
             .h(px(45.))
@@ -200,7 +200,7 @@ impl Insomnia {
                     .px(pad_md())
                     .text_size(fs_xs())
                     .cursor_pointer()
-                    .child(format!("insomnia-rs v{}", env!("CARGO_PKG_VERSION")))
+                    .child(format!("rustomnia v{}", env!("CARGO_PKG_VERSION")))
                     .pressable(t("chrome.about"), &p)
                     .on_click(cx.listener(|this, _, _w, cx| {
                         this.modal = Some(Modal::About);

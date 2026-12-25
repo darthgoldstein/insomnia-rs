@@ -4,7 +4,7 @@ use super::*;
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("insomnia-secrets-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("rustomnia-secrets-{name}-{}", std::process::id()));
     crate::test_util::remove_tree(&d);
     std::fs::create_dir_all(&d).unwrap();
     d.join("data.json")
@@ -351,7 +351,7 @@ fn proxy_passwords_are_found_in_the_address() {
 #[test]
 fn the_system_store_reports_a_missing_service_as_an_error_not_a_crash() {
     // Whatever the machine offers, a read either answers or fails with a message.
-    match System.get("insomnia-rs-test-entry-that-does-not-exist") {
+    match System.get("rustomnia-test-entry-that-does-not-exist") {
         Ok(v) => assert!(v.is_none()),
         Err(e) => assert!(!e.is_empty()),
     }

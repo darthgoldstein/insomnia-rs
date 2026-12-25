@@ -1,7 +1,7 @@
 //! Response body tabs: the preview editor and the header, cookie and console lists.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     /// Preview tab: image or highlighted body, with the mode menu and body filter.
     pub(super) fn preview_view(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> AnyElement {
         let mode = if self.resp_raw { "Raw Data" } else { "Preview" };
@@ -78,7 +78,7 @@ impl Insomnia {
     }
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// The PDF preview: the pages once they are drawn, with the save button kept for a file the app cannot draw.
     fn pdf_view(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> AnyElement {
         let key = (res.at, res.size, res.url.clone());
@@ -338,7 +338,7 @@ pub(super) fn timeline_view(p: Pal, res: &Response, full: bool) -> AnyElement {
         .into_any_element()
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// Console tab: the full-bytes switch above the timeline.
     pub(super) fn console_view(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> AnyElement {
         let full = self.console_full;

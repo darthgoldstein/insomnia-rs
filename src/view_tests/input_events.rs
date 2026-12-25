@@ -74,7 +74,7 @@ fn a_light_theme_saved_in_the_settings_is_used_at_startup(cx: &mut TestAppContex
         app.data.settings.theme = "studio-light".into();
         app.data.save();
     });
-    let second = cx.add_window(Insomnia::new);
+    let second = cx.add_window(Rustomnia::new);
     let dark = second.update(cx, |app, _, _| app.pal.dark).expect("window");
     assert!(!dark, "the saved light theme is used at startup");
 }

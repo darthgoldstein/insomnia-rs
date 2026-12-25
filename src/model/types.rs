@@ -464,7 +464,7 @@ impl Default for Settings {
             sidebar_width: 280.0,
             pane_ratio: 0.5,
             ui_scale: 1.0,
-            user_agent: format!("insomnia-rs/{}", env!("CARGO_PKG_VERSION")),
+            user_agent: format!("rustomnia/{}", env!("CARGO_PKG_VERSION")),
             editor_font_size: 11,
             editor_tab_size: 2,
             editor_wrap: true,
@@ -540,7 +540,7 @@ impl Data {
     pub fn save(&self) {
         // the offscreen screenshot hook must never touch the user's real data
         #[cfg(feature = "screenshots")]
-        if std::env::var_os("INSOMNIA_SHOT").is_some() {
+        if std::env::var_os("RUSTOMNIA_SHOT").is_some() {
             return;
         }
         self.save_to(&data_path());

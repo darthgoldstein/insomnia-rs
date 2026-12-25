@@ -3884,53 +3884,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "insomnia-rs"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "boa_engine",
- "bytes",
- "dirs 7.0.0",
- "flate2",
- "futures",
- "gpui",
- "gpui-component",
- "gpui_platform",
- "gpui_renderer_wgpu",
- "hayro",
- "hmac",
- "http",
- "hyper-util",
- "image",
- "keyring",
- "lsp-types",
- "md-5",
- "p12-keystore",
- "pkcs8",
- "proptest",
- "prost",
- "prost-reflect",
- "protox",
- "rcgen",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha1",
- "sha2",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tonic",
- "tonic-reflection",
- "tower",
- "tungstenite",
- "uuid",
- "webpki-roots 0.26.11",
-]
-
-[[package]]
 name = "interpolate_name"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6853,6 +6806,53 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "rustomnia"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "boa_engine",
+ "bytes",
+ "dirs 7.0.0",
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui-component",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "hayro",
+ "hmac",
+ "http",
+ "hyper-util",
+ "image",
+ "keyring",
+ "lsp-types",
+ "md-5",
+ "p12-keystore",
+ "pkcs8",
+ "proptest",
+ "prost",
+ "prost-reflect",
+ "protox",
+ "rcgen",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha1",
+ "sha2",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tonic",
+ "tonic-reflection",
+ "tower",
+ "tungstenite",
+ "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]

@@ -7,7 +7,7 @@ use gpui::*;
 use gpui_component::input::Input;
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(in crate::overlays) fn modal_git(&mut self, p: Pal, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let btn = |id: &'static str, label: &'static str, op: &'static str, cx: &mut Context<Self>| {
             outline_button(id, label, &p)
@@ -72,7 +72,7 @@ impl Insomnia {
             }
             _ => div()
                 .child(if self.git_log.is_empty() {
-                    "Collections are stored as <name>.insomnia.json in the repository.".to_string()
+                    "Collections are stored as <name>.rustomnia.json in the repository.".to_string()
                 } else {
                     self.git_log.clone()
                 })

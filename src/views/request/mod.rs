@@ -7,7 +7,7 @@ mod tabs;
 use super::*;
 use crate::strings::t;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_request_pane(
         &mut self,
         window: &mut Window,
@@ -533,7 +533,7 @@ fn empty_request_pane(p: Pal, keys: &std::collections::BTreeMap<String, String>)
 }
 
 /// A warning under the URL bar while the request skips certificate checks, with a button that turns them back on.
-fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>) -> Option<AnyElement> {
+fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Rustomnia>) -> Option<AnyElement> {
     if req.verify_tls {
         return None;
     }
@@ -565,7 +565,7 @@ fn tls_off_line(p: Pal, req: &RequestData, id: &str, cx: &mut Context<Insomnia>)
 
 /// The suggestion list under the field it completes. It is drawn after everything else, so it sits above the request
 /// tabs and the panes below.
-pub(crate) fn ac_popup(p: Pal, ac: &Autocomplete, cx: &mut Context<Insomnia>) -> AnyElement {
+pub(crate) fn ac_popup(p: Pal, ac: &Autocomplete, cx: &mut Context<Rustomnia>) -> AnyElement {
     let mut list = v_flex().py(sp(1.));
     for (i, name) in ac.items.iter().enumerate() {
         let sel = i == ac.sel;

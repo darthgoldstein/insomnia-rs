@@ -8,7 +8,7 @@ use gpui::*;
 use gpui_component::input::Editor;
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(crate) fn render_env_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = self.pal;
         let Some(ws) = self.ws().cloned() else {

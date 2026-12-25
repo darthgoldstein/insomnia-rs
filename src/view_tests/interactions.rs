@@ -243,7 +243,7 @@ fn environment_manager_creates_renames_and_edits_an_environment(cx: &mut TestApp
 }
 
 /// Id of the item named `name` in the active workspace.
-fn item_id(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &'static str) -> String {
+fn item_id(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, name: &'static str) -> String {
     act(window, vcx, |app, _, _| {
         app.ws()
             .and_then(|w| w.items.iter().find(|i| i.name == name).map(|i| i.id.clone()))
@@ -253,7 +253,7 @@ fn item_id(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &'
 
 /// Parent id (None at the root) and position in the item list of the named item.
 fn placement(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     name: &'static str,
 ) -> (Option<String>, usize) {
@@ -398,7 +398,7 @@ const ROW_SELECTORS: [&str; 12] = [
 
 /// Centre of the sidebar row showing the named item, from the last rendered frame.
 fn row_centre(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     name: &'static str,
 ) -> gpui::Point<gpui::Pixels> {
@@ -450,7 +450,7 @@ fn dragging_a_request_with_the_pointer_onto_a_folder_row_moves_it(cx: &mut TestA
 }
 
 /// Names of the sidebar rows the current filter leaves visible, in order.
-fn visible_names(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Vec<String> {
+fn visible_names(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Vec<String> {
     act(window, vcx, |app, _, cx| {
         let filter = app.filter.read(cx).value().to_string();
         let w = app.ws().expect("workspace");

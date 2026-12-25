@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tab_query(&mut self, p: Pal, req: &RequestData, cx: &mut Context<Self>) -> AnyElement {
         let env = self.env_value();
         let preview = crate::http::build_url(req, &env);

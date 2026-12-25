@@ -3,7 +3,7 @@
 
     bench/check.py <baseline.json> <current.json>
 
-Compares the medians of the metrics the nightly run watches: insomnia-rs's start time and idle memory, and the
+Compares the medians of the metrics the nightly run watches: rustomnia's start time and idle memory, and the
 per-request time of 100 sends in a row. Lower is better for all three. Exits 1 and names each regression.
 """
 
@@ -12,8 +12,8 @@ import sys
 
 LIMIT = 1.10
 WATCHED = [
-    ("window", "insomnia-rs", "start_ms"),
-    ("window", "insomnia-rs", "idle_memory_mb"),
+    ("window", "rustomnia", "start_ms"),
+    ("window", "rustomnia", "idle_memory_mb"),
     ("engine", "send_100", "per_request_ms"),
 ]
 

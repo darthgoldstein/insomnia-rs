@@ -9,9 +9,9 @@ use gpui_component::input::EditorState;
 
 /// Put text into one of the dialog's editors.
 fn fill(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    pick: fn(&Insomnia) -> Entity<EditorState>,
+    pick: fn(&Rustomnia) -> Entity<EditorState>,
     text: &str,
 ) {
     let text = text.to_string();

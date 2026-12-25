@@ -1,4 +1,4 @@
-//! Git sync for one collection: the collection is stored as `<repo>/<name>.insomnia.json` and moved with the
+//! Git sync for one collection: the collection is stored as `<repo>/<name>.rustomnia.json` and moved with the
 //! system `git`. Every operation runs without prompts, so git never waits for a password nobody can type; a
 //! login saved with [`Op::SaveLogin`] goes to git's credential helper, which on each platform is the system
 //! keychain unless the repository already names a helper of its own.
@@ -75,9 +75,17 @@ pub struct Repo<'a> {
     pub keychain: Option<String>,
 }
 
-/// The file a collection is stored in.
-pub fn file_name(w: &Workspace) -> String {
-    format!("{}.insomnia.json", w.name.replace(['/', '\\', ':'], "_"))
+/// The file a collection is stored in, in the repository at `dir`. A repository that builds before the rename
+/// synced keeps its `<name>.insomnia.json` file.
+pub fn file_name(dir: &Path, w: &Workspace) -> String {
+    let name = w.name.replace(['/', '\\', ':'], "_");
+    let old = format!("{name}.insomnia.json");
+    let new = format!("{name}.rustomnia.json");
+    if !dir.join(&new).exists() && dir.join(&old).exists() {
+        old
+    } else {
+        new
+    }
 }
 
 /// Never ask on a terminal; fail instead, so the app can say what is missing.
@@ -410,7 +418,7 @@ impl Repo<'_> {
     /// A unified diff of two texts, by git so it reads like every other diff.
     fn text_diff(&self, before: &str, after: &str) -> String {
         let stem = format!(
-            "insomnia-diff-{}-{}",
+            "rustomnia-diff-{}-{}",
             std::process::id(),
             DIFF_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );

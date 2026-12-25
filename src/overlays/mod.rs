@@ -11,7 +11,7 @@ use gpui::prelude::*;
 use gpui::*;
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn modal_shell(
         &self,
         title: &str,

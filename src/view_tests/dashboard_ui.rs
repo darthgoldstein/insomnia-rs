@@ -4,14 +4,14 @@ use super::request_view::click_menu;
 use super::*;
 use crate::app::NameKind;
 
-fn right_click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
+fn right_click(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
     let at = vcx.debug_bounds(selector).expect("card is drawn").center();
     vcx.simulate_mouse_down(at, gpui::MouseButton::Right, gpui::Modifiers::default());
     vcx.simulate_mouse_up(at, gpui::MouseButton::Right, gpui::Modifiers::default());
     frame(window, vcx);
 }
 
-fn workspace_names(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Vec<String> {
+fn workspace_names(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Vec<String> {
     act(window, vcx, |app, _, _| {
         app.data.workspaces.iter().map(|w| w.name.clone()).collect()
     })

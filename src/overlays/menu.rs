@@ -6,7 +6,7 @@ use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn render_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = self.pal;
         let m = self.menu.as_ref()?;

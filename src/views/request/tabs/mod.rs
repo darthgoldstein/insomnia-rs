@@ -8,7 +8,7 @@ mod scripts;
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn request_tabs(
         &mut self,
         p: Pal,

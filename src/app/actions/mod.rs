@@ -7,7 +7,7 @@ mod tools;
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn open_menu(&mut self, pos: Point<Pixels>, items: Vec<MenuItemDef>, min_width: f32, cx: &mut Context<Self>) {
         self.menu = Some(MenuState { pos, items, min_width });
         cx.notify();

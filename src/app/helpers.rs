@@ -180,7 +180,7 @@ pub(super) fn seed_data(mut data: Data) -> Data {
         method: "POST".into(),
         url: "{{ _.base_url }}/post".into(),
         body_kind: BodyKind::Json,
-        body_text: "{\n  \"name\": \"insomnia-rs\"\n}".into(),
+        body_text: "{\n  \"name\": \"rustomnia\"\n}".into(),
         ..Default::default()
     };
     w.items.push(Item {

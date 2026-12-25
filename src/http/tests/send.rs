@@ -154,7 +154,7 @@ fn cookies_are_not_sent_when_disabled() {
 
 #[test]
 fn request_bodies_are_sent_in_each_form() {
-    let dir = std::env::temp_dir().join(format!("insomnia-rs-send-{}", new_id("t")));
+    let dir = std::env::temp_dir().join(format!("rustomnia-send-{}", new_id("t")));
     std::fs::create_dir_all(&dir).expect("dir");
     let file = dir.join("upload.txt");
     std::fs::write(&file, "FILECONTENT").expect("write");
@@ -468,7 +468,7 @@ fn oauth_failures_are_reported() {
 
 #[test]
 fn a_file_body_is_streamed_from_disk_and_a_missing_file_is_an_error() {
-    let path = std::env::temp_dir().join(format!("insomnia-file-body-{}.bin", std::process::id()));
+    let path = std::env::temp_dir().join(format!("rustomnia-file-body-{}.bin", std::process::id()));
     std::fs::write(&path, b"\x00\x01bytes").expect("write fixture");
     let file = path.display().to_string();
     let (base, server) = serve(vec![ok("")]);

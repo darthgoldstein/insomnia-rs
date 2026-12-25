@@ -5,7 +5,7 @@ use super::*;
 use crate::app::RespTab;
 
 pub(super) fn new_request(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     name: &str,
     proto: ReqProto,
@@ -21,28 +21,28 @@ pub(super) fn new_request(
     act(window, vcx, |app, _, _| app.active_id().unwrap_or_default())
 }
 
-pub(super) fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
+pub(super) fn set_url(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, url: &str) {
     let url = url.to_string();
     act(window, vcx, move |app, window, cx| {
         app.url.update(cx, |s, cx| s.set_value(url, window, cx));
     });
 }
 
-pub(super) fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
+pub(super) fn set_body(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, body: &str) {
     let body = body.to_string();
     act(window, vcx, move |app, window, cx| {
         app.body.update(cx, |s, cx| s.set_value(body, window, cx));
     });
 }
 
-fn set_pre_script(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, code: &str) {
+fn set_pre_script(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, code: &str) {
     let code = code.to_string();
     act(window, vcx, move |app, window, cx| {
         app.pre_script.update(cx, |s, cx| s.set_value(code, window, cx));
     });
 }
 
-fn set_post_script(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, code: &str) {
+fn set_post_script(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, code: &str) {
     let code = code.to_string();
     act(window, vcx, move |app, window, cx| {
         app.post_script.update(cx, |s, cx| s.set_value(code, window, cx));
@@ -51,7 +51,7 @@ fn set_post_script(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, 
 
 /// Wait until the active request has finished sending, then return its stored response.
 pub(super) fn finished_response(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     id: &str,
 ) -> Option<crate::http::Response> {
@@ -64,7 +64,7 @@ pub(super) fn finished_response(
 }
 
 fn plugin_folder(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-plugins-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-plugins-{name}-{}", std::process::id()));
     crate::test_util::remove_tree(&dir);
     std::fs::create_dir_all(&dir).expect("plugin folder");
     dir

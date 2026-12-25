@@ -13,7 +13,7 @@
 //! which fonts a machine has. A scene passes when at most `MAX_CHANGED` of its pixels differ by more than
 //! `CHANNEL_TOLERANCE` in any channel, which absorbs anti-aliasing differences between GPU drivers.
 
-use crate::app::Insomnia;
+use crate::app::Rustomnia;
 use gpui::{AppContext, HeadlessAppContext, WindowHandle, px, size};
 use image::RgbaImage;
 use std::path::PathBuf;
@@ -64,7 +64,7 @@ fn changed_share(a: &RgbaImage, b: &RgbaImage) -> f64 {
     changed as f64 / f64::from(a.width() * a.height())
 }
 
-fn open() -> (HeadlessAppContext, WindowHandle<Insomnia>) {
+fn open() -> (HeadlessAppContext, WindowHandle<Rustomnia>) {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts(
         "DejaVu Sans",
     ));
@@ -78,14 +78,14 @@ fn open() -> (HeadlessAppContext, WindowHandle<Insomnia>) {
     cx.update(gpui_component::init);
     let window = cx
         .open_window(size(px(1200.), px(800.)), |window, cx| {
-            cx.new(|cx| Insomnia::new(window, cx))
+            cx.new(|cx| Rustomnia::new(window, cx))
         })
         .expect("window");
     cx.run_until_parked();
     (cx, window)
 }
 
-fn render(cx: &mut HeadlessAppContext, window: WindowHandle<Insomnia>, scene: &str) -> RgbaImage {
+fn render(cx: &mut HeadlessAppContext, window: WindowHandle<Rustomnia>, scene: &str) -> RgbaImage {
     cx.update(|app| {
         window
             .update(app, |this, window, cx| {

@@ -6,7 +6,7 @@ use crate::app::Modal;
 use crate::model::ClientCert;
 use std::path::PathBuf;
 
-fn route_id(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> String {
+fn route_id(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> String {
     act(window, vcx, |app, _, _| app.ws().expect("ws").mock_routes[0].id.clone())
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Window benchmarks for insomnia-rs and Insomnia, driven only from outside each app.
+"""Window benchmarks for rustomnia and Insomnia, driven only from outside each app.
 
 Each app is started on a virtual X display (Xvfb) with an empty home folder, the way a new user would start it.
 Nothing inside either app is changed or hooked:
@@ -12,7 +12,7 @@ Nothing inside either app is changed or hooked:
 
 Prints one JSON object per run on stdout. Usage:
 
-    bench/gui.py --app insomnia-rs --exe target/release/insomnia-rs [--data data.json] [--runs 10]
+    bench/gui.py --app rustomnia --exe target/release/rustomnia [--data data.json] [--runs 10]
     bench/gui.py --app insomnia --exe /path/to/Insomnia.Core-13.5.0/insomnia --runs 10
 """
 
@@ -97,7 +97,7 @@ def one_run(app, exe, data, display, title):
         "NO_AT_BRIDGE": "1",
     }
     if data:
-        target = os.path.join(home, ".config", "insomnia-rs")
+        target = os.path.join(home, ".config", "rustomnia")
         os.makedirs(target)
         shutil.copy(data, os.path.join(target, "data.json"))
     args = [exe] + (["--no-sandbox"] if app == "insomnia" else [])
@@ -141,14 +141,14 @@ def one_run(app, exe, data, display, title):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--app", choices=["insomnia-rs", "insomnia"], required=True)
+    ap.add_argument("--app", choices=["rustomnia", "insomnia"], required=True)
     ap.add_argument("--exe", required=True)
-    ap.add_argument("--data", help="a data.json to start insomnia-rs with")
+    ap.add_argument("--data", help="a data.json to start rustomnia with")
     ap.add_argument("--runs", type=int, default=10)
     ap.add_argument("--display", default=":97")
     args = ap.parse_args()
 
-    title = "insomnia-rs" if args.app == "insomnia-rs" else "Insomnia"
+    title = "rustomnia" if args.app == "rustomnia" else "Insomnia"
     xvfb = subprocess.Popen(
         ["Xvfb", args.display, "-screen", "0", "1920x1080x24", "-nolisten", "tcp"],
         stdout=subprocess.DEVNULL,

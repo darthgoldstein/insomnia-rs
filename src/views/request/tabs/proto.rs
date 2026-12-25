@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tab_proto(&mut self, p: Pal, req: &RequestData, cx: &mut Context<Self>) -> AnyElement {
         let methods = self.grpc_methods();
         let note = self.grpc_note();

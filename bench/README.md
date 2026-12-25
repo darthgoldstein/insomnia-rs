@@ -43,7 +43,7 @@ Both apps are started the same way, only from outside: on an `Xvfb` display at 1
 and no proxy, so the apps' own network calls (Insomnia's update check and telemetry) fail alike. The time is from
 starting the process until `xdotool search --sync --onlyvisible` sees its window. Idle memory is the proportional set
 size (PSS) of the whole process tree 10 s later, so shared libraries are counted once; idle CPU is the CPU time the
-tree uses over the next 10 s. Size on disk is the binary for insomnia-rs and the unpacked folder for Insomnia.
+tree uses over the next 10 s. Size on disk is the binary for rustomnia and the unpacked folder for Insomnia.
 
 ### Same jobs in both windows (`compare.py`)
 
@@ -53,10 +53,10 @@ reports that the app has stopped drawing (the DAMAGE extension). `xdrive.py` doe
 whole process tree, as in `gui.py`.
 
 - **Import:** an Insomnia v4 export of 1,000 requests, five times, and of 10,000 requests once, each into an empty
-  profile through the app's own import. insomnia-rs takes it pasted into its import dialog; Insomnia takes it from a
+  profile through the app's own import. rustomnia takes it pasted into its import dialog; Insomnia takes it from a
   local URL in its "Import URL" form. The 10,000-request profile is then copied for the runs below.
 - **Start with a large collection:** launch to the 10,000 requests shown. Insomnia reopens the last collection by
-  itself; insomnia-rs starts on its collection list, so its time includes one click to open the collection.
+  itself; rustomnia starts on its collection list, so its time includes one click to open the collection.
 - **Search:** Quick Open (Ctrl+P), type "Request 999", then the time from the last key ("9") to the matches being
   drawn.
 - **Big response:** a request to a local 50 MB JSON file (an array of small objects), from Ctrl+Enter until the app
@@ -74,7 +74,7 @@ still working (see `xdrive.py`). With `BENCH_SHOTS=<folder>`, a picture of the s
 the big response, to check what the harness did.
 
 ```sh
-bench/compare.py --app insomnia-rs --exe target/release/insomnia-rs --runs 5 > rs.jsonl
+bench/compare.py --app rustomnia --exe target/release/rustomnia --runs 5 > rs.jsonl
 bench/compare.py --app insomnia --exe insomnia/Insomnia.Core-13.5.0/insomnia --runs 5 > insomnia.jsonl
 ```
 
@@ -88,7 +88,7 @@ On Linux (x86_64 or ARM) with the system libraries from `.github/workflows/ci.ym
 
 ```sh
 sudo apt-get install -y xvfb xdotool mesa-vulkan-drivers
-bench/run.py --save                       # insomnia-rs only
+bench/run.py --save                       # rustomnia only
 ```
 
 To compare with Insomnia, download the same release used for the published numbers and pass its executable:
@@ -101,7 +101,7 @@ bench/run.py --save --insomnia insomnia/Insomnia.Core-13.5.0/insomnia \
   --insomnia-sha256 c6817a17873673dc089d4489b61dde302c5ce660b9c8685826aa213545ca6395
 ```
 
-A full run takes about 20 minutes. `--quick` runs the nightly subset (three engine cases and the insomnia-rs window)
+A full run takes about 20 minutes. `--quick` runs the nightly subset (three engine cases and the rustomnia window)
 and `--runs N` changes the number of measured runs.
 
 To compare two runs: `bench/check.py results/<old>.json results/<new>.json`.
@@ -109,6 +109,6 @@ To compare two runs: `bench/check.py results/<old>.json results/<new>.json`.
 ## Nightly
 
 `.github/workflows/bench.yml` runs `run.py --quick` on `ubuntu-24.04` every night and compares it with the last
-night's result kept in the Actions cache. It fails when insomnia-rs's start time, idle memory or per-request send time
+night's result kept in the Actions cache. It fails when rustomnia's start time, idle memory or per-request send time
 is more than 10% worse. Shared runners are noisy, so a single failure is a prompt to rerun, and two in a row are a
 regression. Numbers from different machines are never compared with each other.

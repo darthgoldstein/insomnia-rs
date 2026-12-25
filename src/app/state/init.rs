@@ -42,12 +42,12 @@ struct Inputs {
 }
 
 impl Inputs {
-    fn new(window: &mut Window, cx: &mut Context<Insomnia>) -> Self {
-        let input = |cx: &mut Context<Insomnia>, window: &mut Window, ph: &str| {
+    fn new(window: &mut Window, cx: &mut Context<Rustomnia>) -> Self {
+        let input = |cx: &mut Context<Rustomnia>, window: &mut Window, ph: &str| {
             let ph = ph.to_string();
             cx.new(|cx| InputState::new(window, cx).placeholder(ph))
         };
-        let editor = |cx: &mut Context<Insomnia>, window: &mut Window, lang: &str, ro: bool| {
+        let editor = |cx: &mut Context<Rustomnia>, window: &mut Window, lang: &str, ro: bool| {
             let lang = lang.to_string();
             cx.new(|cx| {
                 let mut e = EditorState::new(window, cx).language(lang).searchable(true);
@@ -136,7 +136,7 @@ impl Inputs {
     }
 }
 
-impl Insomnia {
+impl Rustomnia {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (mut data, startup_notice) = Data::load();
         let sys_dark = matches!(
@@ -205,7 +205,7 @@ impl Insomnia {
         });
         body.update(cx, |e, _| e.lsp_mut().completion_provider = Some(provider));
 
-        let mut app = Insomnia {
+        let mut app = Rustomnia {
             host: std::sync::Arc::new(crate::platform::System),
             pal: pal0,
             data,

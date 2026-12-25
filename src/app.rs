@@ -272,7 +272,7 @@ pub struct Autocomplete {
 }
 
 #[derive(Debug)]
-pub struct Insomnia {
+pub struct Rustomnia {
     pub data: Data,
     /// The operating system, behind a trait so tests can record calls.
     pub host: std::sync::Arc<dyn crate::platform::Host>,
@@ -492,13 +492,13 @@ mod tree;
 
 #[cfg(test)]
 mod view_spike {
-    use super::Insomnia;
+    use super::Rustomnia;
     use gpui::TestAppContext;
 
     #[gpui::test]
     fn dashboard_builds_and_renders(cx: &mut TestAppContext) {
         cx.update(gpui_component::init);
-        let window = cx.add_window(Insomnia::new);
+        let window = cx.add_window(Rustomnia::new);
         cx.run_until_parked();
         let _ = window;
     }

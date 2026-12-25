@@ -20,7 +20,7 @@ pub(crate) fn sh(dir: &Path, args: &[&str]) {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("insomnia-git-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("rustomnia-git-{name}-{}", std::process::id()));
     crate::test_util::remove_tree(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -495,7 +495,15 @@ fn conflicted_files_are_read_from_porcelain_status() {
 #[test]
 fn file_names_avoid_path_separators() {
     let w = Workspace::new("a/b\\c:d");
-    assert_eq!(file_name(&w), "a_b_c_d.insomnia.json");
+    let dir = std::env::temp_dir().join(format!("rustomnia-gitname-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert_eq!(file_name(&dir, &w), "a_b_c_d.rustomnia.json");
+    // A repository that builds before the rename synced keeps its file.
+    std::fs::write(dir.join("a_b_c_d.insomnia.json"), "{}").unwrap();
+    assert_eq!(file_name(&dir, &w), "a_b_c_d.insomnia.json");
+    std::fs::write(dir.join("a_b_c_d.rustomnia.json"), "{}").unwrap();
+    assert_eq!(file_name(&dir, &w), "a_b_c_d.rustomnia.json");
+    crate::test_util::remove_tree(&dir);
     assert!(summarize("not json", "{}").is_empty());
     let w = collection(&[("req_a", "https://a.test")]);
     let back = io::import_exact(&export(&w)).unwrap().remove(0);

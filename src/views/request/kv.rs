@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_bulk(&mut self, _cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div().size_full().child(Editor::new(&self.bulk_editor).h(relative(1.)))
     }
@@ -148,7 +148,7 @@ fn kv_row(
     (kind, k, i): (KvKind, usize, usize),
     show_desc: bool,
     popup: Option<AnyElement>,
-    cx: &mut Context<Insomnia>,
+    cx: &mut Context<Rustomnia>,
 ) -> AnyElement {
     let value = r.value.clone();
     let enabled = r.enabled;

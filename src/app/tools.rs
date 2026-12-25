@@ -1,7 +1,7 @@
 //! Tools panes: git, mock server, client certificates, settings, code generation and imports.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     /// The Send shortcut as this platform writes it, honouring a saved override.
     pub fn send_key_label(&self) -> String {
         crate::bootstrap::key_label(&crate::bootstrap::key_in_effect(
@@ -70,10 +70,11 @@ impl Insomnia {
             let out = cx
                 .background_executor()
                 .spawn(async move {
+                    let dir = std::path::PathBuf::from(&dir);
                     Repo {
                         host: host.as_ref(),
-                        dir: std::path::PathBuf::from(&dir),
-                        file: file_name(&w),
+                        file: file_name(&dir, &w),
+                        dir,
                         keychain,
                     }
                     .run(&op, &exported)

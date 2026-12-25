@@ -5,11 +5,11 @@ use super::sending_paths::new_request;
 use super::*;
 use crate::model::{ItemKind, ReqProto};
 
-fn active(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Option<String> {
+fn active(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Option<String> {
     act(window, vcx, |app, _, _| app.ws().and_then(|w| w.active_request.clone()))
 }
 
-fn item_parent(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str) -> Option<String> {
+fn item_parent(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str) -> Option<String> {
     let id = id.to_string();
     act(window, vcx, move |app, _, _| {
         app.ws().and_then(|w| w.item(&id).map(|i| i.parent.clone())).flatten()

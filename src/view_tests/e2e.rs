@@ -7,7 +7,7 @@ use crate::model::{MockRoute, ReqProto};
 use std::net::TcpListener;
 
 /// Type the WebSocket message into the body editor, as a user would; sending commits it into the request.
-fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
+fn set_body(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, body: &str) {
     let body = body.to_string();
     act(window, vcx, move |app, window, cx| {
         app.body.update(cx, |s, cx| s.set_value(body, window, cx));

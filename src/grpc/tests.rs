@@ -150,7 +150,7 @@ mod futures_core_stream {
 
 #[test]
 fn unary_and_streaming_roundtrip_against_local_server() {
-    let dir = std::env::temp_dir().join(format!("insomnia-grpc-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-grpc-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("t.proto");
     std::fs::write(&file, PROTO).unwrap();
@@ -223,7 +223,7 @@ pub(crate) fn proto_file(name: &str, text: &str) -> std::path::PathBuf {
     // A folder per call: tests that share a name run at once, and one must never read another's half-written file.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("insomnia-grpc-{name}-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-grpc-{name}-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("t.proto");
     std::fs::write(&file, text).unwrap();
@@ -833,7 +833,7 @@ fn a_bad_tls_address_or_certificate_file_is_reported() {
 
 #[test]
 fn several_proto_files_load_together_with_imports_from_an_include_folder() {
-    let root = std::env::temp_dir().join(format!("insomnia-grpc-multi-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("rustomnia-grpc-multi-{}", std::process::id()));
     let (shared, svc_a, svc_b) = (root.join("shared"), root.join("a"), root.join("b"));
     for d in [&shared, &svc_a, &svc_b] {
         std::fs::create_dir_all(d).unwrap();

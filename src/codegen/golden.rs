@@ -102,7 +102,7 @@ fn every_language_matches_its_golden_file() {
 
 #[test]
 fn regenerating_writes_each_golden_file_under_the_given_root() {
-    let root = std::env::temp_dir().join(format!("insomnia-golden-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("rustomnia-golden-{}", std::process::id()));
     crate::test_util::remove_tree(&root);
     std::fs::create_dir_all(root.join("src/codegen/golden")).expect("golden folder");
     check_goldens(true, root.to_str().expect("utf-8 path"));

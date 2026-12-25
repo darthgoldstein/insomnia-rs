@@ -6,7 +6,7 @@ mod schema;
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         let Some(id) = self.active_id() else { return };

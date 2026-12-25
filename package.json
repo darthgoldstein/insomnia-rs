@@ -1,5 +1,5 @@
 {
-  "name": "insomnia-rs-tooling",
+  "name": "rustomnia-tooling",
   "private": true,
   "description": "Formatters and linters for the non-Rust files. Rust uses rustfmt and clippy; see scripts/lint-all.sh.",
   "scripts": {

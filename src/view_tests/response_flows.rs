@@ -13,7 +13,7 @@ fn raw(headers: &str, body: &str) -> String {
     )
 }
 
-fn set_filter(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, text: &str) {
+fn set_filter(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, text: &str) {
     let text = text.to_string();
     act(window, vcx, move |app, window, cx| {
         app.resp_filter.update(cx, |s, cx| s.set_value(text, window, cx));
@@ -22,7 +22,7 @@ fn set_filter(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, text:
     frame(window, vcx);
 }
 
-fn preview(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> String {
+fn preview(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> String {
     act(window, vcx, |app, _, cx| app.resp_view.read(cx).value().to_string())
 }
 

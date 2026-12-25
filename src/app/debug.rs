@@ -25,7 +25,7 @@ const PROTOCOL_SCENES: &[&str] = &[
     "ws-close",
 ];
 
-impl Insomnia {
+impl Rustomnia {
     /// Debug helper for offscreen screenshots: apply a named scene.
     #[cfg(feature = "screenshots")]
     pub fn debug_scene(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -175,7 +175,7 @@ impl Insomnia {
                 let dir = n["git-commit:".len()..].to_string();
                 self.git_inputs[0].update(cx, |s, cx| s.set_value(dir, window, cx));
                 self.git_inputs[1].update(cx, |s, cx| {
-                    s.set_value("Snapshot from insomnia-rs".to_string(), window, cx)
+                    s.set_value("Snapshot from rustomnia".to_string(), window, cx)
                 });
                 self.git_run("commit", window, cx);
             }
@@ -216,9 +216,8 @@ impl Insomnia {
                 self.create_request("Demo WebSocket", None, ReqProto::Ws, window, cx);
                 let url = n["new-ws:".len()..].to_string();
                 self.url.update(cx, |s, cx| s.set_value(url, window, cx));
-                self.body.update(cx, |s, cx| {
-                    s.set_value("hello from insomnia-rs".to_string(), window, cx)
-                });
+                self.body
+                    .update(cx, |s, cx| s.set_value("hello from rustomnia".to_string(), window, cx));
                 self.commit(cx);
             }
             n if n.starts_with("new-grpc:") => {

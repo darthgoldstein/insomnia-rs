@@ -8,7 +8,7 @@ use gpui::*;
 use gpui_component::input::{Editor, Input};
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(in crate::overlays) fn modal_mock(
         &mut self,
         p: Pal,

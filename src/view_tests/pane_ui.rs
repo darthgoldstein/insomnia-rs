@@ -15,7 +15,7 @@ fn raw_status(code: u16, body: &str) -> String {
     )
 }
 
-fn press(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
+fn press(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
     let at = vcx.debug_bounds(selector).expect("the element is drawn").center();
     vcx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
     frame(window, vcx);

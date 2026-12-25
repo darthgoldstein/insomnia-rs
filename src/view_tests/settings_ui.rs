@@ -6,7 +6,7 @@ use crate::model::Settings;
 use gpui::{Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px};
 
 /// Scrolls the settings body until `selector` sits inside its visible area, then clicks it.
-fn reveal_and_click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
+fn reveal_and_click(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
     for _ in 0..200 {
         let bounds = vcx.debug_bounds(selector).expect("the element is drawn");
         let body = vcx.debug_bounds("settings-body").expect("settings body is drawn");
@@ -26,7 +26,7 @@ fn reveal_and_click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext,
     click(window, vcx, selector);
 }
 
-fn flag(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, pick: fn(&Settings) -> bool) -> bool {
+fn flag(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, pick: fn(&Settings) -> bool) -> bool {
     act(window, vcx, move |app, _, _| pick(&app.data.settings))
 }
 

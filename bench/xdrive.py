@@ -2,7 +2,7 @@
 
 Keys are sent with the XTEST extension, as a keyboard would send them. Screen updates are watched with the DAMAGE
 extension on the root window: the X server reports every area an app draws, with no help from the app. Used by
-bench/compare.py for both insomnia-rs and Insomnia.
+bench/compare.py for both rustomnia and Insomnia.
 """
 
 import os

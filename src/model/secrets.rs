@@ -8,7 +8,9 @@ use super::*;
 use std::collections::BTreeMap;
 
 /// The service name the entries are stored under.
-const SERVICE: &str = "insomnia-rs";
+const SERVICE: &str = "rustomnia";
+/// The service name of builds before the rename; entries there are still read until the next save writes them anew.
+const OLD_SERVICE: &str = "insomnia-rs";
 /// The entry that holds how many parts the secrets were split into; the parts are `secrets-0`, `secrets-1`, ….
 const COUNT: &str = "secrets";
 /// Windows limits one entry to 2,560 bytes, so the secrets are split into parts below that.
@@ -29,16 +31,27 @@ pub struct System;
 
 impl System {
     fn entry(account: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, account).map_err(|e| e.to_string())
+        Self::entry_in(SERVICE, account)
+    }
+
+    fn entry_in(service: &str, account: &str) -> Result<keyring::Entry, String> {
+        keyring::Entry::new(service, account).map_err(|e| e.to_string())
+    }
+
+    fn read(service: &str, account: &str) -> Result<Option<String>, String> {
+        match Self::entry_in(service, account)?.get_password() {
+            Ok(v) => Ok(Some(v)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
     }
 }
 
 impl SecretStore for System {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        match Self::entry(account)?.get_password() {
-            Ok(v) => Ok(Some(v)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(e.to_string()),
+        match Self::read(SERVICE, account)? {
+            Some(v) => Ok(Some(v)),
+            None => Self::read(OLD_SERVICE, account),
         }
     }
 

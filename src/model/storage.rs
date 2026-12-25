@@ -13,14 +13,25 @@ pub fn now_secs() -> u64 {
 
 /// The app's own directory (data file, crash logs). Created on first use.
 pub fn app_dir() -> PathBuf {
-    let mut p = if cfg!(test) {
+    let base = if cfg!(test) {
         TEST_APP_DIR.with(Clone::clone)
     } else {
         config_base(dirs::config_dir)
     };
-    p.push("insomnia-rs");
+    let p = moved_dir(&base);
     let _ = std::fs::create_dir_all(&p);
     p
+}
+
+/// The app's folder under `base`. Builds before the rename used `rustomnia`; the first start after it moves that
+/// folder, with its data, backups and plugins, to `rustomnia`. If the move fails the old folder is used as it is.
+pub(crate) fn moved_dir(base: &std::path::Path) -> PathBuf {
+    let new = base.join("rustomnia");
+    let old = base.join("insomnia-rs");
+    if !new.exists() && old.is_dir() && std::fs::rename(&old, &new).is_err() {
+        return old;
+    }
+    new
 }
 
 /// The configuration folder, or the working folder when the system has none.
@@ -34,7 +45,7 @@ thread_local! {
     static TEST_APP_DIR: PathBuf = {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        std::env::temp_dir().join(format!("insomnia-rs-test-{}-{n}", std::process::id()))
+        std::env::temp_dir().join(format!("rustomnia-test-{}-{n}", std::process::id()))
     };
 }
 
@@ -57,7 +68,7 @@ thread_local! {
     static TEST_DOWNLOADS_DIR: PathBuf = {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        std::env::temp_dir().join(format!("insomnia-rs-dl-{}-{n}", std::process::id()))
+        std::env::temp_dir().join(format!("rustomnia-dl-{}-{n}", std::process::id()))
     };
 }
 
@@ -278,8 +289,34 @@ mod os_dir_tests {
     }
 
     #[test]
+    fn the_folder_of_builds_before_the_rename_is_moved_once() {
+        let base = std::env::temp_dir().join(format!("rustomnia-move-{}", new_id("t")));
+        std::fs::create_dir_all(base.join("insomnia-rs")).unwrap();
+        std::fs::write(base.join("insomnia-rs/data.json"), "{}").unwrap();
+        assert_eq!(moved_dir(&base), base.join("rustomnia"));
+        assert!(base.join("rustomnia/data.json").exists(), "the data moved with it");
+        assert!(!base.join("insomnia-rs").exists());
+        // Once moved, or when both exist, the new folder is used and the old one is left alone.
+        std::fs::create_dir_all(base.join("insomnia-rs")).unwrap();
+        assert_eq!(moved_dir(&base), base.join("rustomnia"));
+        assert!(base.join("insomnia-rs").exists());
+        crate::test_util::remove_tree(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cannot_be_moved_is_used_where_it_is() {
+        let base = std::env::temp_dir().join(format!("rustomnia-stuck-{}", new_id("t")));
+        std::fs::create_dir_all(base.join("insomnia-rs")).unwrap();
+        // A broken link in the new folder's place: it does not exist, and a folder cannot be renamed over it.
+        std::os::unix::fs::symlink(base.join("nowhere"), base.join("rustomnia")).unwrap();
+        assert_eq!(moved_dir(&base), base.join("insomnia-rs"));
+        crate::test_util::remove_tree(&base);
+    }
+
+    #[test]
     fn the_app_and_download_folders_are_the_test_ones_under_tests() {
-        assert!(app_dir().ends_with("insomnia-rs"));
+        assert!(app_dir().ends_with("rustomnia"));
         assert!(app_dir().starts_with(std::env::temp_dir()));
         assert!(downloads_dir().starts_with(std::env::temp_dir()));
     }

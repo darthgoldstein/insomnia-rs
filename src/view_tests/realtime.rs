@@ -6,7 +6,7 @@ use super::*;
 use crate::app::KvKind;
 use crate::grpc::tests::{PROTO, proto_file, start_echo_server};
 
-fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str, proto: ReqProto) -> String {
+fn new_request(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, name: &str, proto: ReqProto) -> String {
     act(window, vcx, |app, window, cx| {
         let none = app.ws().is_none();
         none.then(|| app.create_workspace("Live", window, cx));
@@ -18,21 +18,21 @@ fn new_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name
     act(window, vcx, |app, _, _| app.active_id().unwrap_or_default())
 }
 
-fn set_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) {
+fn set_url(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, url: &str) {
     let url = url.to_string();
     act(window, vcx, move |app, window, cx| {
         app.url.update(cx, |s, cx| s.set_value(url, window, cx));
     });
 }
 
-fn set_body(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, body: &str) {
+fn set_body(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, body: &str) {
     let body = body.to_string();
     act(window, vcx, move |app, window, cx| {
         app.body.update(cx, |s, cx| s.set_value(body, window, cx));
     });
 }
 
-fn set_proto_path(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, path: &str) {
+fn set_proto_path(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, path: &str) {
     let path = path.to_string();
     act(window, vcx, move |app, window, cx| {
         app.grpc_input.update(cx, |s, cx| s.set_value(path, window, cx));
@@ -331,7 +331,7 @@ fn a_grpc_error_status_shows_its_detail_and_a_bad_method_pick_is_ignored(cx: &mu
 }
 
 /// Whether a live call's log has a received (`↓`) message containing `text`.
-fn received(app: &Insomnia, id: &str, text: &str) -> bool {
+fn received(app: &Rustomnia, id: &str, text: &str) -> bool {
     app.grpc_streams.get(id).is_some_and(|s| {
         s.log
             .lock()
@@ -387,7 +387,7 @@ fn a_bidirectional_call_stays_open_until_its_sending_side_is_ended(cx: &mut Test
 }
 
 /// Connects the active WebSocket request to `port` and waits until it is open.
-fn connect_active(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, port: u16) {
+fn connect_active(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, port: u16) {
     set_url(window, vcx, &format!("ws://127.0.0.1:{port}/"));
     act(window, vcx, |app, window, cx| app.ws_toggle(window, cx));
     assert!(wait_for(window, vcx, |app| app.ws_open(&app.active_id().unwrap_or_default())));
@@ -395,7 +395,7 @@ fn connect_active(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, p
 
 /// Waits until the active connection's log has an entry that matches `found`. The connection thread writes
 /// its log on its own schedule, so this polls rather than checking once.
-fn logged(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, found: fn(&str) -> bool) -> bool {
+fn logged(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, found: fn(&str) -> bool) -> bool {
     wait_for(window, vcx, move |app| {
         let id = app.active_id().unwrap_or_default();
         app.ws_conns.get(&id).is_some_and(|c| {
@@ -490,7 +490,7 @@ fn the_message_log_follows_new_rows_until_the_reader_scrolls_up(cx: &mut TestApp
     let (window, mut vcx) = open_app(cx);
     new_request(window, &mut vcx, "Socket", ReqProto::Ws);
     connect_active(window, &mut vcx, port);
-    let add = |window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, tag: &'static str, n: usize| {
+    let add = |window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, tag: &'static str, n: usize| {
         act(window, vcx, move |app, _, _| {
             let id = app.active_id().unwrap_or_default();
             if let Some(c) = app.ws_conns.get(&id) {
@@ -501,7 +501,7 @@ fn the_message_log_follows_new_rows_until_the_reader_scrolls_up(cx: &mut TestApp
             }
         });
     };
-    let at_end = |window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext| {
+    let at_end = |window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext| {
         act(window, vcx, |app, _, _| {
             let last = app.log_list.item_count().saturating_sub(1);
             app.log_list.is_following_tail() && app.log_list.item_is_below_viewport(last) == Some(false)

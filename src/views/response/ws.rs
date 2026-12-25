@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 type Log = Arc<Mutex<Vec<(Dir, String)>>>;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_ws_log(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = self.pal;
         let id = self.active_id().unwrap_or_default();
@@ -134,7 +134,7 @@ impl Insomnia {
 }
 
 /// One line of a message log. A message sent on a gRPC call can be put back in the editor or sent again.
-fn log_row(p: Pal, clear_id: &'static str, i: usize, d: &Dir, m: String, this: WeakEntity<Insomnia>) -> AnyElement {
+fn log_row(p: Pal, clear_id: &'static str, i: usize, d: &Dir, m: String, this: WeakEntity<Rustomnia>) -> AnyElement {
     let (glyph, col) = match d {
         Dir::In => ("↓", p.accent),
         Dir::Out => ("↑", p.success),

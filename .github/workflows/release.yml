@@ -60,14 +60,14 @@ jobs:
 
       - name: Check the minimum macOS version
         if: runner.os == 'macOS'
-        run: scripts/check-macos-min.sh target/${{ matrix.target }}/release/insomnia-rs
+        run: scripts/check-macos-min.sh target/${{ matrix.target }}/release/rustomnia
 
       - name: Package
         id: package
         shell: bash
         run: |
-          name="insomnia-rs-${GITHUB_REF_NAME}-${{ matrix.target }}"
-          bin="target/${{ matrix.target }}/release/insomnia-rs"
+          name="rustomnia-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          bin="target/${{ matrix.target }}/release/rustomnia"
           mkdir -p "dist/${name}"
           cp README.md LICENSE-APACHE LICENSE-MIT "dist/${name}/"
           if [ "${{ runner.os }}" = "Windows" ]; then

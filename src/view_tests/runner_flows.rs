@@ -4,7 +4,7 @@ use super::request_view::click;
 use super::*;
 use crate::model::{Item, ItemKind, RequestData, new_id};
 
-fn add_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str, url: &str, post: &str) {
+fn add_request(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, name: &str, url: &str, post: &str) {
     let (name, url, post) = (name.to_string(), url.to_string(), post.to_string());
     act(window, vcx, move |app, _, _| {
         let w = app.ws_mut().expect("workspace");
@@ -24,7 +24,7 @@ fn add_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name
 }
 
 /// (status, passed tests, failed tests, error) for every row the runner has produced.
-fn rows(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Vec<(u16, usize, usize, Option<String>)> {
+fn rows(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Vec<(u16, usize, usize, Option<String>)> {
     act(window, vcx, |app, _, _| {
         app.runner
             .iter()
@@ -88,7 +88,7 @@ fn recording_server() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>)
     (format!("http://{addr}"), seen)
 }
 
-fn set_runner(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, i: usize, text: &str) {
+fn set_runner(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, i: usize, text: &str) {
     let text = text.to_string();
     act(window, vcx, move |app, window, cx| {
         app.runner_inputs[i].update(cx, |s, cx| s.set_value(text, window, cx))
@@ -98,7 +98,7 @@ fn set_runner(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, i: us
 #[gpui::test]
 fn each_data_file_row_runs_as_one_iteration_with_its_variables(cx: &mut TestAppContext) {
     let (base, seen) = recording_server();
-    let data = std::env::temp_dir().join(format!("insomnia-runner-data-{}.csv", std::process::id()));
+    let data = std::env::temp_dir().join(format!("rustomnia-runner-data-{}.csv", std::process::id()));
     std::fs::write(&data, "user,id\nann,1\nbo,2\n").unwrap();
     let (window, mut vcx) = open_app(cx);
     act(window, &mut vcx, |app, window, cx| {
@@ -183,7 +183,7 @@ fn bad_runner_settings_are_refused_and_a_run_can_be_stopped(cx: &mut TestAppCont
     set_runner(window, &mut vcx, 1, "");
     set_runner(window, &mut vcx, 2, "/nonexistent/data.csv");
     assert!(toast_after(window, &mut vcx).contains("Could not read the data file"));
-    let empty = std::env::temp_dir().join(format!("insomnia-runner-empty-{}.json", std::process::id()));
+    let empty = std::env::temp_dir().join(format!("rustomnia-runner-empty-{}.json", std::process::id()));
     std::fs::write(&empty, "[]").unwrap();
     let path = empty.display().to_string();
     set_runner(window, &mut vcx, 2, &path);
@@ -215,7 +215,7 @@ fn bad_runner_settings_are_refused_and_a_run_can_be_stopped(cx: &mut TestAppCont
 
 #[gpui::test]
 fn choosing_a_data_file_sets_the_iterations(cx: &mut TestAppContext) {
-    let data = std::env::temp_dir().join(format!("insomnia-runner-pick-{}.json", std::process::id()));
+    let data = std::env::temp_dir().join(format!("rustomnia-runner-pick-{}.json", std::process::id()));
     std::fs::write(&data, r#"[{"a": 1}, {"a": 2}, {"a": 3}]"#).unwrap();
     let (window, mut vcx) = open_app(cx);
     act(window, &mut vcx, |app, window, cx| {

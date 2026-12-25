@@ -6,7 +6,7 @@ use super::*;
 use crate::strings::t;
 use body::{cookies_view, headers_view};
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_response_pane(
         &mut self,
         _window: &mut Window,

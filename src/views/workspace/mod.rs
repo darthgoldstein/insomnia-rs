@@ -9,7 +9,7 @@ fn divider(
     ids: (&'static str, &'static str),
     vertical: bool,
     drag: Drag,
-    cx: &mut Context<Insomnia>,
+    cx: &mut Context<Rustomnia>,
 ) -> impl IntoElement {
     let (id, hit) = ids;
     let line = div().id(id).flex_none().bg(p.hl_md).relative();
@@ -40,7 +40,7 @@ fn split_panes(
     ratio: f32,
     request: AnyElement,
     response: AnyElement,
-    cx: &mut Context<Insomnia>,
+    cx: &mut Context<Rustomnia>,
 ) -> AnyElement {
     if horizontal {
         h_flex()
@@ -91,7 +91,7 @@ fn split_panes(
     }
 }
 
-impl Insomnia {
+impl Rustomnia {
     #[allow(
         clippy::expect_used,
         reason = "the caller renders this view only when a workspace is selected"

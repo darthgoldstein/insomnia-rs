@@ -863,7 +863,7 @@ mod tests {
 
     /// Writes a certificate under a name unique to one test, so parallel tests do not share a file.
     fn write_ca(name: &str, pem: &str) -> String {
-        let path = std::env::temp_dir().join(format!("insomnia-ws-{name}-{}.pem", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rustomnia-ws-{name}-{}.pem", std::process::id()));
         std::fs::write(&path, pem).expect("write CA");
         path.display().to_string()
     }

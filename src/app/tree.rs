@@ -1,7 +1,7 @@
 //! The request tree: creating, duplicating, moving and deleting requests, folders and workspaces.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn create_request(
         &mut self,
         name: &str,

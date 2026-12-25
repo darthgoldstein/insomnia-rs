@@ -1,7 +1,7 @@
 //! Items, environments, workspaces and tree navigation.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn item_action(
         &mut self,
         a: MenuAction,

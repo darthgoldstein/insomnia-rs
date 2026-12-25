@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const WINDOW_SIZE: (f32, f32) = (1360., 860.);
-pub const TITLE: &str = "insomnia-rs";
+pub const TITLE: &str = "rustomnia";
 
 /// The default written for this platform: the Command key on macOS, Ctrl on Linux and Windows.
 const fn native(mac: &'static str, other: &'static str) -> &'static str {
@@ -147,7 +147,7 @@ fn host_os() -> OperatingSystem {
 
 /// The app's key bindings, with the saved shortcut overrides applied.
 pub fn key_bindings(overrides: &BTreeMap<String, String>) -> Vec<KeyBinding> {
-    let app = Some("InsomniaApp");
+    let app = Some("App");
     let key = |name: &str| shortcut(name, default_key(name), overrides);
     vec![
         KeyBinding::new(key("SendRequest"), SendRequest, app),
@@ -252,7 +252,7 @@ pub fn start(cx: &mut App) {
         .expect("load icon font");
     log_icon_fonts(
         &cx.text_system().all_font_names(),
-        std::env::var_os("INSOMNIA_DEBUG_FONTS").is_some(),
+        std::env::var_os("RUSTOMNIA_DEBUG_FONTS").is_some(),
     );
     cx.bind_keys(key_bindings(&saved_shortcuts()));
     cx.set_menus(menus());
@@ -264,7 +264,7 @@ pub fn start(cx: &mut App) {
         ..Default::default()
     };
     cx.open_window(opts, |window, cx| {
-        let view = cx.new(|cx| Insomnia::new(window, cx));
+        let view = cx.new(|cx| Rustomnia::new(window, cx));
         let focus = view.read(cx).focus.clone();
         window.focus(&focus, cx);
         #[cfg(feature = "screenshots")]
@@ -334,7 +334,7 @@ pub fn scenes_from_env(list: &str) -> Vec<String> {
 
 /// Text of a crash report: the version, the time, the panic and the backtrace.
 pub fn crash_report(version: &str, now: u64, panic: &str, backtrace: &str) -> String {
-    format!("insomnia-rs {version} crashed at unix time {now}\n{panic}\n\n{backtrace}\n")
+    format!("rustomnia {version} crashed at unix time {now}\n{panic}\n\n{backtrace}\n")
 }
 
 /// Write a crash report into `dir`, returning the file written.
@@ -375,9 +375,9 @@ mod screenshots {
         clippy::print_stderr,
         reason = "scripts/screenshots-xvfb.sh reads these markers from stderr"
     )]
-    pub fn maybe_run(view: &Entity<Insomnia>, window: &mut Window, cx: &mut App) {
-        if let Ok(dir) = std::env::var("INSOMNIA_SHOT") {
-            let scenes = scenes_from_env(&std::env::var("INSOMNIA_SCENES").unwrap_or_default());
+    pub fn maybe_run(view: &Entity<Rustomnia>, window: &mut Window, cx: &mut App) {
+        if let Ok(dir) = std::env::var("RUSTOMNIA_SHOT") {
+            let scenes = scenes_from_env(&std::env::var("RUSTOMNIA_SCENES").unwrap_or_default());
             let v = view.clone();
             window
                 .spawn(cx, async move |cx| {
@@ -475,7 +475,7 @@ mod tests {
 
     #[test]
     fn shortcuts_are_read_from_the_data_file_given() {
-        let dir = std::env::temp_dir().join("insomnia-rs-shortcut-read-test");
+        let dir = std::env::temp_dir().join("rustomnia-shortcut-read-test");
         std::fs::create_dir_all(&dir).expect("temp dir");
         let path = dir.join("data.json");
         std::fs::write(
@@ -610,14 +610,14 @@ mod tests {
     #[test]
     fn crash_reports_name_the_version_time_and_both_texts() {
         let text = crash_report("9.9.9", 42, "boom", "frames");
-        assert!(text.starts_with("insomnia-rs 9.9.9 crashed at unix time 42\n"));
+        assert!(text.starts_with("rustomnia 9.9.9 crashed at unix time 42\n"));
         assert!(text.contains("boom"));
         assert!(text.ends_with("frames\n"));
     }
 
     #[test]
     fn crash_reports_are_written_into_the_directory() {
-        let dir = std::env::temp_dir().join(format!("insomnia-crash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustomnia-crash-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = write_crash_report(&dir, 7, "report").unwrap();
         assert_eq!(path.file_name().unwrap(), "crash-7.log");

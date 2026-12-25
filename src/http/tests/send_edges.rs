@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use super::send::{ok, prepared, serve, timeline_has};
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-send-edges-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-send-edges-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
 }

@@ -69,7 +69,7 @@ pub fn worker_main(input: &mut impl Read, output: &mut impl Write) -> i32 {
 /// The executable to start workers from: the app itself, or under test the one a test names.
 fn worker_exe() -> Option<PathBuf> {
     if cfg!(test) {
-        std::env::var_os("INSOMNIA_SCRIPT_WORKER").map(PathBuf::from)
+        std::env::var_os("RUSTOMNIA_SCRIPT_WORKER").map(PathBuf::from)
     } else {
         std::env::current_exe().ok()
     }
@@ -231,7 +231,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn what_a_worker_did_decides_the_outcome() {
-        let dir = std::env::temp_dir().join(format!("insomnia-fake-worker-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustomnia-fake-worker-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let job = Job::Script {
             code: "1".into(),

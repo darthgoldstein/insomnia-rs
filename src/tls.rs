@@ -257,7 +257,7 @@ pub(crate) mod tests {
         let mut store = KeyStore::new();
         store.add_entry("client", KeyStoreEntry::PrivateKeyChain(chain));
         let bytes = store.writer(passphrase).write().expect("bundle");
-        let path = std::env::temp_dir().join(format!("insomnia-tls-{name}-{}.p12", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rustomnia-tls-{name}-{}.p12", std::process::id()));
         std::fs::write(&path, bytes).expect("write");
         (path.display().to_string(), c.cert.pem())
     }
@@ -275,7 +275,7 @@ pub(crate) mod tests {
 
     /// Write `text` to a file unique to one test.
     pub(crate) fn scratch_file(name: &str, text: &str) -> String {
-        let path = std::env::temp_dir().join(format!("insomnia-tls-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rustomnia-tls-{name}-{}", std::process::id()));
         std::fs::write(&path, text).expect("write");
         path.display().to_string()
     }
@@ -476,7 +476,7 @@ pub(crate) mod tests {
             "ca",
             p12_keystore::KeyStoreEntry::Certificate(p12_keystore::Certificate::from_der(c.cert.der()).unwrap()),
         );
-        let path = std::env::temp_dir().join(format!("insomnia-tls-certonly-{}.p12", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rustomnia-tls-certonly-{}.p12", std::process::id()));
         std::fs::write(&path, store.writer("pw").write().unwrap()).unwrap();
         let err = load_identity(&ClientFiles {
             passphrase: "pw".into(),

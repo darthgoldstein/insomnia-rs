@@ -28,7 +28,7 @@ pub(super) const MENU_ITEMS: [&str; 16] = [
 const AC_ITEMS: [&str; 8] = ["ac-0", "ac-1", "ac-2", "ac-3", "ac-4", "ac-5", "ac-6", "ac-7"];
 
 /// Clicks the centre of a drawn element and lets the frame settle.
-pub(super) fn click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
+pub(super) fn click(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
     let bounds = vcx.debug_bounds(selector).expect("the element is drawn");
     vcx.simulate_click(bounds.center(), Modifiers::default());
     frame(window, vcx);
@@ -36,7 +36,7 @@ pub(super) fn click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext,
 
 /// Opens the menu from `trigger` and clicks the item whose label is `label`.
 pub(super) fn click_menu(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     trigger: &'static str,
     label: &str,
@@ -54,18 +54,18 @@ pub(super) fn click_menu(
     click(window, vcx, MENU_ITEMS[index]);
 }
 
-fn focus_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn focus_url(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, window, cx| {
         app.url.update(cx, |s, cx| s.focus(window, cx));
     });
     frame(window, vcx);
 }
 
-fn url_text(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> String {
+fn url_text(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> String {
     act(window, vcx, |app, _, cx| app.url.read(cx).value().to_string())
 }
 
-fn autocomplete_open(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, typed: &str) {
+fn autocomplete_open(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, typed: &str) {
     new_http(window, vcx, "Bar");
     env_with_host(window, vcx);
     set_url(window, vcx, typed);
@@ -74,7 +74,7 @@ fn autocomplete_open(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext
     focus_url(window, vcx);
 }
 
-fn selection(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Option<usize> {
+fn selection(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Option<usize> {
     act(window, vcx, |app, _, _| app.ac.as_ref().map(|a| a.sel))
 }
 

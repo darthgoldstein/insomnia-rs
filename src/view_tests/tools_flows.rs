@@ -4,7 +4,7 @@ use super::*;
 use crate::app::MenuAction;
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-tools-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-tools-{name}-{}", std::process::id()));
     crate::test_util::remove_tree(&dir);
     std::fs::create_dir_all(&dir).expect("scratch folder");
     dir

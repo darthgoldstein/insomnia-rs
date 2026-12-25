@@ -95,13 +95,13 @@ fn the_cookie_dialog_says_when_there_are_none(cx: &mut TestAppContext) {
         .is_some_and(|w| w.cookies.is_empty())));
 }
 
-fn jar_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> Vec<Cookie> {
+fn jar_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> Vec<Cookie> {
     act(window, vcx, |app, _, _| {
         app.ws().map(|w| w.cookies.clone()).unwrap_or_default()
     })
 }
 
-fn type_cookie(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, values: [&str; 4]) {
+fn type_cookie(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, values: [&str; 4]) {
     for (i, v) in values.into_iter().enumerate() {
         let v = v.to_string();
         act(window, vcx, move |app, window, cx| {

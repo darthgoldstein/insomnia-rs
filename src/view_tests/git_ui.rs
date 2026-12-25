@@ -5,27 +5,27 @@ use super::*;
 use crate::gitsync::tests::{remote_and_clones, sh};
 use crate::model::ReqProto;
 
-fn wait_for_git(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn wait_for_git(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     assert!(
         wait_for(window, vcx, |app| !app.git_log.starts_with("Running")),
         "git finishes"
     );
 }
 
-fn run(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, op: &'static str) -> String {
+fn run(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, op: &'static str) -> String {
     act(window, vcx, move |app, window, cx| app.git_run(op, window, cx));
     wait_for_git(window, vcx);
     act(window, vcx, |app, _, _| app.git_log.clone())
 }
 
-fn set(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, i: usize, text: &str) {
+fn set(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, i: usize, text: &str) {
     let text = text.to_string();
     act(window, vcx, move |app, window, cx| {
         app.git_inputs[i].update(cx, |s, cx| s.set_value(text, window, cx))
     });
 }
 
-fn first_url(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> String {
+fn first_url(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> String {
     act(window, vcx, |app, _, _| {
         app.ws()
             .and_then(|w| w.items.iter().find_map(|i| i.req().map(|r| r.url.clone())))

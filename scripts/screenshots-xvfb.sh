@@ -9,11 +9,11 @@ set -euo pipefail
 
 out_dir=${1:?usage: $0 <output-dir> <scenes>}
 scenes=${2:?usage: $0 <output-dir> <scenes>}
-bin=${BIN:-./target/debug/insomnia-rs}
+bin=${BIN:-./target/debug/rustomnia}
 mkdir -p "$out_dir"
 
 run_app() {
-    INSOMNIA_SHOT="$out_dir" INSOMNIA_SCENES="$scenes" "$bin" 2>&1
+    RUSTOMNIA_SHOT="$out_dir" RUSTOMNIA_SCENES="$scenes" "$bin" 2>&1
 }
 
 run_app | while IFS= read -r line; do

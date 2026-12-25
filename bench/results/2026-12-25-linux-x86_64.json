@@ -12,7 +12,7 @@
     "rustc": "rustc 1.102.0-nightly (2c3183f9c 2026-12-15)"
   },
   "apps": {
-    "insomnia-rs": {
+    "rustomnia": {
       "version": "0.1.0"
     },
     "insomnia": {
@@ -331,7 +331,7 @@
     }
   },
   "window": {
-    "insomnia-rs": {
+    "rustomnia": {
       "start_ms": {
         "median": 567.4852584998007,
         "p95": 567.7082040001551,
@@ -366,7 +366,7 @@
       },
       "install_mb": 62.92945861816406
     },
-    "insomnia-rs-10k": {
+    "rustomnia-10k": {
       "start_ms": {
         "median": 517.6360484992983,
         "p95": 567.751030999716,

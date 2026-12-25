@@ -213,7 +213,7 @@ fn authorize_within(
                         .find(|(a, _)| *a == k)
                         .map(|(_, v)| pct_decode(v))
                 };
-                let body = "<html><body style=\"font-family:sans-serif\"><h3>Authorization complete</h3>You can close this window and return to insomnia-rs.</body></html>";
+                let body = "<html><body style=\"font-family:sans-serif\"><h3>Authorization complete</h3>You can close this window and return to rustomnia.</body></html>";
                 let _ = write!(
                     s,
                     "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",

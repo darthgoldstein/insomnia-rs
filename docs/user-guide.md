@@ -19,9 +19,9 @@ Requests can be duplicated (`cmd-d`), organised into folders (`cmd-shift-n`), an
 
 The app keeps everything in one data file, `data.json`, in its own folder:
 
-- macOS: `~/Library/Application Support/insomnia-rs/`
-- Linux: `~/.config/insomnia-rs/`
-- Windows: the roaming application data folder, under `insomnia-rs`.
+- macOS: `~/Library/Application Support/rustomnia/`
+- Linux: `~/.config/rustomnia/`
+- Windows: the roaming application data folder, under `rustomnia`.
 
 Nothing is sent anywhere except the requests you send.
 

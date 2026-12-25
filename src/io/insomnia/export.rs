@@ -117,7 +117,7 @@ pub fn export_workspace(w: &Workspace) -> String {
         "_type": "export",
         "__export_format": 4,
         "__export_date": iso8601(now_secs()),
-        "__export_source": "insomnia-rs",
+        "__export_source": "rustomnia",
         "resources": res,
     }))
     .unwrap_or_default()

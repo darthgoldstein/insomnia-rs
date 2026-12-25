@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_body_tab(
         &mut self,
         req: &RequestData,

@@ -7,14 +7,14 @@ use super::*;
 use crate::grpc::tests::{HANG_PROTO, PROTO, proto_file, start_echo_server, start_reflecting_server};
 use crate::model::ReqProto;
 
-fn status_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str) -> String {
+fn status_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str) -> String {
     let id = id.to_string();
     act(window, vcx, move |app, _, _| {
         app.grpc_results.get(&id).map(|r| r.0.clone()).unwrap_or_default()
     })
 }
 
-fn add_token(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn add_token(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, cx| {
         app.mutate_req(cx, |r| r.headers.push(crate::model::Pair::new("x-token", "t")))
     });
@@ -148,7 +148,7 @@ fn a_message_from_an_open_call_can_be_edited_and_sent_again(cx: &mut TestAppCont
     set_body(window, &mut vcx, r#"{"a":"first"}"#);
     act(window, &mut vcx, |app, window, cx| app.grpc_send(window, cx));
     let id2 = id.clone();
-    let received = move |app: &mut Insomnia, n: usize| {
+    let received = move |app: &mut Rustomnia, n: usize| {
         app.grpc_streams.get(&id2).is_some_and(|s| {
             s.log
                 .lock()

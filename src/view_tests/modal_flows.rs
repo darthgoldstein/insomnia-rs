@@ -3,19 +3,19 @@
 use super::*;
 use crate::app::{MenuAction, Modal, NameKind};
 
-fn type_name(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, text: &str) {
+fn type_name(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, text: &str) {
     let text = text.to_string();
     act(window, vcx, move |app, window, cx| {
         app.modal_input.update(cx, |s, cx| s.set_value(text, window, cx));
     });
 }
 
-fn confirm(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn confirm(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, window, cx| app.confirm_modal(window, cx));
     frame(window, vcx);
 }
 
-fn open_name(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, kind: NameKind) {
+fn open_name(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, kind: NameKind) {
     act(window, vcx, move |app, window, cx| {
         app.open_name_modal(kind, "", window, cx);
     });

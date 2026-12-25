@@ -1,6 +1,6 @@
 # Secret scanning for this repository. The allowlist covers test fixtures only: curl examples and
 # golden files that use placeholder hosts and credentials, and build output under target/.
-title = "insomnia-rs"
+title = "rustomnia"
 
 [extend]
 useDefault = true

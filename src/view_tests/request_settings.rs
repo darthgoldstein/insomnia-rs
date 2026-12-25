@@ -6,7 +6,7 @@ use crate::app::{MenuAction, Modal};
 use crate::model::{ItemKind, ReqProto};
 
 /// The request with `id` in the open workspace, read through the app.
-fn request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str) -> (bool, bool, bool) {
+fn request(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str) -> (bool, bool, bool) {
     let id = id.to_string();
     act(window, vcx, move |app, _, _| {
         let r = app
@@ -67,7 +67,7 @@ fn the_request_settings_dialog_for_a_request_that_is_gone_renders_empty(cx: &mut
     ));
 }
 
-fn request_proxy(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str) -> Option<String> {
+fn request_proxy(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str) -> Option<String> {
     let id = id.to_string();
     act(window, vcx, move |app, _, _| {
         app.ws()

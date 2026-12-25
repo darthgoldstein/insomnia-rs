@@ -86,7 +86,7 @@ jobs:
         run: xvfb-run --auto-servernum cargo test --locked
       - name: Check the minimum macOS version
         if: runner.os == 'macOS'
-        run: cargo build --locked && scripts/check-macos-min.sh target/debug/insomnia-rs
+        run: cargo build --locked && scripts/check-macos-min.sh target/debug/rustomnia
 
   lint:
     name: lint (all files)

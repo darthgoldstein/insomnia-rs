@@ -1,5 +1,5 @@
 {
-  "chrome.about": "About insomnia-rs",
+  "chrome.about": "About rustomnia",
   "chrome.menu": "Menu",
   "chrome.preferences": "Preferences",
   "empty.duplicate_request": "Duplicate Request",
@@ -17,7 +17,7 @@
   "menu.new_request": "New Request",
   "menu.preferences": "Preferences…",
   "menu.quick_open": "Quick Open…",
-  "menu.quit": "Quit insomnia-rs",
+  "menu.quit": "Quit rustomnia",
   "menu.request": "Request",
   "menu.send": "Send",
   "menu.toggle_sidebar": "Toggle Sidebar",

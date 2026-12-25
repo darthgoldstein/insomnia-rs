@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     /// Persist `environment.set/unset` calls from a script into the active (or base) environment.
     pub(crate) fn apply_env_diff(&mut self, before: &serde_json::Value, after: &serde_json::Value) {
         let Some((changed, removed)) = env_changes(before, after) else {

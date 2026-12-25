@@ -5,7 +5,7 @@ use super::*;
 /// How long typing must pause before it is written to disk.
 const SAVE_AFTER_TYPING: Duration = Duration::from_millis(400);
 
-impl Insomnia {
+impl Rustomnia {
     /// Populate editors from the active request.
     pub(crate) fn load_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.active_id() else {

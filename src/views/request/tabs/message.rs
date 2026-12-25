@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tab_message(
         &mut self,
         p: Pal,
@@ -210,7 +210,7 @@ impl Insomnia {
 }
 
 /// "Recent" and one chip for each recent message; a click puts it back in the editor.
-fn recent_chips(p: Pal, recent: &[String], cx: &mut Context<Insomnia>) -> Vec<AnyElement> {
+fn recent_chips(p: Pal, recent: &[String], cx: &mut Context<Rustomnia>) -> Vec<AnyElement> {
     let mut out = vec![];
     if !recent.is_empty() {
         out.push(

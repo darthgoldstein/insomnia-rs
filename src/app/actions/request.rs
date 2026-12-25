@@ -1,7 +1,7 @@
 //! Request editing, sending, code generation, import and response actions.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn request_action(
         &mut self,
         a: MenuAction,
@@ -127,7 +127,7 @@ impl Insomnia {
     }
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// Write a response body to the path the user chose, and say where it went or why it failed.
     pub(crate) fn write_response_to(&mut self, path: &std::path::Path, body: &[u8], cx: &mut Context<Self>) {
         let msg = match std::fs::write(path, body) {

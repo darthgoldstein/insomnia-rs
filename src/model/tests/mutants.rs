@@ -91,7 +91,7 @@ fn a_request_is_not_a_folder() {
 #[test]
 fn saved_data_loads_back_from_the_app_data_file() {
     assert!(
-        data_path().ends_with("insomnia-rs/data.json"),
+        data_path().ends_with("rustomnia/data.json"),
         "{}",
         data_path().display()
     );

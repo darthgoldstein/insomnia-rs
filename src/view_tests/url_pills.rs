@@ -49,13 +49,13 @@ fn typing_a_percent_brace_offers_the_template_tags_and_inserts_one(cx: &mut Test
     assert_eq!(text, "https://x.test/{% uuid %}", "{text}");
 }
 
-fn with_env(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn with_env(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, _| {
         app.ws_mut().expect("workspace").base_env = r#"{"host": "api.test", "hour": "9", "token": "t0k"}"#.into();
     });
 }
 
-fn url_text(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> String {
+fn url_text(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> String {
     act(window, vcx, |app, _, cx| app.url.read(cx).value().to_string())
 }
 

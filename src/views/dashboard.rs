@@ -1,7 +1,7 @@
 //! Dashboard: the workspace list shown when no workspace is open.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_dashboard(
         &mut self,
         _window: &mut Window,
@@ -29,7 +29,7 @@ impl Insomnia {
             })
             .collect();
 
-        h_flex().size_full().child(project_sidebar(p)).child(
+        h_flex().size_full().child(
             v_flex()
                 .flex_1()
                 .min_w_0()
@@ -161,7 +161,7 @@ impl Insomnia {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(fs_xl())
-                    .child("Local collections"),
+                    .child("Collections"),
             )
             .child(
                 h_flex()
@@ -181,37 +181,6 @@ impl Insomnia {
                     ),
             )
     }
-}
-
-/// The project list on the left of the dashboard.
-fn project_sidebar(p: Pal) -> impl IntoElement {
-    v_flex()
-        .w(px(220.))
-        .flex_none()
-        .h_full()
-        .border_r_1()
-        .border_color(p.hl_md)
-        .child(
-            div().p(pad_sm()).child(
-                div()
-                    .text_size(fs_xs())
-                    .text_color(p.muted)
-                    .font_weight(FontWeight::BOLD)
-                    .child("PROJECTS"),
-            ),
-        )
-        .child(
-            h_flex()
-                .h(lh_xs())
-                .px(pad_md())
-                .gap(sp(2.))
-                .items_center()
-                .relative()
-                .bg(p.hl_xs)
-                .child(div().absolute().left_0().top_0().h_full().w(px(2.)).bg(p.accent))
-                .child(div().text_size(fs_sm()).child("▣"))
-                .child(div().text_size(rem(1.0)).child("Local collections")),
-        )
 }
 
 /// Shown when there are no workspaces, or none match the filter.

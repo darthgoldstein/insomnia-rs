@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tab_scripts(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
         let post = self.script_post;
         let sub = |id: &'static str, label: &str, active: bool, to_post: bool, cx: &mut Context<Self>| {

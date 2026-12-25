@@ -6,14 +6,14 @@ use super::*;
 use crate::app::{MenuAction, NameKind};
 use crate::model::{Environment, ReqProto};
 
-fn set_pre_script(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, script: &str) {
+fn set_pre_script(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, script: &str) {
     let script = script.to_string();
     act(window, vcx, move |app, window, cx| {
         app.pre_script.update(cx, |s, cx| s.set_value(script, window, cx));
     });
 }
 
-fn env_data(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str) -> String {
+fn env_data(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str) -> String {
     let id = id.to_string();
     act(window, vcx, move |app, _, _| {
         app.ws()
@@ -102,7 +102,7 @@ fn a_response_tag_in_the_url_is_filled_from_the_earlier_response(cx: &mut TestAp
     );
 }
 
-fn add_environment(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str, name: &str) {
+fn add_environment(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str, name: &str) {
     let (id, name) = (id.to_string(), name.to_string());
     act(window, vcx, move |app, _, _| {
         app.ws_mut().expect("workspace").environments.push(Environment {

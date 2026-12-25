@@ -27,7 +27,7 @@ pub fn dir() -> std::path::PathBuf {
 
 /// The plugins folder in the user's data directory.
 fn user_dir() -> std::path::PathBuf {
-    dirs::data_dir().unwrap_or_default().join("insomnia-rs").join("plugins")
+    crate::model::moved_dir(&dirs::data_dir().unwrap_or_default()).join("plugins")
 }
 
 #[cfg(test)]
@@ -36,7 +36,7 @@ mod dir_tests {
 
     #[test]
     fn the_user_plugins_folder_is_in_the_data_directory() {
-        assert!(user_dir().ends_with("insomnia-rs/plugins"));
+        assert!(user_dir().ends_with("rustomnia/plugins"));
     }
 
     #[test]

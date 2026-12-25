@@ -9,7 +9,7 @@ Everything still to do on this project, in ten milestones. Work them in order: e
   the secret scan pass in CI.
 - CI passes on every job on `dev` (Linux, macOS and Windows), and the nightly workflow builds and runs the fuzz targets. `main`
   gets the same result once `dev` is merged into it.
-- There is no installer, `.app` bundle or tagged release. The app still uses the working name `insomnia-rs`.
+- There is no installer, `.app` bundle or tagged release. The app still uses the working name `rustomnia`.
 
 ---
 
@@ -237,7 +237,7 @@ Goal: "faster and lighter than Electron" is a measured, reproducible claim.
       code generation, WebSocket and gRPC message rates, and script execution. — all but the two below.
 - [x] Keypress-to-paint latency, and Insomnia's own numbers where its window can do the job. — `bench/compare.py` drives
       both windows for imports, a 10,000-request collection, search, a 50 MB response, typing and 500 sends; it found and
-      fixed slow typing, a slow sidebar and a slow large paste in insomnia-rs. Insomnia's throughput, code generation,
+      fixed slow typing, a slow sidebar and a slow large paste in rustomnia. Insomnia's throughput, code generation,
       WebSocket, gRPC and script numbers stay unmeasured, see "Not measured" in `docs/benchmarks.md`.
 - [x] Results stored as JSON under `bench/results/`, a generated Markdown summary, and a `bench/README.md` that explains how to
       reproduce every number.
@@ -255,10 +255,13 @@ Goal: "faster and lighter than Electron" is a measured, reproducible claim.
 Goal: a generically named app that nobody can mistake for Insomnia, with a README a stranger can follow. This comes last before the
 release on purpose.
 
-- [ ] Pick a name that is free on crates.io, GitHub and as a trademark; rename the crate, binary, window title, menus, About dialog
-      and README.
-- [ ] Rename the data directory with a one-time migration of `data.json` and `plugins/`, the `INSOMNIA_*` environment variables,
-      the `.insomnia.json` git-sync suffix (still reading the old one), the gRPC temp-dir prefix and the `User-Agent`.
+- [x] Pick a name that is free on crates.io, GitHub and as a trademark; rename the crate, binary, window title, menus, About dialog
+      and README. — rustomnia (Ben's choice, 2026-12-25): no crate or GitHub repository by that name. A trademark search was not
+      done. The GitHub repository keeps its name until Ben decides.
+- [x] Rename the data directory with a one-time migration of `data.json` and `plugins/`, the `INSOMNIA_*` environment variables,
+      the `.insomnia.json` git-sync suffix (still reading the old one), the gRPC temp-dir prefix and the `User-Agent`. — the
+      `insomnia-rs` folder moves to `rustomnia` on first start, secrets stored under the old name are still read, and a repository
+      that already has `<name>.insomnia.json` keeps using it.
 - [ ] An original logo, app icon and dashboard artwork; a default palette that is not Insomnia's purple; keep only bundled themes that
       are generic or clearly licensed.
 - [ ] Audit every file ported from Insomnia (`src/ui` tokens, view layout, icons): rewrite it, or keep it with the Apache-2.0 notice.

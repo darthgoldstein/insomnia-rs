@@ -311,7 +311,7 @@ mod matrix_tests {
 
     #[test]
     fn a_text_file_body_is_written_into_every_language() {
-        let file = std::env::temp_dir().join(format!("insomnia-codegen-body-{}.txt", std::process::id()));
+        let file = std::env::temp_dir().join(format!("rustomnia-codegen-body-{}.txt", std::process::id()));
         std::fs::write(&file, "from a file").unwrap();
         let p = prepared("https://a.io/upload", PreparedBody::File(file.display().to_string()));
         for (i, lang) in LANGS.iter().enumerate() {

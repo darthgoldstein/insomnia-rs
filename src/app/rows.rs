@@ -1,7 +1,7 @@
 //! Key/value rows (headers, params, form fields), bulk editing, and URL autocomplete.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn make_rows(&mut self, pairs: &[Pair], window: &mut Window, cx: &mut Context<Self>) -> Vec<KvRow> {
         pairs.iter().map(|p| self.make_row(p, window, cx)).collect()
     }

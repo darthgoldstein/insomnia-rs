@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tab_headers(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
         let bulk = self.bulk;
         v_flex()

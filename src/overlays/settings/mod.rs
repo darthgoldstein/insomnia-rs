@@ -44,7 +44,7 @@ pub(in crate::overlays) fn settings_row(p: &Pal, title: &str, desc: &str, contro
 /// Rows for the keyboard shortcuts. Each shows the key in effect and a "Change" button; while a shortcut
 /// is being changed, the next key press is saved as its override (see the body's key listener). A saved
 /// override takes effect the next time the app starts.
-fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut Context<Insomnia>) -> Vec<AnyElement> {
+fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut Context<Rustomnia>) -> Vec<AnyElement> {
     crate::bootstrap::SHORTCUTS
         .iter()
         .map(|(name, default, label)| {
@@ -97,7 +97,7 @@ fn shortcut_rows(p: &Pal, s: &Settings, capture: Option<&'static str>, cx: &mut 
 fn flag_row(
     p: &Pal,
     window: &mut Window,
-    cx: &mut Context<Insomnia>,
+    cx: &mut Context<Rustomnia>,
     id: &'static str,
     title: &str,
     desc: &str,
@@ -124,7 +124,7 @@ fn flag_row(
 #[allow(clippy::too_many_arguments, reason = "each argument is a distinct part of one row")]
 fn stepper_row(
     p: &Pal,
-    cx: &mut Context<Insomnia>,
+    cx: &mut Context<Rustomnia>,
     title: &str,
     desc: &str,
     ids: (&'static str, &'static str),
@@ -172,7 +172,7 @@ fn stepper_row(
 }
 
 /// The rows for the code editors: text size, tab width, wrapping and line numbers.
-fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Insomnia>) -> Vec<Div> {
+fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Rustomnia>) -> Vec<Div> {
     vec![
         stepper_row(
             p,
@@ -226,7 +226,7 @@ fn editor_rows(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Inso
 }
 
 /// The theme swatches. In auto mode a click assigns the theme to the matching light or dark slot.
-fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomnia>) -> impl IntoElement {
+fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Rustomnia>) -> impl IntoElement {
     let mut grid = h_flex()
         .flex_wrap()
         .gap_2()
@@ -283,7 +283,7 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
         .child(grid)
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// One row per plugin file, with a switch that turns it on or off.
     fn plugin_rows(&self, p: &Pal, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         crate::plugins::load_from(&self.plugin_dir)

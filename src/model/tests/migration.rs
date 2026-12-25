@@ -21,7 +21,7 @@ fn strip(v: &mut Value, names: &[&str]) {
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-rs-migration-{name}-{}", super::new_id("t")));
+    let dir = std::env::temp_dir().join(format!("rustomnia-migration-{name}-{}", super::new_id("t")));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
 }

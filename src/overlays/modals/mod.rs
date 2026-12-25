@@ -15,7 +15,7 @@ use gpui::*;
 use gpui_component::input::{Editor, Input};
 use gpui_component::{h_flex, v_flex};
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn modal_name(
         &mut self,
         p: Pal,
@@ -74,7 +74,7 @@ impl Insomnia {
             .gap_2()
             .items_center()
             .child(div().text_3xl().text_color(p.accent).child("◐"))
-            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("insomnia-rs"))
+            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("rustomnia"))
             .child(
                 div()
                     .text_sm()

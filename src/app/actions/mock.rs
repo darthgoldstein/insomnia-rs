@@ -1,7 +1,7 @@
 //! Mock server and client certificate actions.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn mock_action(
         &mut self,
         a: MenuAction,

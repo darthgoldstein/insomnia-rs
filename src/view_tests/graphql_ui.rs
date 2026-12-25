@@ -7,7 +7,7 @@ use crate::app::completions_for_test::{BodyCompletions, body_suggestions};
 use crate::model::{BodyKind, ReqProto};
 use gpui_component::input::{CompletionProvider, Rope};
 
-fn graphql_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, url: &str) -> String {
+fn graphql_request(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, url: &str) -> String {
     let id = new_request(window, vcx, "Graph", ReqProto::Http);
     set_url(window, vcx, url);
     act(window, vcx, |app, _, cx| {
@@ -17,7 +17,7 @@ fn graphql_request(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, 
     id
 }
 
-fn status(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> bool {
+fn status(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> bool {
     vcx.debug_bounds("gql-schema-status").is_some() && act(window, vcx, |app, _, _| app.gql_fetching.is_none())
 }
 

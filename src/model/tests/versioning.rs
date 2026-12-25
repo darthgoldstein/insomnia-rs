@@ -3,7 +3,7 @@ use crate::model::storage::decode;
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("insomnia-rs-test-{name}-{}", super::new_id("t")));
+    let dir = std::env::temp_dir().join(format!("rustomnia-test-{name}-{}", super::new_id("t")));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     dir
 }

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Side-by-side timings of insomnia-rs and Insomnia doing the same jobs in their windows.
+"""Side-by-side timings of rustomnia and Insomnia doing the same jobs in their windows.
 
 Both apps run on a virtual X display. Every timed action is a key press or click sent through XTEST, and every
 timing ends when the X server reports that the app has stopped drawing (DAMAGE events; see xdrive.py). Insomnia's
 welcome screens and import form are filled in through its DevTools port first (cdp.mjs), and so are its request
 picks; nothing that is timed goes through that port.
 
-    bench/compare.py --app insomnia-rs --exe target/release/insomnia-rs --runs 5 > rs.json
+    bench/compare.py --app rustomnia --exe target/release/rustomnia --runs 5 > rs.json
     bench/compare.py --app insomnia --exe .../Insomnia.Core-13.5.0/insomnia --runs 5 > insomnia.json
 
 Each run: import 10,000 requests, restart with them, search, receive a 50 MB JSON response, type in the URL bar.
@@ -35,7 +35,7 @@ PORT = 8795
 CDP_PORT = 9395
 SERVE_DIR = tempfile.mkdtemp(prefix="bench-serve-")
 
-# insomnia-rs's 1360×860 window is centred on the 1920×1080 display at (280, 110).
+# rustomnia's 1360×860 window is centred on the 1920×1080 display at (280, 110).
 RS = {
     "import": (1508, 174),
     "paste": (1056, 763),
@@ -50,7 +50,7 @@ RS = {
 
 
 def rs_sending(scr):
-    """insomnia-rs shows a red Cancel button in place of Send while a request is on its way."""
+    """rustomnia shows a red Cancel button in place of Send while a request is on its way."""
     r, g, b = scr.color(*RS["send"])
     return r > 180 and g < 120 and b < 120
 
@@ -150,7 +150,7 @@ class App:
         self.proc = subprocess.Popen(
             args, env=self.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
         )
-        title = "insomnia-rs" if self.kind == "insomnia-rs" else "Insomnia"
+        title = "rustomnia" if self.kind == "rustomnia" else "Insomnia"
         # A window of the previous run can still be closing; xdotool fails if it goes away mid-search, so retry.
         end = time.monotonic() + 120
         while subprocess.run(
@@ -262,7 +262,7 @@ def ins_import_form(app, scr, name):
 
 def window_center(app):
     out = subprocess.run(
-        ["xdotool", "search", "--onlyvisible", "--name", "insomnia-rs" if app.kind == "insomnia-rs" else "Insomnia"],
+        ["xdotool", "search", "--onlyvisible", "--name", "rustomnia" if app.kind == "rustomnia" else "Insomnia"],
         env=app.env(),
         capture_output=True,
         text=True,
@@ -328,9 +328,9 @@ def ins_requests_saved(home):
 def do_import(kind, app, scr, name, count):
     """Import `name` from the local server through the app's own import; seconds until the import is done.
 
-    insomnia-rs imports in one step, so the import is done when the screen goes still. Insomnia adds the requests
+    rustomnia imports in one step, so the import is done when the screen goes still. Insomnia adds the requests
     one at a time and redraws in batches with pauses, so there the import is done when its database holds them all."""
-    if kind == "insomnia-rs":
+    if kind == "rustomnia":
         # The time to paste the document into the import dialog and import it. From 2026-12-25 a document over
         # 512 KiB is imported as soon as it is pasted; a smaller one is shown first and imported with the Import
         # button. The wait between the two steps is not counted.
@@ -363,21 +363,21 @@ def do_import(kind, app, scr, name, count):
 
 
 def shortcut(kind, scr, combo):
-    """Press a shortcut. Builds of insomnia-rs before 2026-12-25 took shortcuts only while something in the window
-    had focus, and lost focus after a dialog closed, so for insomnia-rs the sidebar's filter box is clicked first to
+    """Press a shortcut. Builds of rustomnia before 2026-12-25 took shortcuts only while something in the window
+    had focus, and lost focus after a dialog closed, so for rustomnia the sidebar's filter box is clicked first to
     give it focus (the shortcuts used here act on the whole window, so this changes nothing in later builds)."""
-    if kind == "insomnia-rs":
+    if kind == "rustomnia":
         scr.click(*RS["filter"])
         scr.still(0.5)
     return scr.key(combo)
 
 
 def open_search(kind, scr):
-    """Open the quick-open search (Ctrl+P). Builds of insomnia-rs before 2026-12-25 did not put the cursor in its
-    search field, so for insomnia-rs the field is also clicked (which changes nothing in later builds)."""
+    """Open the quick-open search (Ctrl+P). Builds of rustomnia before 2026-12-25 did not put the cursor in its
+    search field, so for rustomnia the field is also clicked (which changes nothing in later builds)."""
     shortcut(kind, scr, "ctrl+p")
     scr.still(0.5)
-    if kind == "insomnia-rs":
+    if kind == "rustomnia":
         scr.click(*RS["quick_input"])
         scr.still(0.5)
     else:
@@ -394,7 +394,7 @@ def type_in_search(kind, scr, text):
     for _ in range(10):
         scr.type(text)
         scr.still(0.5)
-        if kind == "insomnia-rs" or json.loads(js("document.activeElement?.value ?? ''") or '""') == text:
+        if kind == "rustomnia" or json.loads(js("document.activeElement?.value ?? ''") or '""') == text:
             return
         scr.key("ctrl+a")
         scr.key("BackSpace")
@@ -403,10 +403,10 @@ def type_in_search(kind, scr, text):
 
 
 def pick(kind, scr, text):
-    """Open the request named `text`. In insomnia-rs, Big and Small are the first two rows of the sidebar and are
+    """Open the request named `text`. In rustomnia, Big and Small are the first two rows of the sidebar and are
     clicked there; in Insomnia, where the sidebar may show them anywhere, they are opened with its quick-open search.
     Opening a request is not timed."""
-    if kind == "insomnia-rs":
+    if kind == "rustomnia":
         scr.click(*RS[text.lower()])
         scr.still(1.0)
         return
@@ -462,8 +462,8 @@ def one_run(kind, exe, seed):
         scr.drain()
         t = app.start()
         m["start_window_ms"] = (time.monotonic() - t) * 1000
-        if kind == "insomnia-rs":
-            # insomnia-rs starts on its collection list; opening the collection is one click.
+        if kind == "rustomnia":
+            # rustomnia starts on its collection list; opening the collection is one click.
             m["start_settled_ms"] = ms(scr.settle(t, quiet=1.0))
             c = scr.click(*RS["card"])
             m["open_collection_ms"] = ms(scr.settle(c, quiet=1.0))
@@ -496,7 +496,7 @@ def one_run(kind, exe, seed):
         scr.still(0.5)
         before = app.memory()
         k = scr.key("ctrl+Return")
-        if kind == "insomnia-rs":
+        if kind == "rustomnia":
             m["big_response_ms"] = ms(scr.settle_after(k, lambda: rs_sending(scr), quiet=2.0, timeout=600))
         else:
             # Insomnia animates a spinner while the request is on its way, so the screen settles only once it has
@@ -539,7 +539,7 @@ def long_session(kind, exe, sends=500):
         scr.still(1.0)
         do_import(kind, app, scr, "e0.json", 2)
         point(scr, *window_center(app))
-        if kind == "insomnia-rs":
+        if kind == "rustomnia":
             scr.click(*RS["card"])
             scr.still(1.0)
         pick(kind, scr, "Small")
@@ -567,7 +567,7 @@ def long_session(kind, exe, sends=500):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--app", choices=["insomnia-rs", "insomnia"], required=True)
+    ap.add_argument("--app", choices=["rustomnia", "insomnia"], required=True)
     ap.add_argument("--exe", required=True)
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--sends", type=int, default=500)

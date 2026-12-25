@@ -4,7 +4,7 @@ use super::*;
 /// Pasted text larger than this (in bytes) is imported straight away instead of being shown in the import dialog.
 const IMPORT_PREVIEW_LIMIT: usize = 512 * 1024;
 
-impl Insomnia {
+impl Rustomnia {
     pub fn open_name_modal(&mut self, kind: NameKind, initial: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.modal_input.update(cx, |s, cx| {
             s.set_value(initial.to_string(), window, cx);
@@ -184,7 +184,7 @@ fn header_from_line(line: &str) -> Option<Pair> {
     })
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// Set the colour of a sub environment.
     pub(crate) fn set_env_color(&mut self, id: &str, color: u32, cx: &mut Context<Self>) {
         self.with_ws(|w| {

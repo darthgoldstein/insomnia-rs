@@ -10,9 +10,9 @@ use gpui::Entity;
 use gpui_component::input::{EditorState, InputState};
 
 pub(super) fn focus_input(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    pick: impl FnOnce(&Insomnia) -> Entity<InputState> + 'static,
+    pick: impl FnOnce(&Rustomnia) -> Entity<InputState> + 'static,
 ) {
     act(window, vcx, move |app, window, cx| {
         pick(app).update(cx, |s, cx| s.focus(window, cx));
@@ -21,9 +21,9 @@ pub(super) fn focus_input(
 }
 
 pub(super) fn focus_editor(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    pick: impl FnOnce(&Insomnia) -> Entity<EditorState> + 'static,
+    pick: impl FnOnce(&Rustomnia) -> Entity<EditorState> + 'static,
 ) {
     act(window, vcx, move |app, window, cx| {
         pick(app).update(cx, |s, cx| s.focus(window, cx));
@@ -31,7 +31,7 @@ pub(super) fn focus_editor(
     frame(window, vcx);
 }
 
-fn set_tab(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, tab: ReqTab) {
+fn set_tab(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, tab: ReqTab) {
     act(window, vcx, move |app, _, _| app.req_tab = tab);
     frame(window, vcx);
 }
@@ -44,7 +44,7 @@ fn the_auth_fields_report_their_edits(cx: &mut TestAppContext) {
         app.mutate_req(cx, |r| r.auth.kind = AuthKind::Basic)
     });
     set_tab(window, &mut vcx, ReqTab::Auth);
-    let fields: [fn(&Insomnia) -> Entity<InputState>; 6] = [
+    let fields: [fn(&Rustomnia) -> Entity<InputState>; 6] = [
         |a| a.auth_a.clone(),
         |a| a.auth_b.clone(),
         |a| a.auth_c.clone(),

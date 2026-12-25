@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     /// Send the introspection query with the request's URL, headers, auth and certificates, and keep the schema
     /// it returns for the request. The body editor then suggests its fields.
     pub fn fetch_graphql_schema(&mut self, window: &mut Window, cx: &mut Context<Self>) {

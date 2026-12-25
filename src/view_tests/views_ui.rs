@@ -11,13 +11,13 @@ use crate::model::ReqProto;
 use gpui::{Modifiers, MouseButton, point, px};
 
 /// Dispatches an action from the window root, which must hold focus for the action to reach it.
-fn dispatch(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, action: impl gpui::Action) {
+fn dispatch(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, action: impl gpui::Action) {
     act(window, vcx, |app, window, cx| app.focus.focus(window, cx));
     vcx.dispatch_action(action);
     frame(window, vcx);
 }
 
-fn modal_is_settings(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> bool {
+fn modal_is_settings(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> bool {
     act(window, vcx, |app, _, _| matches!(app.modal, Some(Modal::Settings)))
 }
 
@@ -153,7 +153,7 @@ fn new_request_and_folder_do_nothing_without_an_open_workspace(cx: &mut TestAppC
 #[gpui::test]
 fn closing_removes_a_menu_first_and_clicking_outside_a_menu_dismisses_it(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    let open = |window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext| {
+    let open = |window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext| {
         act(window, vcx, |app, _, cx| {
             app.open_menu(
                 point(px(120.), px(120.)),
@@ -165,7 +165,7 @@ fn closing_removes_a_menu_first_and_clicking_outside_a_menu_dismisses_it(cx: &mu
         frame(window, vcx);
     };
     let is_open =
-        |window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext| act(window, vcx, |app, _, _| app.menu.is_some());
+        |window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext| act(window, vcx, |app, _, _| app.menu.is_some());
 
     open(window, &mut vcx);
     dispatch(window, &mut vcx, CloseOverlay);

@@ -1,4 +1,4 @@
-//! Engine benchmarks: the parts of insomnia-rs that do the work behind the window, driven through the library's
+//! Engine benchmarks: the parts of rustomnia that do the work behind the window, driven through the library's
 //! public API against servers started here on 127.0.0.1.
 //!
 //! Run one case per process, so each measurement starts cold and its peak memory is its own:
@@ -10,8 +10,8 @@
 //! the cases.
 #![allow(clippy::print_stdout, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use insomnia_rs::http::{Prepared, PreparedBody, Tls};
-use insomnia_rs::model::{self, Settings};
+use rustomnia::http::{Prepared, PreparedBody, Tls};
+use rustomnia::model::{self, Settings};
 use serde_json::{Map, Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -37,8 +37,8 @@ const CASES: &[&str] = &[
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--bench").collect();
     // Scripts run in a worker started from the current executable, as in the app.
-    if args.first().map(String::as_str) == Some(insomnia_rs::sandbox::WORKER_FLAG) {
-        let code = insomnia_rs::sandbox::worker_main(&mut std::io::stdin().lock(), &mut std::io::stdout().lock());
+    if args.first().map(String::as_str) == Some(rustomnia::sandbox::WORKER_FLAG) {
+        let code = rustomnia::sandbox::worker_main(&mut std::io::stdin().lock(), &mut std::io::stdout().lock());
         std::process::exit(code);
     }
     match args.first().map(String::as_str) {
@@ -119,10 +119,10 @@ fn run_case(case: &str) -> Map<String, Value> {
             };
             let text = insomnia_export(n);
             let t = Instant::now();
-            let ws = insomnia_rs::io::import_any(&text).unwrap();
+            let ws = rustomnia::io::import_any(&text).unwrap();
             m.insert("import_ms".into(), ms(t.elapsed()));
             let t = Instant::now();
-            let out = insomnia_rs::io::export_workspace(&ws[0]);
+            let out = rustomnia::io::export_workspace(&ws[0]);
             m.insert("export_ms".into(), ms(t.elapsed()));
             assert!(out.len() > n * 50);
             let dir = scratch(case);
@@ -147,16 +147,16 @@ fn run_case(case: &str) -> Map<String, Value> {
             let rounds = 200;
             let t = Instant::now();
             for _ in 0..rounds {
-                for lang in 0..insomnia_rs::codegen::LANGS.len() {
-                    std::hint::black_box(insomnia_rs::codegen::generate(lang, &p));
+                for lang in 0..rustomnia::codegen::LANGS.len() {
+                    std::hint::black_box(rustomnia::codegen::generate(lang, &p));
                 }
             }
-            let each = secs(t.elapsed()) * 1e6 / (rounds * insomnia_rs::codegen::LANGS.len()) as f64;
+            let each = secs(t.elapsed()) * 1e6 / (rounds * rustomnia::codegen::LANGS.len()) as f64;
             m.insert("per_snippet_us".into(), json!(each));
         }
         "script" => {
             let input = json!({
-                "request": insomnia_rs::script::request_json("http://127.0.0.1/a", "POST", &[], "{\"a\":1}"),
+                "request": rustomnia::script::request_json("http://127.0.0.1/a", "POST", &[], "{\"a\":1}"),
                 "environment": {"token": "t"}
             });
             let code = "const body = JSON.parse(insomnia.request.body.raw || '{}');\n\
@@ -166,7 +166,7 @@ fn run_case(case: &str) -> Map<String, Value> {
             let rounds = 20;
             let t = Instant::now();
             for _ in 0..rounds {
-                let out = insomnia_rs::script::run(code, &input);
+                let out = rustomnia::script::run(code, &input);
                 assert!(out.error.is_none(), "{:?}", out.error);
             }
             m.insert(
@@ -176,7 +176,7 @@ fn run_case(case: &str) -> Map<String, Value> {
         }
         "websocket" => {
             let port = serve_ws();
-            let c = insomnia_rs::ws::WsConn::connect(format!("ws://127.0.0.1:{port}"), vec![], Default::default());
+            let c = rustomnia::ws::WsConn::connect(format!("ws://127.0.0.1:{port}"), vec![], Default::default());
             let deadline = Instant::now() + Duration::from_secs(10);
             while !c.open.load(std::sync::atomic::Ordering::SeqCst) {
                 assert!(Instant::now() < deadline, "connected");
@@ -194,7 +194,7 @@ fn run_case(case: &str) -> Map<String, Value> {
                     .lock()
                     .unwrap()
                     .iter()
-                    .any(|(d, s)| matches!(d, insomnia_rs::ws::Dir::In) && *s == last);
+                    .any(|(d, s)| matches!(d, rustomnia::ws::Dir::In) && *s == last);
                 if done {
                     break;
                 }
@@ -207,11 +207,11 @@ fn run_case(case: &str) -> Map<String, Value> {
             let port = serve_grpc();
             let file = scratch("grpc").join("t.proto");
             std::fs::write(&file, PROTO).unwrap();
-            let (pool, _) = insomnia_rs::grpc::load_proto(file.to_str().unwrap()).unwrap();
+            let (pool, _) = rustomnia::grpc::load_proto(file.to_str().unwrap()).unwrap();
             let n = 200;
             let t = Instant::now();
             for _ in 0..n {
-                let r = insomnia_rs::grpc::call_with(
+                let r = rustomnia::grpc::call_with(
                     pool.clone(),
                     "/t.Echo/Say".into(),
                     format!("http://127.0.0.1:{port}"),
@@ -272,16 +272,16 @@ fn prepared(headers: usize, path: &str) -> Prepared {
     }
 }
 
-fn send(port: u16, path: &str) -> insomnia_rs::http::Response {
+fn send(port: u16, path: &str) -> rustomnia::http::Response {
     let mut p = prepared(2, path);
     p.url = format!("http://127.0.0.1:{port}{path}");
-    insomnia_rs::http::send(
+    rustomnia::http::send(
         p,
         &Settings::default(),
         vec![],
         true,
         Tls::default(),
-        &insomnia_rs::platform::System,
+        &rustomnia::platform::System,
     )
 }
 
@@ -382,7 +382,7 @@ impl tonic::codegen::Service<http::Request<tonic::body::Body>> for EchoSvc {
             }
         }
         Box::pin(async move {
-            let mut grpc = tonic::server::Grpc::new(insomnia_rs::grpc::codec::RawCodec);
+            let mut grpc = tonic::server::Grpc::new(rustomnia::grpc::codec::RawCodec);
             Ok(grpc.unary(Echo, req).await)
         })
     }
@@ -433,7 +433,7 @@ fn insomnia_export(n: usize) -> String {
 
 /// Write a `data.json` holding one collection of `n` requests, for the window benchmarks.
 fn make_data(n: usize, path: &std::path::Path) {
-    let ws = insomnia_rs::io::import_any(&insomnia_export(n)).unwrap();
+    let ws = rustomnia::io::import_any(&insomnia_export(n)).unwrap();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).unwrap();
     }

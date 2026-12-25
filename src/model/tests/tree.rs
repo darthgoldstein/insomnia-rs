@@ -227,7 +227,7 @@ fn request_order_is_the_item_list_order_and_survives_a_save() {
     };
     assert_eq!(shown(&ws), vec!["d", "b", "c", "a"]);
 
-    let dir = std::env::temp_dir().join(format!("insomnia-rs-order-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustomnia-order-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("dir");
     let path = dir.join("data.json");
     let mut data = Data::default();

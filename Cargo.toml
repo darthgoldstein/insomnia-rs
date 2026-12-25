@@ -1,12 +1,12 @@
 [package]
-name = "insomnia-rs"
+name = "rustomnia"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 
 [features]
 default = []
-# Offscreen screenshot hook (INSOMNIA_SHOT). Needs gpui test-support for render_to_image; never part of release builds.
+# Offscreen screenshot hook (RUSTOMNIA_SHOT). Needs gpui test-support for render_to_image; never part of release builds.
 screenshots = ["gpui/test-support", "gpui_platform/test-support"]
 
 [dependencies]

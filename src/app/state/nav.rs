@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(crate) fn ws(&self) -> Option<&Workspace> {
         let id = self.cur_ws.as_ref()?;
         self.data.workspaces.iter().find(|w| &w.id == id)

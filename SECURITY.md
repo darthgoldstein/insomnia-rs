@@ -15,7 +15,7 @@ None are open now; platform code signing is tracked with the installers in Miles
 - **Credentials in requests and collections:** basic, bearer, digest and API-key values, OAuth client secrets and
   passwords, proxy addresses that carry a password, client-certificate passphrases and private environments. They are
   kept in the operating system's secret store (macOS Keychain, Windows Credential Manager, the Secret Service on
-  Linux) under the service name `insomnia-rs`, not in `data.json`. Files from older builds are moved on their first
+  Linux) under the service name `rustomnia`, not in `data.json`. Files from older builds are moved on their first
   save, and the rotated backups are scrubbed. Where no secret store is available they stay in `data.json`, and when
   the store cannot be read at start-up the app says so and leaves the store untouched. Client-certificate and CA
   _paths_ stay in `data.json`. Collections you export, and Git Sync, include request credentials but not private

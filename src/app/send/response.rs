@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(crate) fn on_response(&mut self, id: String, mut res: Response, window: &mut Window, cx: &mut Context<Self>) {
         self.sending.remove(&id);
         // The console keeps what was sent and said, but never the values of secret-looking variables.
@@ -313,7 +313,7 @@ mod runner_row_tests {
     }
 }
 
-impl Insomnia {
+impl Rustomnia {
     /// Delete the spilled body files of responses that have left the history. A file is kept while any history
     /// entry or shown response still uses it, so a response that was shown again is not lost.
     pub(crate) fn release_spilled(&self, gone: Vec<Response>) {

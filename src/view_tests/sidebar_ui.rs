@@ -31,14 +31,14 @@ const TOGGLES: [&str; 8] = [
 ];
 
 fn modal_is(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
     f: impl FnOnce(&Modal) -> bool + Send + 'static,
 ) -> bool {
     act(window, vcx, move |app, _, _| app.modal.as_ref().is_some_and(f))
 }
 
-fn folder_expanded(app: &Insomnia) -> bool {
+fn folder_expanded(app: &Rustomnia) -> bool {
     app.ws()
         .expect("ws")
         .items
@@ -48,7 +48,7 @@ fn folder_expanded(app: &Insomnia) -> bool {
         .expanded
 }
 
-fn row_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &str) -> usize {
+fn row_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, name: &str) -> usize {
     let name = name.to_string();
     act(window, vcx, move |app, _, _| {
         let w = app.ws().expect("workspace");
@@ -59,14 +59,14 @@ fn row_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, name: &st
     })
 }
 
-fn right_click(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
+fn right_click(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, selector: &'static str) {
     let at = vcx.debug_bounds(selector).expect("row is drawn").center();
     vcx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
     vcx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
     frame(window, vcx);
 }
 
-fn seeded(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
+fn seeded(cx: &mut TestAppContext) -> (WindowHandle<Rustomnia>, VisualTestContext) {
     let (window, mut vcx) = open_app(cx);
     act(window, &mut vcx, |app, window, cx| {
         app.create_workspace("Side", window, cx)
@@ -169,7 +169,7 @@ fn right_clicking_and_the_more_button_open_the_item_menu(cx: &mut TestAppContext
     assert_eq!(count, 3);
 }
 
-fn click_menu_items_rename(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn click_menu_items_rename(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     let index = act(window, vcx, |app, _, _| {
         app.menu
             .as_ref()
@@ -191,7 +191,7 @@ fn the_folder_menu_offers_new_requests_and_folders_inside(cx: &mut TestAppContex
     )));
 }
 
-fn click_menu_items_new_folder(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn click_menu_items_new_folder(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     let index = act(window, vcx, |app, _, _| {
         app.menu
             .as_ref()
@@ -258,7 +258,7 @@ fn a_folder_menu_starts_a_websocket_request_inside_it(cx: &mut TestAppContext) {
     )));
 }
 
-fn click_menu_label(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, label: &str) {
+fn click_menu_label(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, label: &str) {
     let index = act(window, vcx, {
         let label = label.to_string();
         move |app, _, _| {
@@ -286,7 +286,7 @@ fn an_empty_workspace_offers_a_new_request_button(cx: &mut TestAppContext) {
 }
 
 /// The text of the confirmation dialog that is open, or nothing.
-fn confirm_text(app: &Insomnia) -> String {
+fn confirm_text(app: &Rustomnia) -> String {
     app.modal
         .as_ref()
         .and_then(|m| {

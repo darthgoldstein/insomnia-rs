@@ -6,12 +6,12 @@ use super::*;
 use crate::app::ReqTab;
 use crate::model::AuthKind;
 
-fn open_auth_tab(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn open_auth_tab(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     act(window, vcx, |app, _, _| app.req_tab = ReqTab::Auth);
     frame(window, vcx);
 }
 
-fn auth_of(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) -> crate::model::Auth {
+fn auth_of(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) -> crate::model::Auth {
     act(window, vcx, |app, _, _| {
         app.active_req().map(|r| r.auth.clone()).expect("request")
     })
@@ -84,7 +84,7 @@ fn each_auth_kind_draws_its_fields_without_error(cx: &mut TestAppContext) {
     }
 }
 
-fn open_auth_tab_request(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
+fn open_auth_tab_request(cx: &mut TestAppContext) -> (WindowHandle<Rustomnia>, VisualTestContext) {
     let (window, mut vcx) = open_app(cx);
     new_http(window, &mut vcx, "Authorised");
     open_auth_tab(window, &mut vcx);

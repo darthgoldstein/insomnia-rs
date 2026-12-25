@@ -1,6 +1,6 @@
 //! View tests: the real `Insomnia` root rendered in a gpui test window, driven through its state and events.
 
-use crate::app::{Insomnia, Modal, NameKind};
+use crate::app::{Modal, NameKind, Rustomnia};
 use crate::model::ReqProto;
 use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 
@@ -54,22 +54,22 @@ mod url_pills;
 mod views_ui;
 mod workspace;
 
-pub(crate) fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Insomnia>, VisualTestContext) {
+pub(crate) fn open_app(cx: &mut TestAppContext) -> (WindowHandle<Rustomnia>, VisualTestContext) {
     cx.update(gpui_component::init);
-    let window = cx.add_window(Insomnia::new);
+    let window = cx.add_window(Rustomnia::new);
     let mut vcx = VisualTestContext::from_window(window.into(), cx);
     frame(window, &mut vcx);
     (window, vcx)
 }
 
 /// Re-render the root after a state change.
-fn frame(_window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn frame(_window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
 }
 
 /// Replace the open modal and render it.
-fn show_modal(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, modal: Option<Modal>) {
+fn show_modal(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, modal: Option<Modal>) {
     let _ = window.update(vcx, |app, _, cx| {
         app.modal = modal;
         cx.notify();
@@ -79,9 +79,9 @@ fn show_modal(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, modal
 
 /// Run `f` against the app inside its window, with the window and context it would receive from gpui.
 pub(crate) fn act<R>(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    f: impl FnOnce(&mut Insomnia, &mut gpui::Window, &mut gpui::Context<Insomnia>) -> R,
+    f: impl FnOnce(&mut Rustomnia, &mut gpui::Window, &mut gpui::Context<Rustomnia>) -> R,
 ) -> R {
     window
         .update(vcx, |app, window, cx| f(app, window, cx))
@@ -115,9 +115,9 @@ fn ok_reply(body: &str) -> String {
 
 /// Render frames until `ready` holds or a few seconds pass; background work finishes on its own threads.
 fn wait_for(
-    window: WindowHandle<Insomnia>,
+    window: WindowHandle<Rustomnia>,
     vcx: &mut VisualTestContext,
-    mut ready: impl FnMut(&mut Insomnia) -> bool,
+    mut ready: impl FnMut(&mut Rustomnia) -> bool,
 ) -> bool {
     let mut reached = false;
     for _ in 0..400 {

@@ -1,4 +1,4 @@
-# insomnia-rs
+# rustomnia
 
 > **Work in progress: not ready for use.** The app is unfinished, has had no outside security review and has no
 > release yet. Expect missing features, bugs and changes to the data format. Please don't rely on it for real work or
@@ -31,7 +31,7 @@ notarization are not done yet, so there is no installer or `.app` bundle to down
     cargo run            # debug build
     cargo run --release  # release build
 
-Data is stored in `~/Library/Application Support/insomnia-rs/data.json` on macOS (the platform config directory elsewhere).
+Data is stored in `~/Library/Application Support/rustomnia/data.json` on macOS (the platform config directory elsewhere).
 To reset the app, quit it and delete that file. A corrupt file is moved aside as `data.json.corrupt-<time>`, not overwritten.
 
 ## How to build
@@ -85,7 +85,7 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
   `settings.shortcuts` in `data.json`.
 - Large responses: bodies over 8 MiB are written to a file in the app's `responses` folder instead of being held in memory.
   The files are cleared when the app starts and when a response leaves the history.
-- JavaScript plugins: drop `*.js` files in `~/Library/Application Support/insomnia-rs/plugins/` (`requestHooks`, `responseHooks`,
+- JavaScript plugins: drop `*.js` files in `~/Library/Application Support/rustomnia/plugins/` (`requestHooks`, `responseHooks`,
   `templateTags`; `require` gives a sandboxed `path`, `crypto`, read-only `fs` and other plugin files).
 
 ### Partial
@@ -113,13 +113,13 @@ every measurement, what was not measured and why, and [bench/README.md](bench/RE
 
 <!-- bench:comparison:start -->
 
-|                                  | insomnia-rs 0.1.0 | Insomnia 13.5.0 |
-| -------------------------------- | ----------------: | --------------: |
-| Start, launch to window shown    |            567 ms |        1,524 ms |
-| Idle memory (PSS, all processes) |           161 MiB |         773 MiB |
-| Idle CPU (share of one core)     |            0.50 % |          66.6 % |
-| Processes                        |                 1 |               7 |
-| Size on disk                     |          62.9 MiB |       1,652 MiB |
+|                                  | rustomnia 0.1.0 | Insomnia 13.5.0 |
+| -------------------------------- | --------------: | --------------: |
+| Start, launch to window shown    |          567 ms |        1,524 ms |
+| Idle memory (PSS, all processes) |         161 MiB |         773 MiB |
+| Idle CPU (share of one core)     |          0.50 % |          66.6 % |
+| Processes                        |               1 |               7 |
+| Size on disk                     |        62.9 MiB |       1,652 MiB |
 
 <!-- bench:comparison:end -->
 
@@ -164,7 +164,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers the checks to run and t
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
 
 Acknowledgements: [GPUI](https://www.gpui.rs/) and [gpui-component](https://github.com/longbridge/gpui-component), FontAwesome Free (bundled icon font),
-`reqwest`, `tonic`, `boa`, `tungstenite` and `rustls`. Third-party licences are listed in `NOTICE` once it exists (tracked in `PLAN.md`).
+`reqwest`, `tonic`, `boa`, `tungstenite` and `rustls`. Material derived from Insomnia and the bundled icon font are listed in [NOTICE](NOTICE).
 
 ## AI usage
 
@@ -236,7 +236,7 @@ automatically.
 
 ## Debug screenshots
 
-`cargo run --features screenshots` with `INSOMNIA_SHOT=<dir> INSOMNIA_SCENES=get,params,prefs` renders the named scenes offscreen to PNGs (see `debug_scene` in `src/app.rs`) and exits. The `screenshots` feature enables gpui's `test-support`; default and release builds leave it out. On Linux, gpui's `render_to_image` is not implemented, so run `scripts/screenshots-xvfb.sh <dir> get,params` under `xvfb-run` instead (it captures the virtual screen). The `prefs` scene currently captures a black screen on Linux.
+`cargo run --features screenshots` with `RUSTOMNIA_SHOT=<dir> RUSTOMNIA_SCENES=get,params,prefs` renders the named scenes offscreen to PNGs (see `debug_scene` in `src/app.rs`) and exits. The `screenshots` feature enables gpui's `test-support`; default and release builds leave it out. On Linux, gpui's `render_to_image` is not implemented, so run `scripts/screenshots-xvfb.sh <dir> get,params` under `xvfb-run` instead (it captures the virtual screen). The `prefs` scene currently captures a black screen on Linux.
 
 ## License
 
@@ -245,4 +245,4 @@ Unless you explicitly state otherwise, any contribution intentionally submitted 
 Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
 
 Third-party material (bundled FontAwesome Free icon font, ported design tokens and themes, dependencies) keeps its own licence;
-a consolidated `NOTICE` is tracked in [PLAN.md](PLAN.md). This project is not affiliated with Kong Inc. or the Insomnia project.
+see [NOTICE](NOTICE). This project is not affiliated with Kong Inc. or the Insomnia project.

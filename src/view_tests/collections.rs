@@ -8,7 +8,7 @@ use crate::app::{MenuAction, Modal};
 use crate::model::{Item, ItemKind, ReqProto, RequestData};
 use gpui::Focusable;
 
-fn add_folder(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext, id: &str, name: &str) {
+fn add_folder(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext, id: &str, name: &str) {
     let (id, name) = (id.to_string(), name.to_string());
     act(window, vcx, move |app, _, _| {
         app.ws_mut().expect("workspace").items.push(Item {

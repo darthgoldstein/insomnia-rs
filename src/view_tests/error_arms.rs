@@ -7,7 +7,7 @@ use super::*;
 use crate::app::{KvKind, MenuAction};
 use crate::model::ReqProto;
 
-fn no_workspace(window: WindowHandle<Insomnia>, vcx: &mut VisualTestContext) {
+fn no_workspace(window: WindowHandle<Rustomnia>, vcx: &mut VisualTestContext) {
     let _ = new_request(window, vcx, "Anchor", ReqProto::Http);
     act(window, vcx, |app, _, _| app.cur_ws = None);
 }

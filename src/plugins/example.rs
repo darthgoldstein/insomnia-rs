@@ -1,7 +1,7 @@
 //! The example plugin written to the plugins folder on first run.
 
 pub const EXAMPLE_NAME: &str = "example-plugin.js";
-pub const EXAMPLE: &str = r#"// Example insomnia-rs plugin. Edit it, or add more *.js files next to it.
+pub const EXAMPLE: &str = r#"// Example rustomnia plugin. Edit it, or add more *.js files next to it.
 module.exports.requestHooks = [
   (context) => {
     context.request.setHeader('X-Plugin', 'example');

@@ -17,8 +17,8 @@ fn choice_button(
     width: f32,
     menu_width: f32,
     p: Pal,
-    menu: fn(&Insomnia) -> Vec<MenuItemDef>,
-    cx: &mut Context<Insomnia>,
+    menu: fn(&Rustomnia) -> Vec<MenuItemDef>,
+    cx: &mut Context<Rustomnia>,
 ) -> impl IntoElement + use<> {
     header_button(id, label.to_string(), &p)
         .debug_selector(move || id.to_string())
@@ -37,7 +37,7 @@ fn choice_button(
         }))
 }
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn render_auth_tab(&mut self, req: &RequestData, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = self.pal;
         let kind = req.auth.kind;
@@ -198,7 +198,7 @@ impl Insomnia {
 }
 
 /// Grant types offered for OAuth 2, with the current one ticked.
-fn grant_menu(this: &Insomnia) -> Vec<MenuItemDef> {
+fn grant_menu(this: &Rustomnia) -> Vec<MenuItemDef> {
     let cur = this.active_req().map(|r| r.auth.g.clone()).unwrap_or_default();
     vec![
         MenuItemDef::new(
@@ -220,7 +220,7 @@ fn grant_menu(this: &Insomnia) -> Vec<MenuItemDef> {
 }
 
 /// Where an API key is sent: as a header or in the query string.
-fn placement_menu(_this: &Insomnia) -> Vec<MenuItemDef> {
+fn placement_menu(_this: &Rustomnia) -> Vec<MenuItemDef> {
     vec![
         MenuItemDef::new("Header", MenuAction::SetApiKeyIn("header".into())),
         MenuItemDef::new("Query Params", MenuAction::SetApiKeyIn("query".into())),

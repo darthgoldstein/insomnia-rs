@@ -1,7 +1,7 @@
 //! Plugins, gRPC, git, file picking and cookies.
 use super::*;
 
-impl Insomnia {
+impl Rustomnia {
     pub(super) fn tool_action(
         &mut self,
         a: MenuAction,
