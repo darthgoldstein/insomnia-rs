@@ -183,8 +183,11 @@ Goal: it is safe to keep real credentials in the app.
 - [x] A written review of the `boa_engine` configuration for scripts and plugins, and a way to stop an abandoned script thread
       before it reaches the loop limit. — `docs/architecture/script-engine-review.md`; scripts and plugins run in a worker
       process (`src/sandbox.rs`) that is killed at the time limit, tested in `tests/worker.rs`.
-- [ ] Close the open gaps marked in `SECURITY.md`'s threat model.
-- [ ] An outside security review before the first release, and a README note that says when it happened.
+- [x] Close the open gaps marked in `SECURITY.md`'s threat model. — per-request certificate checks with a warning were
+      done in M4; releases now carry a signed build provenance attestation. Platform code signing needs certificates and
+      moves to Milestone 10 with the installers.
+- [ ] An outside security review before the first release, and a README note that says when it happened. — Left open: it
+      needs a reviewer outside the project. `SECURITY.md` and `docs/architecture/script-engine-review.md` are ready for one.
 
 **Done when:** `data.json` holds no secrets, and `SECURITY.md` lists no open gaps.
 

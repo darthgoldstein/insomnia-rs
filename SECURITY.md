@@ -7,7 +7,8 @@ This project has not had a security audit. Do not store production secrets in it
 
 ## Threat model
 
-What the app does with data, and what it trusts. Items marked **open** are known gaps, tracked in `PLAN.md` Phase 5.2.
+What the app does with data, and what it trusts. Items marked **open** are known gaps, tracked in `PLAN.md` Milestone 6.
+None are open now; platform code signing is tracked with the installers in Milestone 10.
 
 ### Assets
 
@@ -52,7 +53,8 @@ this setup.
 ### TLS
 
 - Certificate and hostname verification is **on by default** (`Settings.validate_ssl`, tested).
-- Turning it off is a global setting, not per request. **Open:** per-request disabling with a visible warning.
+- It can also be turned off for one request (HTTP, WebSocket and gRPC). While it is off, a warning under the URL bar
+  says so and has a button that turns it back on.
 
 ### Local services
 
@@ -68,4 +70,9 @@ this setup.
 
 - `cargo deny` checks licences, advisories and sources (crates.io only). `cargo audit` runs in CI; known
   "unmaintained" notices are accepted by ID in `.github/workflows/ci.yml` until upstream replaces the crates.
-- Release binaries are not yet signed or notarised.
+- Each release archive has a signed build provenance attestation, so anyone can check it was built by this
+  repository's release workflow: `gh attestation verify <archive> --repo darthgoldstein/insomnia-rs`. `SHA256SUMS`
+  lists every archive's checksum.
+- Platform code signing (an Apple Developer ID with notarization, a Windows code signing certificate) needs
+  certificates the project does not hold yet. It is planned with the installers in `PLAN.md` Milestone 10; until then
+  macOS and Windows will warn that the app is from an unknown developer.

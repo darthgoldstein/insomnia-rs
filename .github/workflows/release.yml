@@ -1,7 +1,8 @@
 name: Release
 
-# Runs on version tags (v0.1.0, v0.2.0, ...). Builds an archive per platform, writes SHA256SUMS and publishes a GitHub Release.
-# Not yet done (see PLAN.md Phase 4 and 5.4b): macOS code signing and notarization, Windows code signing, .dmg/.msi/.deb
+# Runs on version tags (v0.1.0, v0.2.0, ...). Builds an archive per platform, writes SHA256SUMS, records a signed build
+# provenance attestation for every archive and publishes a GitHub Release.
+# Not yet done (see PLAN.md Milestone 10): macOS code signing and notarization, Windows code signing, .dmg/.msi/.deb
 # packaging, package-manager publishing, and an SBOM.
 
 on:
@@ -86,6 +87,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Sign the build provenance attestation with the workflow's identity and store it on GitHub.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -95,6 +99,13 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+
+      # Anyone can check that an archive was built by this workflow from this repository:
+      # gh attestation verify <archive> --repo darthgoldstein/insomnia-rs
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
 
       - name: Create the GitHub release
         env:
