@@ -61,7 +61,9 @@ Goal: the static checks catch bugs and drift on their own, and the large modules
 - [~] Bug finding in the nightly job: `cargo miri test` on the pure modules (`model`, `io`, `http` parsing, the JSON filter,
   interpolation); AddressSanitizer and ThreadSanitizer on the WebSocket, mock server and gRPC tests; `cargo mutants` on `model`,
   `io`, `codegen` and the pure `http` logic, with a surviving-mutant budget. — miri (123 tests) and both sanitizers (108 tests)
-  pass in the nightly. Mutation tests run per module and report surviving mutants; set the budget from the first full run.
+  pass in the nightly. Budgets are set for `model` (1), `io` (0) and `codegen` (0) from the first full run; the model tests
+  had been checking a copy of `path_param_names`, which is fixed. `http` waits for a full run with the new 60 second timeout
+  (a looping mutant shut a runner down at 300 seconds).
 - [x] Architecture checks: a module dependency graph (`cargo modules` or `cargo-depgraph`) that fails CI if `model`, `io`, `http`,
       `script` or `codegen` import the UI layer; complexity and function-length reports (`rust-code-analysis`); duplicate-code
       detection (`jscpd`) with a ratchet; dead-code checks for each feature combination. — done with `scripts/check-layers.sh`
@@ -128,17 +130,24 @@ recorded with an upstream issue link).
 
 Goal: the everyday request and response features match what Insomnia users expect.
 
-- [ ] Render PDF responses (today there is only a save button).
-- [ ] Import the formats that upstream's importer fixtures show failing here: Insomnia v1, v2 and v3 exports, Insomnia v4 YAML,
+- [x] Render PDF responses (today there is only a save button). — drawn with `hayro` (pure Rust), first 30 pages, off the main
+      thread; the save button stays for longer documents and ones it cannot draw.
+- [x] Import the formats that upstream's importer fixtures show failing here: Insomnia v1, v2 and v3 exports, Insomnia v4 YAML,
       Postman environment files, and three of upstream's five HAR fixtures (minimal, shallow and form data). Only the deep one
-      imports today. The list that does import is in `src/io/tests/upstream_fixtures.txt`.
-- [ ] GraphQL schema introspection and autocomplete in the query editor.
-- [ ] Per-request proxy, and a cookie editor for each cookie jar.
-- [ ] URL and variable editing: an inline edit popover for pills, autocomplete in header values and bodies, popups that do not
-      overlap the tabs, and a keyboard test with real input.
-- [ ] A visible warning in the request itself when certificate checking is turned off (today the switch only shows in request
-      settings).
-- [ ] Settings: a separate font-size setting and editor options (tab width, word wrap, line numbers).
+      imports today. The list that does import is in `src/io/tests/upstream_fixtures.txt`. — 74 of 76 fixtures import; the two
+      WSDL files are left out (no WSDL importer). A Postman environment joins the open collection.
+- [x] GraphQL schema introspection and autocomplete in the query editor. — Fetch Schema sends the introspection query with the
+      request's own headers and auth; the editor suggests fields, arguments and keywords.
+- [x] Per-request proxy, and a cookie editor for each cookie jar. — request settings choose the app proxy, none, or an
+      address; each collection has its own jar (data format 2 copies the old app-wide jar into each), with add, edit and
+      delete.
+- [x] URL and variable editing: an inline edit popover for pills, autocomplete in header values and bodies, popups that do not
+      overlap the tabs, and a keyboard test with real input. — a clicked pill opens an editor under it; row values and the body
+      editor suggest variables and tags; lists open under their field; tests type and pick with real keys.
+- [x] A visible warning in the request itself when certificate checking is turned off (today the switch only shows in request
+      settings). — a line under the URL bar with a Turn On button.
+- [x] Settings: a separate font-size setting and editor options (tab width, word wrap, line numbers). — in Preferences; they
+      reach every code editor.
 
 **Done when:** each item above has a test, and the README's "Partial" list for requests and responses is empty.
 
