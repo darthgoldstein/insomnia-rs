@@ -289,6 +289,8 @@ pub struct Insomnia {
     pub resp_view: Entity<EditorState>,
 
     pub responses: HashMap<String, Response>,
+    /// The PDF preview of the response on screen, drawn off the main thread.
+    pub pdf_preview: Option<PdfPreview>,
     pub sending: HashSet<String>,
     pub send_gen: HashMap<String, u64>,
     pub history: HashMap<String, Vec<Response>>,
@@ -384,6 +386,23 @@ mod rows;
 mod send;
 mod state;
 mod theme;
+/// A PDF response drawn as page images. `key` names the response it was drawn from.
+#[derive(Clone, Debug)]
+pub struct PdfPreview {
+    pub key: (u64, usize, String),
+    pub state: PdfState,
+}
+
+#[derive(Clone, Debug)]
+pub enum PdfState {
+    Drawing,
+    Ready {
+        pages: Vec<std::sync::Arc<Image>>,
+        total: usize,
+    },
+    Failed(String),
+}
+
 use pipeline::*;
 pub use theme::apply_theme;
 mod tools;

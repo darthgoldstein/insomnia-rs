@@ -204,6 +204,7 @@ impl Insomnia {
             console_full: false,
             resp_view,
             responses: HashMap::new(),
+            pdf_preview: None,
             sending: HashSet::new(),
             send_gen: HashMap::new(),
             history: HashMap::new(),

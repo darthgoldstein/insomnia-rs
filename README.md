@@ -54,7 +54,8 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
   auth, headers, docs.
 - Auth: Basic, Digest, Bearer, OAuth 2.0 (client credentials, password, authorization code), API key.
 - Response viewer: preview and raw, headers, cookies, a console timeline showing the request as sent and the response body,
-  JSONPath filter, Save Response As…, Copy Response Headers, and image preview. Find in the response (⌘F) steps through matches.
+  JSONPath filter, Save Response As…, Copy Response Headers, and image and PDF preview (the first 30 pages). Find in the response (⌘F)
+  steps through matches. The response view shows the first 3 MB of a body; Save Response As… writes all of it.
 - Send menu: Send Now, Send After Delay, Repeat on Interval, Cancel; response history (last 20 per request).
 - Environments: `{{ _.var }}`, `{% uuid %}`, `{% now %}`, colours, private environments (kept out of Git sync), sub-environments nested under
   other environments, and per-folder environments. Secret-looking values are masked in the timeline and the sent body.
@@ -78,8 +79,6 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 
 ### Partial
 
-- **Response:** PDF responses are not rendered (there is a save button). The response view shows only the first 3 MB of a body.
-- **Request order:** kept in the item list, without a test of its own.
 - **TLS:** the per-request switch covers HTTP(S) and WebSocket, but not gRPC. Client certificates only accept PEM.
 
 ### Not implemented
@@ -113,8 +112,8 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 - **Import:** Insomnia v1 to v4, Postman v2.1 collections and environments, HAR, OpenAPI 3 and Swagger 2 (JSON or YAML), and cURL. Nested
   environments, private flags and folder environments survive an Insomnia export and import.
 - **Export:** Insomnia v4 only.
-- **Differences from Insomnia:** no cloud sync or teams; no Node `require` in plugins; PDF responses are not rendered; the scripting API is a
-  subset of Insomnia's `insomnia.*` surface (see `src/script.rs`); the UI is not pixel-identical.
+- **Differences from Insomnia:** no cloud sync or teams; no Node `require` in plugins; the scripting API is a subset
+  of Insomnia's `insomnia.*` surface (see `src/script.rs`); the UI is not pixel-identical.
 
 ## Security and privacy
 

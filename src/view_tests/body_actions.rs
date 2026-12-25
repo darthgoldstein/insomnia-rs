@@ -165,18 +165,47 @@ fn save_as_writes_the_chosen_file_and_copy_headers_puts_the_headers_on_the_clipb
     assert_eq!(toast_of(window, &mut vcx).as_deref(), Some("Headers copied"));
 }
 
+fn pdf_reply(body: &[u8]) -> String {
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        String::from_utf8_lossy(body)
+    )
+}
+
 #[gpui::test]
-fn a_pdf_response_is_not_rendered_and_offers_a_save_instead(cx: &mut TestAppContext) {
+fn a_pdf_response_is_drawn_page_by_page(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
-    let base = serve(vec![
-        "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 4\r\nConnection: close\r\n\r\n%PDF".into(),
-    ]);
+    let base = serve(vec![pdf_reply(&crate::http::tests_support::tiny_pdf(2))]);
     let id = new_request(window, &mut vcx, "Pdf", ReqProto::Http);
     set_url(window, &mut vcx, &base);
     click(window, &mut vcx, "send");
     finished_response(window, &mut vcx, &id).expect("response");
     frame(window, &mut vcx);
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("resp-pdf").is_some(), "the pages are shown");
+    assert!(vcx.debug_bounds("resp-pdf-failed").is_none());
+    let pages = act(window, &mut vcx, |app, _, _| {
+        match app.pdf_preview.as_ref().map(|p| &p.state) {
+            Some(crate::app::PdfState::Ready { pages, total }) => (pages.len(), *total),
+            _ => (0, 0),
+        }
+    });
+    assert_eq!(pages, (2, 2));
+}
+
+#[gpui::test]
+fn a_pdf_that_cannot_be_drawn_says_so_and_offers_a_save(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let base = serve(vec![pdf_reply(b"%PDF")]);
+    let id = new_request(window, &mut vcx, "Broken pdf", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    frame(window, &mut vcx);
+    frame(window, &mut vcx);
     assert!(vcx.debug_bounds("resp-image").is_none());
+    assert!(vcx.debug_bounds("resp-pdf-failed").is_some());
     // The save dialog is left unanswered here; the button must still open it without failing.
     click(window, &mut vcx, "resp-pdf-save");
     assert!(toast_of(window, &mut vcx).is_none());

@@ -12,6 +12,9 @@ mod auth;
 mod curl;
 mod encoding;
 mod filter;
+mod pdf;
+#[cfg(test)]
+pub(crate) use pdf::tests as tests_support;
 mod request;
 mod tags;
 #[cfg(test)]
@@ -22,6 +25,7 @@ pub use auth::*;
 pub use curl::*;
 pub use encoding::*;
 pub use filter::*;
+pub use pdf::*;
 pub use request::*;
 pub use tags::*;
 pub use url::*;

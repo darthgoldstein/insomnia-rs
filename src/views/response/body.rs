@@ -38,20 +38,7 @@ impl Insomnia {
                     ),
             )
             .child(match (self.resp_raw, res.image_kind().map(gpui_image_format)) {
-                (false, None) if res.content_type().contains("application/pdf") => v_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .justify_center()
-                    .gap(pad_md())
-                    .text_color(p.muted)
-                    .child("PDF responses are not rendered in the app.")
-                    .child(
-                        header_button("resp-pdf-save", "Save Response As…", &p)
-                            .debug_selector(|| "resp-pdf-save".into())
-                            .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::SaveResponseAs, w, cx))),
-                    )
-                    .into_any_element(),
+                (false, None) if res.is_pdf() => self.pdf_view(p, res, cx),
                 (false, Some(fmt)) => div()
                     .id("resp-image")
                     .debug_selector(|| "resp-image".into())
@@ -88,6 +75,94 @@ impl Insomnia {
                     ),
             )
             .into_any_element()
+    }
+}
+
+impl Insomnia {
+    /// The PDF preview: the pages once they are drawn, with the save button kept for a file the app cannot draw.
+    fn pdf_view(&mut self, p: Pal, res: &Response, cx: &mut Context<Self>) -> AnyElement {
+        let key = (res.at, res.size, res.url.clone());
+        if self.pdf_preview.as_ref().is_none_or(|pv| pv.key != key) {
+            self.pdf_preview = Some(PdfPreview {
+                key: key.clone(),
+                state: PdfState::Drawing,
+            });
+            let bytes = res.body_bytes().into_owned();
+            cx.spawn(async move |this, cx| {
+                let drawn = cx
+                    .background_executor()
+                    .spawn(async move { crate::http::render_pdf(&bytes, 2.0) })
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(pv) = this.pdf_preview.as_mut().filter(|pv| pv.key == key) {
+                        pv.state = match drawn {
+                            Ok(doc) => PdfState::Ready {
+                                pages: doc
+                                    .pages
+                                    .into_iter()
+                                    .map(|png| std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, png)))
+                                    .collect(),
+                                total: doc.total,
+                            },
+                            Err(e) => PdfState::Failed(e),
+                        };
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        let save = header_button("resp-pdf-save", "Save Response As…", &p)
+            .debug_selector(|| "resp-pdf-save".into())
+            .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::SaveResponseAs, w, cx)));
+        let notice = |text: String| {
+            v_flex()
+                .flex_1()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .gap(pad_md())
+                .text_color(p.muted)
+                .child(text)
+        };
+        match self.pdf_preview.as_ref().map(|pv| pv.state.clone()) {
+            Some(PdfState::Ready { pages, total }) => {
+                let shown = pages.len();
+                div()
+                    .id("resp-pdf")
+                    .debug_selector(|| "resp-pdf".into())
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(pad_md())
+                    .child(
+                        v_flex()
+                            .items_center()
+                            .gap(pad_md())
+                            .children(
+                                pages
+                                    .into_iter()
+                                    .map(|page| img(page).max_w_full().border_1().border_color(p.hl_md)),
+                            )
+                            .when(total > shown, |list| {
+                                list.child(
+                                    div()
+                                        .text_color(p.muted)
+                                        .child(format!("Showing the first {shown} of {total} pages."))
+                                        .child(save),
+                                )
+                            }),
+                    )
+                    .into_any_element()
+            }
+            Some(PdfState::Failed(e)) => notice(format!("This PDF could not be shown: {e}"))
+                .debug_selector(|| "resp-pdf-failed".into())
+                .child(save)
+                .into_any_element(),
+            _ => notice("Drawing the PDF…".into())
+                .debug_selector(|| "resp-pdf-drawing".into())
+                .into_any_element(),
+        }
     }
 }
 
