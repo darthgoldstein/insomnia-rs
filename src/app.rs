@@ -110,6 +110,10 @@ pub enum MenuAction {
     GrpcPick,
     GrpcSelect(usize),
     GitRun(&'static str),
+    /// Check out this branch and load its copy of the collection.
+    GitSwitch(String),
+    /// Flip whether Git logins go to the system keychain.
+    GitKeychain,
     MockPort(i32),
     AddMockRoute,
     DeleteMockRoute(String),
@@ -363,6 +367,10 @@ pub struct Insomnia {
     pub runner_gen: u64,
     pub git_inputs: Vec<Entity<InputState>>,
     pub git_log: String,
+    /// The repository's branches, once listed.
+    pub git_branches: Option<crate::gitsync::Branches>,
+    /// The collection's changes since its last commit, once asked for.
+    pub git_diff: Option<crate::gitsync::Diff>,
     pub noproxy_input: Entity<InputState>,
     /// The custom proxy address in a request's settings.
     pub req_proxy_input: Entity<InputState>,

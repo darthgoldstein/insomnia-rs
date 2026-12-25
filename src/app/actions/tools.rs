@@ -56,6 +56,11 @@ impl Insomnia {
                 .detach();
             }
             MenuAction::GitRun(op) => self.git_run(op, window, cx),
+            MenuAction::GitSwitch(name) => self.git_do(crate::gitsync::Op::Switch(name), window, cx),
+            MenuAction::GitKeychain => {
+                self.data.settings.git_keychain = !self.data.settings.git_keychain;
+                self.data.save();
+            }
             MenuAction::ClearCookies => {
                 self.with_ws(|w| w.cookies.clear());
                 self.cookie_edit = None;

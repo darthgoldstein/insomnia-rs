@@ -4,6 +4,21 @@ use super::*;
 
 /// Import an Insomnia v4 export (or a bare curl command). Returns new workspaces.
 pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
+    import_with(text, true)
+}
+
+/// An Insomnia export with the ids it was written with, as Git Sync needs to compare two versions of one
+/// collection and keep open tabs pointing at the same requests. Anything that is not an Insomnia export is
+/// imported as [`import_any`] would.
+pub fn import_exact(text: &str) -> Result<Vec<Workspace>, String> {
+    let v = parse_any(text.trim())?;
+    if v.get("resources").is_some() && v.get("__export_format").and_then(Value::as_u64).unwrap_or(4) >= 3 {
+        return import_with(&serde_json::to_string(&v).unwrap_or_default(), false);
+    }
+    import_any(text)
+}
+
+fn import_with(text: &str, fresh: bool) -> Result<Vec<Workspace>, String> {
     let text = text.trim();
     if text.starts_with("curl") {
         return import_curl(text);
@@ -143,7 +158,9 @@ pub fn import(text: &str) -> Result<Vec<Workspace>, String> {
     }
     for w in &mut workspaces {
         drop_unknown_env_parents(w);
-        give_fresh_ids(w);
+        if fresh {
+            give_fresh_ids(w);
+        }
     }
     Ok(workspaces)
 }

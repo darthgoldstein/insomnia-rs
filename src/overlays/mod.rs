@@ -94,7 +94,7 @@ impl Insomnia {
             Modal::Text(title) => self.modal_text(p, title, cx),
             Modal::Certs => self.modal_certs(p, window, cx),
             Modal::Runner => self.modal_runner(p, cx),
-            Modal::Git => self.modal_git(p, cx),
+            Modal::Git => self.modal_git(p, window, cx),
             Modal::Mock => self.modal_mock(p, window, cx),
             Modal::Code(code) => self.modal_code(p, code, cx),
             Modal::Import => self.modal_import(p, &cancel, cx),

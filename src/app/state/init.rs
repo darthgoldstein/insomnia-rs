@@ -78,6 +78,13 @@ impl Inputs {
             git_inputs: vec![
                 input(cx, window, "Path to a local git repository"),
                 input(cx, window, "Commit message"),
+                input(cx, window, "New branch name"),
+                input(cx, window, "User name for the remote"),
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder("Token or password")
+                        .masked(true)
+                }),
             ],
             mock_inputs: vec![
                 input(cx, window, "GET"),
@@ -273,6 +280,8 @@ impl Insomnia {
             runner_gen: 0,
             git_inputs,
             git_log: String::new(),
+            git_branches: None,
+            git_diff: None,
             noproxy_input,
             req_proxy_input,
             modal_editor,

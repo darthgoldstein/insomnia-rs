@@ -167,9 +167,8 @@ fn git_reports_a_write_failure_and_a_program_that_will_not_start(cx: &mut TestAp
     set_input(window, &mut vcx, git_dir_input, "/definitely/not/a/dir");
     act(window, &mut vcx, |app, window, cx| app.git_run("commit", window, cx));
     wait_for_git(window, &mut vcx);
-    assert!(act(window, &mut vcx, |app, _, _| app
-        .git_log
-        .starts_with("Could not write")));
+    let log = act(window, &mut vcx, |app, _, _| app.git_log.clone());
+    assert!(log.contains("does not exist"), "{log}");
 
     let repo = scratch("nogit");
     act(window, &mut vcx, |app, _, _| {
@@ -181,7 +180,8 @@ fn git_reports_a_write_failure_and_a_program_that_will_not_start(cx: &mut TestAp
     set_input(window, &mut vcx, git_dir_input, &repo.to_string_lossy());
     act(window, &mut vcx, |app, window, cx| app.git_run("status", window, cx));
     wait_for_git(window, &mut vcx);
-    assert!(act(window, &mut vcx, |app, _, _| app.git_log.contains("not found")));
+    let log = act(window, &mut vcx, |app, _, _| app.git_log.clone());
+    assert!(log.contains("Could not run git (not found)"), "{log}");
     crate::test_util::remove_tree(&repo);
 }
 

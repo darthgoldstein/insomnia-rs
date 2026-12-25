@@ -398,6 +398,8 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_plugins: Vec<String>,
     pub git_dir: String,
+    /// Keep Git logins in the system keychain when the repository names no credential helper of its own.
+    pub git_keychain: bool,
     pub mock_port: u16,
     pub theme: String,
     pub auto_theme: bool,
@@ -438,6 +440,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             git_dir: String::new(),
+            git_keychain: true,
             mock_port: 4010,
             shortcuts: Default::default(),
             disabled_plugins: Vec::new(),

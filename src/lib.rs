@@ -17,6 +17,7 @@
 pub mod app;
 pub mod bootstrap;
 pub mod codegen;
+pub mod gitsync;
 pub mod grpc;
 pub mod http;
 pub mod icons;

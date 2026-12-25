@@ -11,7 +11,8 @@ fn operating_system_calls_go_through_the_host(cx: &mut TestAppContext) {
     act(window, &mut vcx, |app, window, cx| {
         app.host = recorder.clone();
         app.create_workspace("Repo", window, cx);
-        app.git_inputs[0].update(cx, |s, cx| s.set_value("/work/repo".to_string(), window, cx));
+        let dir = std::env::temp_dir().display().to_string();
+        app.git_inputs[0].update(cx, |s, cx| s.set_value(dir, window, cx));
         app.run_action(MenuAction::PluginsOpen, window, cx);
         app.git_run("pull", window, cx);
     });
@@ -24,7 +25,7 @@ fn operating_system_calls_go_through_the_host(cx: &mut TestAppContext) {
     assert!(
         calls
             .iter()
-            .any(|c| c == "run git pull --no-rebase --no-edit in /work/repo"),
+            .any(|c| c.starts_with("run git ") && c.contains("pull --no-rebase --no-edit in ")),
         "{calls:?}"
     );
 }

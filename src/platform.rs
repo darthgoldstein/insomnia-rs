@@ -15,6 +15,19 @@ pub struct Output {
 pub trait Host: Send + Sync + std::fmt::Debug {
     /// Run `program` with `args` in `dir` and collect its output. `Err` means it could not be started.
     fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output>;
+    /// [`Host::run`] with extra environment variables and, when given, text written to the program's input.
+    /// The default ignores both, which suits recorders.
+    fn run_with(
+        &self,
+        program: &str,
+        args: &[&str],
+        dir: &Path,
+        env: &[(&str, &str)],
+        stdin: Option<&str>,
+    ) -> io::Result<Output> {
+        let _ = (env, stdin);
+        self.run(program, args, dir)
+    }
     /// Open a file or folder with the system's default application, without waiting for it.
     fn open(&self, path: &Path) -> io::Result<()>;
     /// Launch the system browser at `url`, without waiting for it.
@@ -38,10 +51,31 @@ fn launch(program: &str, arg: &std::ffi::OsStr) -> io::Result<()> {
 
 impl Host for System {
     fn run(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Output> {
-        let out = std::process::Command::new(program)
+        self.run_with(program, args, dir, &[], None)
+    }
+
+    fn run_with(
+        &self,
+        program: &str,
+        args: &[&str],
+        dir: &Path,
+        env: &[(&str, &str)],
+        stdin: Option<&str>,
+    ) -> io::Result<Output> {
+        use std::io::Write;
+        use std::process::Stdio;
+        let mut child = std::process::Command::new(program)
             .args(args)
             .current_dir(dir)
-            .output()?;
+            .envs(env.iter().copied())
+            .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+            pipe.write_all(text.as_bytes())?;
+        }
+        let out = child.wait_with_output()?;
         Ok(Output {
             success: out.status.success(),
             stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
