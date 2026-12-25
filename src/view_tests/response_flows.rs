@@ -202,3 +202,45 @@ fn the_runner_skips_requests_without_a_url_and_reports_failed_ones(cx: &mut Test
         "{rows:?}"
     );
 }
+
+#[gpui::test]
+fn html_and_xml_responses_show_their_markup_in_the_preview(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    for (n, (content_type, body, expected)) in [
+        ("text/html", "<html><body><h1>Hi</h1></body></html>", "<h1>Hi</h1>"),
+        (
+            "application/xml",
+            "<?xml version=\"1.0\"?><note><to>Ben</to></note>",
+            "<note><to>Ben</to></note>",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let base = serve(vec![raw(&format!("Content-Type: {content_type}\r\n"), body)]);
+        let id = new_request(window, &mut vcx, &format!("Markup {n}"), ReqProto::Http);
+        set_url(window, &mut vcx, &base);
+        act(window, &mut vcx, |app, window, cx| app.send(window, cx));
+        finished_response(window, &mut vcx, &id);
+        frame(window, &mut vcx);
+        assert!(
+            vcx.debug_bounds("resp-image").is_none(),
+            "{content_type} is not drawn as an image"
+        );
+        let shown = preview(window, &mut vcx);
+        assert!(shown.contains(expected), "{content_type}: {shown}");
+    }
+}
+
+#[gpui::test]
+fn an_svg_response_is_drawn_as_an_image(cx: &mut TestAppContext) {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>"#;
+    let base = serve(vec![raw("Content-Type: image/svg+xml\r\n", svg)]);
+    let (window, mut vcx) = open_app(cx);
+    let id = new_request(window, &mut vcx, "Vector", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    act(window, &mut vcx, |app, window, cx| app.send(window, cx));
+    finished_response(window, &mut vcx, &id);
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("resp-image").is_some(), "the image viewer is drawn");
+}
