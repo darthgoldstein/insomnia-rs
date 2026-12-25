@@ -150,6 +150,21 @@ impl Insomnia {
     }
 
     pub fn import_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        // An environment file belongs in the open collection; with none open it becomes a collection of its own.
+        if let Some(env) = io::postman_environment(text)
+            && let Some(w) = self
+                .cur_ws
+                .clone()
+                .and_then(|id| self.data.workspaces.iter_mut().find(|w| w.id == id))
+        {
+            let msg = format!("Added environment {} to {}", env.name, w.name);
+            w.environments.push(env);
+            self.data.save();
+            self.modal = None;
+            self.toast(msg, cx);
+            cx.notify();
+            return;
+        }
         match io::import_any(text) {
             Ok(ws) => {
                 let n = ws.len();

@@ -217,3 +217,35 @@ fn copy_headers_with_no_response_puts_nothing_on_the_clipboard(cx: &mut TestAppC
     });
     assert!(vcx.read_from_clipboard().is_none());
 }
+
+#[gpui::test]
+fn a_postman_environment_joins_the_open_collection_and_otherwise_becomes_its_own(cx: &mut TestAppContext) {
+    let env = r#"{ "name": "Staging", "_postman_variable_scope": "environment",
+      "values": [{ "key": "host", "value": "https://staging.example.com", "enabled": true }] }"#;
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Shop", window, cx)
+    });
+    let before = act(window, &mut vcx, |app, _, _| app.data.workspaces.len());
+
+    act(window, &mut vcx, move |app, window, cx| {
+        app.import_text(env, window, cx)
+    });
+    let (count, names) = act(window, &mut vcx, |app, _, _| {
+        let w = app.ws().expect("collection stays open");
+        (
+            app.data.workspaces.len(),
+            w.environments.iter().map(|e| e.name.clone()).collect::<Vec<_>>(),
+        )
+    });
+    assert_eq!(count, before, "no new collection");
+    assert_eq!(names, ["Staging"]);
+
+    act(window, &mut vcx, |app, _, cx| app.go_dashboard(cx));
+    act(window, &mut vcx, move |app, window, cx| {
+        app.import_text(env, window, cx)
+    });
+    let first = act(window, &mut vcx, |app, _, _| app.data.workspaces[0].clone());
+    assert_eq!(first.name, "Staging");
+    assert_eq!(first.environments.len(), 1);
+}

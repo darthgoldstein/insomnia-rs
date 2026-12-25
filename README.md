@@ -61,7 +61,7 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 - Quick Open (⌘P): find a request by name or URL. Move a folder or request to another collection.
 - Scripts: pre-request and after-response JavaScript (`insomnia.request`, `insomnia.response`, `insomnia.environment`, `insomnia.test`,
   `insomnia.expect`, `console.log`), `{% response %}` request chaining, with loop, recursion and 10 s wall-clock limits.
-- Import: Insomnia v4, Postman v2.1, HAR, OpenAPI 3 / Swagger 2 (JSON or YAML), cURL.
+- Import: Insomnia v1 to v4, Postman v2.1 and environments, HAR, OpenAPI 3 / Swagger 2 (JSON or YAML), cURL.
 - Export: Insomnia v4. Generate client code for cURL, Python, fetch, axios, Go, PHP, Ruby, wget and HTTPie.
 - Tools (pane header): Collection Runner (with script test results), Mock Server (per-collection routes), WebSocket client,
   and Git Sync (commit, pull and push through the `git` CLI).
@@ -110,8 +110,8 @@ through gpui's test platform, and run local HTTP, HTTPS and WebSocket servers fo
 
 ## Compatibility
 
-- **Import:** Insomnia v4, Postman v2.1, HAR, OpenAPI 3 and Swagger 2 (JSON or YAML), and cURL. Nested environments, private flags and folder
-  environments survive an Insomnia export and import.
+- **Import:** Insomnia v1 to v4, Postman v2.1 collections and environments, HAR, OpenAPI 3 and Swagger 2 (JSON or YAML), and cURL. Nested
+  environments, private flags and folder environments survive an Insomnia export and import.
 - **Export:** Insomnia v4 only.
 - **Differences from Insomnia:** no cloud sync or teams; no Node `require` in plugins; PDF responses are not rendered; the scripting API is a
   subset of Insomnia's `insomnia.*` surface (see `src/script.rs`); the UI is not pixel-identical.

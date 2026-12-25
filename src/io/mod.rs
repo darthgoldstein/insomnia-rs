@@ -4,6 +4,7 @@
 
 mod har;
 mod insomnia;
+mod legacy;
 mod openapi;
 mod postman;
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod tests;
 
 pub use har::*;
 pub use insomnia::*;
+pub use legacy::postman_environment;
 pub use openapi::*;
 pub use postman::*;
 
@@ -53,6 +55,14 @@ pub fn import_any(text: &str) -> Result<Vec<Workspace>, String> {
         return import(t);
     }
     let v = parse_any(t)?;
+    if let Some(upgraded) = legacy::upgrade_legacy_insomnia(&v) {
+        return import(&upgraded.to_string());
+    }
+    if let Some(env) = postman_environment(t) {
+        let mut w = Workspace::new(&env.name);
+        w.environments.push(env);
+        return Ok(vec![w]);
+    }
     if v.get("_type").and_then(|x| x.as_str()) == Some("export") || v.get("resources").is_some() {
         return import(&serde_json::to_string(&v).unwrap_or_default());
     }
@@ -64,14 +74,14 @@ pub fn import_any(text: &str) -> Result<Vec<Workspace>, String> {
     {
         return import_postman(&v);
     }
-    if v["log"]["entries"].is_array() {
+    if v["log"]["entries"].is_array() || is_har_fragment(&v) {
         return import_har(&v);
     }
     if v.get("openapi").is_some() || v.get("swagger").is_some() {
         return import_openapi(&v);
     }
     Err(
-        "Unrecognised format. Supported: Insomnia v4, Postman v2.1, HAR, OpenAPI/Swagger (JSON or YAML) and cURL."
+        "Unrecognised format. Supported: Insomnia v1 to v4, Postman v2.1 and environments, HAR, OpenAPI/Swagger (JSON or YAML) and cURL."
             .into(),
     )
 }

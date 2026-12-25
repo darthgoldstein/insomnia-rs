@@ -31,7 +31,8 @@ fn fixtures(root: &Path) -> Vec<(String, std::path::PathBuf)> {
     found
 }
 
-/// The fixtures that import into at least one workspace with at least one item.
+/// The fixtures that import into at least one workspace. A workspace can be empty: some fixtures are exports of an
+/// empty workspace, and the importer tests check what lands inside the others.
 fn importable(root: &Path) -> Vec<String> {
     fixtures(root)
         .into_iter()
@@ -39,7 +40,7 @@ fn importable(root: &Path) -> Vec<String> {
             std::fs::read_to_string(path)
                 .ok()
                 .and_then(|text| import_any(&text).ok())
-                .is_some_and(|ws| ws.iter().any(|w| !w.items.is_empty()))
+                .is_some_and(|ws| !ws.is_empty())
         })
         .map(|(name, _)| name)
         .collect()

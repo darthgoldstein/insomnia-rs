@@ -1,4 +1,5 @@
-# Insomnia importer fixtures (core@13.5.0) that import into at least one request or folder here.
+# Insomnia importer fixtures (core@13.5.0) that import into at least one collection here.
+# Left out: wsdl/* (no WSDL importer yet).
 # Regenerate with the upstream workflow's "new:" lines when upstream adds fixtures; keep it sorted.
 curl/complex-input.sh
 curl/dollar-sign-input.sh
@@ -15,6 +16,16 @@ curl/skip-squished-input.sh
 curl/url-only-input.sh
 curl/urlencoded-input.sh
 har/deep-input.json
+har/form-data-input.json
+har/minimal-input.json
+har/no-requests-input.json
+har/shallow-input.json
+insomnia-1/complex-input.json
+insomnia-1/form-input.json
+insomnia-1/minimal-input.json
+insomnia-2/complex-input.json
+insomnia-3/basic-input.json
+insomnia-4/basic-input.yaml
 openapi3/dereferenced-input.json
 openapi3/dereferenced-with-tags-input.json
 openapi3/endpoint-security-input.yaml
@@ -30,6 +41,8 @@ openapi3/petstore-readonly-input.yml
 openapi3/petstore-with-tags-input.json
 openapi3/petstore-yml-input.yml
 openapi3/petstore-yml-with-tags-input.yml
+postman-env/basic-input.json
+postman-env/no-name-input.json
 postman/api-key-default-v2_1-input.json
 postman/api-key-header-v2_1-input.json
 postman/api-key-queryParams-v2_1-input.json

@@ -23,3 +23,6 @@ mod upstream_fixtures;
 
 #[cfg(test)]
 mod mutants;
+
+#[cfg(test)]
+mod legacy;
