@@ -2,7 +2,7 @@
 use super::*;
 
 pub(super) fn logo(p: &Pal) -> Div {
-    // Insomnia mark: a purple disc with a white crescent.
+    // Placeholder mark until the logo is redesigned: still the purple disc and crescent taken from Insomnia.
     let purple: Hsla = rgb(0x4000BF).into();
     div()
         .relative()

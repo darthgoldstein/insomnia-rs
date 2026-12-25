@@ -263,21 +263,28 @@ release on purpose.
       `insomnia-rs` folder moves to `rustomnia` on first start, secrets stored under the old name are still read, and a repository
       that already has `<name>.insomnia.json` keeps using it.
 - [ ] An original logo, app icon and dashboard artwork; a default palette that is not Insomnia's purple; keep only bundled themes that
-      are generic or clearly licensed.
+      are generic or clearly licensed. — palette and themes done: the default accent is teal (`#2a9d8f` dark, `#1f7a70` light, set
+      in `assets/themes.json`), and Insomnia's own themes (Designer Dark and Light, Hyper, Legacy, Purple) were dropped; a saved
+      choice of one opens the default of the same brightness. Still open: the logo, app icon and the empty-response artwork are
+      the purple disc and crescent taken from Insomnia. Ben found the first logo options too generic and left the logo for later.
 - [x] Audit every file ported from Insomnia (`src/ui` tokens, view layout, icons): rewrite it, or keep it with the Apache-2.0 notice.
       Add a `NOTICE` file and update the licence copyright holder. — the size tokens and the theme file are kept and listed in
       `NOTICE`; the views and widgets are this project's own Rust code; the icons are Font Awesome Free (OFL). The copyright
       holder is "rustomnia contributors".
-- [ ] Remove "ported from Insomnia" wording, Kong-specific UI ("Local Project", inert cloud, team and sign-in affordances) and
-      Insomnia-specific copy in dialogs. Describe compatibility factually.
+- [x] Remove "ported from Insomnia" wording, Kong-specific UI ("Local Project", inert cloud, team and sign-in affordances) and
+      Insomnia-specific copy in dialogs. Describe compatibility factually. — the dashboard has no Projects list, the script hints
+      show `api.*`, and the only Insomnia names left in the interface describe file formats (Import, About).
 - [x] Keep the compatibility layer (Insomnia v4, Postman, HAR, OpenAPI and cURL formats, the `insomnia.*` and `pm.*` script objects,
       the plugin shape), and add a neutral `api.*` alias. — scripts get the same object as `insomnia`, `pm` and `api`.
-- [ ] Rewrite the README: badges and a screenshot, the motive, the AI-built disclosure near the top, Done, Partial and Not planned
+- [x] Rewrite the README: badges and a screenshot, the motive, the AI-built disclosure near the top, Done, Partial and Not planned
       features, requirements (including disk space), run, build and test instructions, layout, compatibility, security, contributing
-      and acknowledgements. A `readme-commands` CI job runs the fenced commands marked `<!-- ci -->`.
+      and acknowledgements. A `readme-commands` CI job runs the fenced commands marked `<!-- ci -->`. — done, with a screenshot in
+      `docs/images/screenshot.png`; `scripts/readme-commands.sh` runs the marked block (release build, fmt, clippy).
 - [ ] AI resource disclosure in `docs/ai-usage.md`: sessions, model IDs and dates, token totals, estimated cost, wall-clock and human
       hours, and a script or checklist to refresh the numbers each release. Mirror a summary in the About dialog, the release notes
-      template and `CONTRIBUTING.md`.
+      template and `CONTRIBUTING.md`. — `docs/ai-usage.md` and `scripts/ai-usage.sh` fill in commit counts and dates; the About
+      dialog and `CONTRIBUTING.md` carry the summary. Token totals, cost and hours stay TBD until Ben collects them from the usage
+      dashboard, and the release notes template comes with Milestone 10.
 - [x] User docs as an mdBook: quick start, environments and templating, the scripting API, the plugin spec, import and export
       formats, keyboard shortcuts. — `docs/book/` (`mdbook build docs/book`); it replaces `docs/user-guide.md` and
       `docs/plugins.md`. CI does not build it yet.

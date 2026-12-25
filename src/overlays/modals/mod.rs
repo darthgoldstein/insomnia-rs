@@ -87,6 +87,12 @@ impl Rustomnia {
                     .text_color(p.muted)
                     .child("A native API client written in Rust."),
             )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(p.muted)
+                    .child("Written by an AI coding agent under human direction; see docs/ai-usage.md."),
+            )
             .child(div().text_xs().text_color(p.muted).child(format!(
                 "File formats checked against Insomnia {}",
                 crate::upstream::tag()

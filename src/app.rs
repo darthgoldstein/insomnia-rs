@@ -443,7 +443,7 @@ impl Render for DragItem {
             .px_2()
             .py_1()
             .rounded_sm()
-            .bg(rgb(0x7d69cb))
+            .bg(rgb(ENV_COLORS[0]))
             .text_color(rgb(0xffffff))
             .text_sm()
             .child(self.label.clone())

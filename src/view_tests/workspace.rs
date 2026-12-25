@@ -245,7 +245,7 @@ fn editing_rows_dialogs_and_themes(cx: &mut TestAppContext) {
         act(window, &mut vcx, |app, window, cx| app.set_dark(dark, window, cx));
         frame(window, &mut vcx);
     }
-    for theme in ["studio-light", "one-dark", "gruvbox-dark", "no-such-theme"] {
+    for theme in ["default-light", "one-dark", "gruvbox-dark", "no-such-theme"] {
         act(window, &mut vcx, |app, window, cx| app.set_theme(theme, window, cx));
         frame(window, &mut vcx);
     }

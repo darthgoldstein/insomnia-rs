@@ -1,4 +1,4 @@
-//! View tests: the real `Insomnia` root rendered in a gpui test window, driven through its state and events.
+//! View tests: the real `Rustomnia` root rendered in a gpui test window, driven through its state and events.
 
 use crate::app::{Modal, NameKind, Rustomnia};
 use crate::model::ReqProto;

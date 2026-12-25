@@ -1,9 +1,9 @@
-//! Light and dark themes and the Insomnia palette.
+//! Light and dark themes and the palette.
 use super::*;
 
 impl Rustomnia {
     pub fn set_dark(&mut self, dark: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let name = if dark { "default" } else { "studio-light" };
+        let name = if dark { "default" } else { "default-light" };
         self.set_theme(name, window, cx);
     }
 

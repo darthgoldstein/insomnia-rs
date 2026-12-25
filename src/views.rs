@@ -209,7 +209,7 @@ impl Rustomnia {
             )
     }
 
-    /// Keyboard actions for the whole window. Each one is a thin forward to a method on `Insomnia`.
+    /// Keyboard actions for the whole window. Each one is a thin forward to a method on `Rustomnia`.
     fn bind_root_actions(&mut self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &SendRequest, w, cx| this.send(w, cx)))
             .on_action(cx.listener(|_, _: &FocusNext, w, cx| w.focus_next(cx)))

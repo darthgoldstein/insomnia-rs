@@ -19,9 +19,9 @@ impl Rustomnia {
         .child(div().flex_1().min_h_0().child(Editor::new(if post { &self.post_script } else { &self.pre_script }).h(relative(1.))))
         .child(
             div().flex_none().px(pad_md()).py(sp(1.)).border_t_1().border_color(p.hl_md).text_size(fs_xs()).text_color(p.muted).child(if post {
-                "insomnia.response · insomnia.test(name, fn) · insomnia.expect(v) · insomnia.environment.set(k, v) · console.log"
+                "api.response · api.test(name, fn) · api.expect(v) · api.environment.set(k, v) · console.log (also as insomnia.* and pm.*)"
             } else {
-                "insomnia.request.url / .method / .headers.add({key, value}) / .body.raw · insomnia.environment.get(k) · console.log"
+                "api.request.url / .method / .headers.add({key, value}) / .body.raw · api.environment.get(k) · console.log (also as insomnia.* and pm.*)"
             }),
         )
         .into_any_element()

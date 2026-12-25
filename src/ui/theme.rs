@@ -73,7 +73,8 @@ pub struct ThemeDef {
     pub overlay: String,
 }
 
-/// All Insomnia themes, generated from `plugins/themes/*.ts` in the Insomnia source.
+/// The bundled colour themes. The two defaults use this app's accent; the rest were generated from
+/// `plugins/themes/*.ts` in the Insomnia source (Apache-2.0, see NOTICE), without the ones that are Insomnia's own.
 #[allow(
     clippy::expect_used,
     reason = "themes.json is embedded at compile time and covered by a unit test"
@@ -81,6 +82,16 @@ pub struct ThemeDef {
 pub fn themes() -> &'static [ThemeDef] {
     static T: std::sync::OnceLock<Vec<ThemeDef>> = std::sync::OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("../../assets/themes.json")).expect("themes.json"))
+}
+
+/// The theme to use for a theme name saved by an earlier build: Insomnia's own themes were dropped, and their
+/// names now mean the default theme of the same brightness.
+pub fn current_theme(name: &str) -> &str {
+    match name {
+        "studio-light" | "purple" => "default-light",
+        "studio-colorful" | "hyper" | "legacy" => "default",
+        other => other,
+    }
 }
 
 pub fn hex(s: &str) -> Hsla {
@@ -172,7 +183,7 @@ impl Pal {
                 border: hl.3,
                 hover: hl.1,
                 active: hl.2,
-                accent: c(0xa896ff),
+                accent: c(0x2a9d8f),
                 accent_text: c(0xffffff),
                 success: c(0x7ecf2b),
                 notice: c(0xf0e137),
@@ -237,7 +248,7 @@ impl Pal {
             })
         };
         match m.to_uppercase().as_str() {
-            "GET" | "QUERY" => (c(0x6B6296), c(0xffffff)),
+            "GET" | "QUERY" => (darken(self.accent), self.font_on_color),
             "POST" => (darken(self.success), self.font_on_color),
             "PUT" => (darken(self.warning), self.font_on_color),
             "PATCH" => (darken(self.notice), self.font_on_color),

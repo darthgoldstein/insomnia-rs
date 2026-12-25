@@ -120,18 +120,15 @@ pub(crate) fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: 
 }
 
 pub(crate) fn effective_theme(s: &Settings, system_dark: bool) -> String {
-    if s.auto_theme {
-        if system_dark {
-            s.dark_theme.clone()
-        } else {
-            s.light_theme.clone()
-        }
+    let name = if s.auto_theme {
+        if system_dark { &s.dark_theme } else { &s.light_theme }
     } else if s.theme.is_empty() {
         // settings saved before themes existed: fall back to the old dark flag
-        (if s.dark { "default" } else { "studio-light" }).to_string()
+        if s.dark { "default" } else { "default-light" }
     } else {
-        s.theme.clone()
-    }
+        &s.theme
+    };
+    crate::ui::current_theme(name).to_string()
 }
 
 /// Push Insomnia's tokens into gpui-component's global theme so its inputs and
@@ -390,7 +387,23 @@ mod helper_tests {
         s.dark = true;
         assert_eq!(effective_theme(&s, false), "default");
         s.dark = false;
-        assert_eq!(effective_theme(&s, false), "studio-light");
+        assert_eq!(effective_theme(&s, false), "default-light");
+    }
+
+    #[test]
+    fn insomnias_own_themes_saved_by_earlier_builds_become_the_defaults() {
+        let mut s = settings();
+        for (old, now) in [
+            ("studio-light", "default-light"),
+            ("purple", "default-light"),
+            ("hyper", "default"),
+            ("studio-colorful", "default"),
+            ("legacy", "default"),
+            ("one-dark", "one-dark"),
+        ] {
+            s.theme = old.into();
+            assert_eq!(effective_theme(&s, false), now);
+        }
     }
 
     #[test]

@@ -80,7 +80,13 @@ mod tests {
         assert_eq!(p.method_color("DELETE"), p.danger);
         assert_eq!(p.method_color("GRPC"), p.notice);
         assert_eq!(p.method_color("SOMETHING"), p.text);
-        assert_eq!(p.method_pill("GET").0, crate::ui::hex("#6B6296"));
+        assert_eq!(p.method_pill("GET").0, p.method_pill("QUERY").0);
+        assert_ne!(
+            p.method_pill("GET").0,
+            p.accent,
+            "the GET pill is a darker shade of the accent"
+        );
+        assert_eq!(p.method_pill("GET").1, p.font_on_color);
     }
 
     #[test]

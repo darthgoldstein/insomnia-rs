@@ -11,6 +11,8 @@ rustomnia is a desktop API client for HTTP, GraphQL, WebSocket and gRPC, written
 [GPUI](https://www.gpui.rs/). It opens collections from Insomnia, Postman, HAR, OpenAPI and cURL, and runs their
 scripts, so existing work carries over.
 
+![rustomnia with a GET request and its JSON response](docs/images/screenshot.png)
+
 **Why:** Electron API clients are large and slow to start, and some have moved features behind accounts and cloud
 services. rustomnia is one native process that starts in about half a second, keeps everything on your machine, and
 stays fast with 10,000 requests open (see [Performance](#performance)).
@@ -51,7 +53,7 @@ installer, signed build or tagged release yet.
   and Git Sync (commit, pull and push through the `git` CLI).
 - WebSocket: text and binary (hex) messages, ping, subprotocols, message history, auto-following log, and a per-request TLS switch.
 - TLS: CA certificate and host-matched client certificates (PEM) per collection. Certificate checking is on by default; a request can turn it off.
-- Preferences: 18 colour themes (or follow the system appearance), interface zoom (70–200 %), editor font size, tab width,
+- Preferences: 14 colour themes (or follow the system appearance), interface zoom (70–200 %), editor font size, tab width,
   line wrapping and line numbers, redirects, SSL validation,
   cookies, timeout, proxy and no-proxy (a proxy address may include `user:pass@`), and layout.
 - Cookies: each collection has its own cookie jar (the Cookies button), where cookies can be added, edited and deleted.
@@ -94,12 +96,19 @@ installer, signed build or tagged release yet.
 
 ```sh
 cargo run --release                            # build and start the app
-cargo build --release                          # the binary is target/release/rustomnia
 cargo test                                     # the full test suite (over 900 tests)
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
 cargo llvm-cov --locked --ignore-filename-regex 'src/main\.rs$' --fail-under-lines 99 --summary-only
 scripts/lint-all.sh                            # every linter CI runs, including actionlint, typos and gitleaks
+```
+
+CI's `readme-commands` job runs these as written, so they stay correct:
+
+<!-- ci -->
+
+```sh
+cargo build --release                          # the binary is target/release/rustomnia
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
 ```
 
 A release build takes several minutes (thin LTO, one codegen unit). The tests drive the whole app headlessly through

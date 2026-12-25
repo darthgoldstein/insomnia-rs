@@ -65,7 +65,7 @@ impl Rustomnia {
                             id: new_id("env"),
                             name,
                             data: "{\n  \n}".into(),
-                            color: 0x7d69cb,
+                            color: ENV_COLORS[0],
                             private: false,
                             parent: None,
                         };

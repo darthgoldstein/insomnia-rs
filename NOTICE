@@ -7,7 +7,8 @@ Insomnia project. "Insomnia" is used here only to describe the file formats and 
 This product includes material derived from Insomnia (https://github.com/Kong/insomnia), which is licensed under
 the Apache License, Version 2.0, and is copyright Kong Inc. and the Insomnia contributors:
 
-- assets/themes.json: colour themes generated from Insomnia's plugins/themes sources.
+- assets/themes.json: colour themes generated from Insomnia's plugins/themes sources. Insomnia's own themes were
+  removed, and the two default themes use rustomnia's accent colour.
 - src/ui/tokens.rs: sizes, spacing and colour roles derived from Insomnia's ui/css/main.css.
 - The shape of the `insomnia.*` script object and of plugins, kept so that existing scripts and plugins run.
 
