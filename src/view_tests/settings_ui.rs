@@ -456,7 +456,7 @@ fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     assert!(
         act(window, &mut vcx, |app, _, _| matches!(
             app.modal,
-            Some(crate::app::Modal::Settings)
+            Some(Modal::Settings)
         )),
         "Preferences opened"
     );
