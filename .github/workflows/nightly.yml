@@ -147,15 +147,21 @@ jobs:
             cargo test --locked -Zbuild-std --target x86_64-unknown-linux-gnu --lib -- ws:: mock:: grpc::
 
   mutants:
-    name: mutation tests (${{ matrix.module }})
+    name: mutation tests (${{ matrix.module }} ${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        module: [model, io, codegen, http]
+        include:
+          - { module: model, shard: 0/1 }
+          - { module: io, shard: 0/1 }
+          - { module: codegen, shard: 0/1 }
+          # http's tests start local servers, so its mutants are split over four runners to finish in time.
+          - { module: http, shard: 0/4 }
+          - { module: http, shard: 1/4 }
+          - { module: http, shard: 2/4 }
+          - { module: http, shard: 3/4 }
     runs-on: ubuntu-latest
     timeout-minutes: 300
-    # Report only until the first runs give a baseline; then a surviving-mutant budget per module fails the job.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,28 +179,40 @@ jobs:
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-mutants
+      # Each module's own tests must catch its mutants. The budget in .github/mutants-budget.json is the most
+      # surviving mutants a module may have; a module with no budget yet is reported but cannot fail the job.
       - name: cargo mutants
         env:
           MODULE: ${{ matrix.module }}
+          SHARD: ${{ matrix.shard }}
         run: |
           status=0
-          cargo mutants --no-shuffle --timeout 300 -f "src/$MODULE/**" -f "src/$MODULE.rs" -- --lib "$MODULE::" || status=$?
+          cargo mutants --no-shuffle --timeout 300 --shard "$SHARD" \
+            -f "src/$MODULE/**" -f "src/$MODULE.rs" -- --lib "$MODULE::" || status=$?
+          missed=$(wc -l < mutants.out/missed.txt 2>/dev/null || echo 0)
+          budget=$(jq -r --arg m "$MODULE" '.[$m] // empty' .github/mutants-budget.json)
           {
-            echo "## Mutation tests: $MODULE"
+            echo "## Mutation tests: $MODULE (shard $SHARD)"
             echo
             for f in caught missed timeout unviable; do
               echo "- $f: $(wc -l < "mutants.out/$f.txt" 2>/dev/null || echo 0)"
             done
+            echo "- budget: ${budget:-none yet}"
             echo
             echo 'Surviving mutants:'
             echo '```'
             head -50 mutants.out/missed.txt 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          # cargo mutants exits 2 when mutants survive and 3 when some time out; the budget decides those.
+          case "$status" in 0 | 2 | 3) ;; *) exit "$status" ;; esac
+          if [ -n "$budget" ] && [ "$missed" -gt "$budget" ]; then
+            echo "::error::$MODULE has $missed surviving mutants, over its budget of $budget"
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mutants-${{ matrix.module }}
+          name: mutants-${{ matrix.module }}-${{ strategy.job-index }}
           path: mutants.out
           if-no-files-found: ignore
