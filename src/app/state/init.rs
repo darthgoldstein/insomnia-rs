@@ -163,6 +163,11 @@ impl Insomnia {
             folder_auth_a,
             folder_auth_b,
         } = Inputs::new(window, cx);
+        let body_hints = std::rc::Rc::new(std::cell::RefCell::new(BodyHints::default()));
+        let provider = std::rc::Rc::new(BodyCompletions {
+            hints: body_hints.clone(),
+        });
+        body.update(cx, |e, _| e.lsp_mut().completion_provider = Some(provider));
 
         let mut app = Insomnia {
             host: std::sync::Arc::new(crate::platform::System),
@@ -205,6 +210,9 @@ impl Insomnia {
             resp_view,
             responses: HashMap::new(),
             pdf_preview: None,
+            body_hints,
+            gql_schemas: HashMap::new(),
+            gql_fetching: None,
             sending: HashSet::new(),
             send_gen: HashMap::new(),
             history: HashMap::new(),

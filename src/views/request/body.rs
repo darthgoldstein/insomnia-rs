@@ -11,6 +11,11 @@ impl Insomnia {
     ) -> impl IntoElement + use<> {
         let p = self.pal;
         let kind = req.body_kind;
+        let schema = self.active_id().and_then(|id| self.gql_schemas.get(&id).cloned());
+        *self.body_hints.borrow_mut() = BodyHints {
+            env: self.env_value(),
+            schema: schema.clone().filter(|_| kind == BodyKind::Graphql),
+        };
         let bar = h_flex()
             .h(lh_sm())
             .flex_none()
@@ -84,6 +89,40 @@ impl Insomnia {
             BodyKind::FormUrlEncoded | BodyKind::Multipart => self.render_kv(KvKind::Form, cx).into_any_element(),
             BodyKind::Graphql => v_flex()
                 .size_full()
+                .child(
+                    h_flex()
+                        .h(lh_sm())
+                        .flex_none()
+                        .px(pad_sm())
+                        .gap(sp(2.))
+                        .items_center()
+                        .border_b_1()
+                        .border_color(p.hl_md)
+                        .text_size(fs_xs())
+                        .text_color(p.muted)
+                        .child(div().flex_1().debug_selector(|| "gql-schema-status".into()).child(
+                            match (&schema, self.gql_fetching.is_some()) {
+                                (_, true) => "Fetching the schema…".to_string(),
+                                (Some(s), _) => {
+                                    format!("Schema: {} types; fields are suggested as you type", s.types.len())
+                                }
+                                (None, _) => "No schema yet. Fetch it to get field suggestions.".to_string(),
+                            },
+                        ))
+                        .child(
+                            header_button(
+                                "gql-fetch-schema",
+                                if schema.is_some() {
+                                    "Refresh Schema"
+                                } else {
+                                    "Fetch Schema"
+                                },
+                                &p,
+                            )
+                            .debug_selector(|| "gql-fetch-schema".into())
+                            .on_click(cx.listener(|this, _, w, cx| this.fetch_graphql_schema(w, cx))),
+                        ),
+                )
                 .child(div().flex_1().min_h_0().child(Editor::new(&self.body).h(relative(1.))))
                 .child(
                     div()

@@ -2,6 +2,7 @@
 
 mod env;
 mod response;
+mod schema;
 
 use super::*;
 

@@ -142,7 +142,9 @@ resource figures, which are not yet recorded in full.
 ## Also included
 
 - URL field: `{{ var }}` and `{% tag %}` render as pills (red when the variable is undefined). Typing `{{` offers the environment's
-  variables (↑↓ Enter or Tab to accept, Esc to dismiss).
+  variables (↑↓ Enter or Tab to accept, Esc to dismiss). The body editor offers the same variables and tags.
+- GraphQL: Fetch Schema sends the introspection query with the request's URL, headers and auth; the query editor then suggests
+  fields for the selection the cursor is in, and arguments inside a field's parentheses.
 
 ## Keeping up with upstream Insomnia (automation — planned, not built yet)
 

@@ -36,6 +36,15 @@ header or body as `{{ name }}`; the app replaces it with the value from the acti
 
 Built-in template tags are written `{% name %}`: `uuid`, `now`, `timestamp` and `response`.
 
+Typing `{{` or `{%` in the URL bar or the body editor offers the variables and tags that fit what you have typed.
+
+## GraphQL
+
+A GraphQL body has a query editor and a variables editor. **Fetch Schema** sends the standard introspection query to the
+request's URL, with its headers, auth and certificates. Once the schema is in, the query editor suggests the fields of the
+selection the cursor is in, and a field's arguments inside its parentheses. The schema is kept until the app quits;
+**Refresh Schema** fetches it again.
+
 Plugins can add more tags (see [plugins.md](plugins.md)). Typing `{%` offers the tag names.
 
 ## Import and export

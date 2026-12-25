@@ -13,6 +13,8 @@ screenshots = ["gpui/test-support", "gpui_platform/test-support"]
 dirs = "7"
 gpui = "0.3.0"
 gpui-component = "1.0.0"
+# The completion types gpui-component's editor takes (the version it uses).
+lsp-types = "0.97.0"
 # x11 and wayland must be named: gpui_platform builds gpui_platform_linux without default features, so without them
 # the Linux build has no windowing backend and falls back to headless (no window is ever created).
 gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit", "x11", "wayland"] }

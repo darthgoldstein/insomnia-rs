@@ -12,9 +12,13 @@ mod auth;
 mod curl;
 mod encoding;
 mod filter;
+mod graphql;
 mod pdf;
 #[cfg(test)]
-pub(crate) use pdf::tests as tests_support;
+pub(crate) mod tests_support {
+    pub(crate) use super::graphql::tests::sample_introspection;
+    pub(crate) use super::pdf::tests::tiny_pdf;
+}
 mod request;
 mod tags;
 #[cfg(test)]
@@ -25,6 +29,7 @@ pub use auth::*;
 pub use curl::*;
 pub use encoding::*;
 pub use filter::*;
+pub use graphql::*;
 pub use pdf::*;
 pub use request::*;
 pub use tags::*;

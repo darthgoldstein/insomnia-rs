@@ -3789,6 +3789,7 @@ dependencies = [
  "hayro",
  "http",
  "image",
+ "lsp-types",
  "md-5",
  "proptest",
  "prost",

@@ -14,6 +14,7 @@ mod env_flow;
 mod error_arms;
 mod focus_edges;
 mod folder_settings;
+mod graphql_ui;
 /// Open the app in a test window and render its first frame.
 mod host;
 mod input_events;

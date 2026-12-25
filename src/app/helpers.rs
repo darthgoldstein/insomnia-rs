@@ -68,6 +68,40 @@ pub(crate) fn pill_preview_text(raw: &str, missing: bool, env: &serde_json::Valu
     format!("{raw} → {}", interpolate(raw, env))
 }
 
+/// An unfinished `{{ variable` or `{% tag` just before the cursor: where it starts, whether it is a tag, and the
+/// suggestions for what has been typed so far (at most eight variables). `None` outside a template or with nothing
+/// to suggest.
+pub(crate) fn template_suggestions(before: &str, env: &serde_json::Value) -> Option<(usize, bool, Vec<String>)> {
+    // The nearer of an unfinished `{{` and `{%` is the one being completed.
+    let (start, tag) = match (before.rfind("{{"), before.rfind("{%")) {
+        (Some(v), Some(t)) if t > v => (t, true),
+        (Some(v), _) => (v, false),
+        (None, Some(t)) => (t, true),
+        (None, None) => return None,
+    };
+    let close = if tag { "%}" } else { "}}" };
+    if before[start..].contains(close) {
+        return None;
+    }
+    let query = before[start + 2..].trim().trim_start_matches("_.").to_lowercase();
+    let items: Vec<String> = if tag {
+        BUILT_IN_TAGS
+            .iter()
+            .filter(|t| t.contains(&query))
+            .map(|t| t.to_string())
+            .collect()
+    } else {
+        let mut all = vec![];
+        env_paths(env, "", 0, &mut all);
+        all.sort();
+        all.into_iter()
+            .filter(|p| p.trim_start_matches("_.").to_lowercase().contains(&query))
+            .take(8)
+            .collect()
+    };
+    (!items.is_empty()).then_some((start, tag, items))
+}
+
 /// Dotted paths of every leaf/branch in an environment object, as `_.a.b`.
 pub(super) fn env_paths(v: &serde_json::Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
     if let serde_json::Value::Object(m) = v {

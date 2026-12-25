@@ -12,6 +12,13 @@ use gpui_component::input::{EditorState, InputEvent, InputState};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+mod completions;
+use completions::BodyCompletions;
+pub use completions::BodyHints;
+#[cfg(test)]
+pub(crate) mod completions_for_test {
+    pub(crate) use super::completions::{BodyCompletions, body_suggestions};
+}
 mod helpers;
 use helpers::*;
 pub(crate) use helpers::{effective_theme, pill_preview_text};
@@ -291,6 +298,12 @@ pub struct Insomnia {
     pub responses: HashMap<String, Response>,
     /// The PDF preview of the response on screen, drawn off the main thread.
     pub pdf_preview: Option<PdfPreview>,
+    /// What the body editor suggests; the body tab refreshes it each time it is drawn.
+    pub body_hints: std::rc::Rc<std::cell::RefCell<BodyHints>>,
+    /// GraphQL schemas fetched for each request, by request id.
+    pub gql_schemas: HashMap<String, std::rc::Rc<http::GqlSchema>>,
+    /// The request whose schema is being fetched.
+    pub gql_fetching: Option<String>,
     pub sending: HashSet<String>,
     pub send_gen: HashMap<String, u64>,
     pub history: HashMap<String, Vec<Response>>,

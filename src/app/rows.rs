@@ -289,41 +289,12 @@ impl Insomnia {
         let text = self.url.read(cx).value().to_string();
         let cursor = self.url.read(cx).cursor().min(text.len());
         let before = &text[..cursor];
-        let ac = (|| {
-            // The nearer of an unfinished `{{` and `{%` is the one being completed.
-            let (start, tag) = match (before.rfind("{{"), before.rfind("{%")) {
-                (Some(v), Some(t)) if t > v => (t, true),
-                (Some(v), _) => (v, false),
-                (None, Some(t)) => (t, true),
-                (None, None) => return None,
-            };
-            let close = if tag { "%}" } else { "}}" };
-            if before[start..].contains(close) {
-                return None;
-            }
-            let query = before[start + 2..].trim().trim_start_matches("_.").to_lowercase();
-            let items: Vec<String> = if tag {
-                BUILT_IN_TAGS
-                    .iter()
-                    .filter(|t| t.contains(&query))
-                    .map(|t| t.to_string())
-                    .collect()
-            } else {
-                let mut all = vec![];
-                env_paths(&self.env_value(), "", 0, &mut all);
-                all.sort();
-                all.into_iter()
-                    .filter(|p| p.trim_start_matches("_.").to_lowercase().contains(&query))
-                    .take(8)
-                    .collect()
-            };
-            (!items.is_empty()).then_some(Autocomplete {
-                items,
-                sel: 0,
-                start,
-                tag,
-            })
-        })();
+        let ac = template_suggestions(before, &self.env_value()).map(|(start, tag, items)| Autocomplete {
+            items,
+            sel: 0,
+            start,
+            tag,
+        });
         self.ac = ac;
         cx.notify();
     }
