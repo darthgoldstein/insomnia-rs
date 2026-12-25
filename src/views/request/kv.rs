@@ -90,6 +90,7 @@ fn kv_index(kind: KvKind) -> usize {
 fn kv_tool(p: Pal, id: ElementId, label: &str, ic: Ic) -> Stateful<Div> {
     div()
         .id(id)
+        .pressable(label.to_string(), &p)
         .flex()
         .items_center()
         .justify_center()
@@ -107,8 +108,14 @@ fn kv_tool(p: Pal, id: ElementId, label: &str, ic: Ic) -> Stateful<Div> {
 
 /// A square icon button at the end of a row. Hidden (but still laid out) when `visible` is false.
 fn kv_square(p: Pal, id: ElementId, ic: Ic, visible: bool) -> Stateful<Div> {
+    let label = if matches!(ic, Ic::Trash) {
+        "Delete row"
+    } else {
+        "Enable or disable row"
+    };
     let d = div()
         .id(id)
+        .pressable(label, &p)
         .flex()
         .flex_none()
         .items_center()

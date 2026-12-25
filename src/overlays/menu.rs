@@ -45,6 +45,7 @@ impl Insomnia {
                             .children(it.checked.then(|| icon(Ic::Check, fs_xs()))),
                     )
                     .child(div().flex_1().child(it.label.clone()))
+                    .pressable(it.label.clone(), &p)
                     .on_click(cx.listener(move |this, _, w, cx| this.run_action(action.clone(), w, cx)))
                     .into_any_element(),
             );

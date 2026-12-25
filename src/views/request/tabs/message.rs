@@ -58,6 +58,7 @@ impl Insomnia {
                                     p.muted
                                 })
                                 .child("Send message")
+                                .pressable("Send message", &p)
                                 .on_click(cx.listener(|this, _, _w, cx| this.ws_send(cx))),
                         )
                     })
@@ -78,6 +79,7 @@ impl Insomnia {
                                         .bg(p.accent)
                                         .text_color(p.accent_text)
                                         .child("Send")
+                                        .pressable("Send", &p)
                                         .on_click(cx.listener(|this, _, w, cx| this.grpc_send(w, cx))),
                                 )
                                 .child(
@@ -93,6 +95,7 @@ impl Insomnia {
                                         .bg(if stream_live { p.hl_sm } else { p.panel })
                                         .text_color(if stream_live { p.text } else { p.muted })
                                         .child("End stream")
+                                        .pressable("End stream", &p)
                                         .on_click(cx.listener(move |this, _, _w, cx| {
                                             if stream_live {
                                                 this.grpc_stream_end(cx);
@@ -113,6 +116,7 @@ impl Insomnia {
                                             .bg(p.danger)
                                             .text_color(p.accent_text)
                                             .child("Cancel")
+                                            .pressable("Cancel", &p)
                                             .on_click(cx.listener(|this, _, _w, cx| this.grpc_cancel(cx))),
                                     )
                                 }),
@@ -155,12 +159,14 @@ impl Insomnia {
             .child(
                 chip("Text".into(), !binary)
                     .id("ws-mode-text")
+                    .pressable("Text", &p)
                     .debug_selector(|| "ws-mode-text".into())
                     .on_click(cx.listener(|this, _, _w, cx| this.ws_set_binary(false, cx))),
             )
             .child(
                 chip("Binary (hex)".into(), binary)
                     .id("ws-mode-binary")
+                    .pressable("Binary (hex)", &p)
                     .debug_selector(|| "ws-mode-binary".into())
                     .on_click(cx.listener(|this, _, _w, cx| this.ws_set_binary(true, cx))),
             );
@@ -168,6 +174,7 @@ impl Insomnia {
             bar = bar.child(
                 chip("Ping".into(), false)
                     .id("ws-ping")
+                    .pressable("Ping", &p)
                     .debug_selector(|| "ws-ping".into())
                     .on_click(cx.listener(|this, _, _w, cx| this.ws_ping(cx))),
             );
@@ -230,6 +237,7 @@ fn recent_chips(p: Pal, recent: &[String], cx: &mut Context<Insomnia>) -> Vec<An
                 .bg(p.hl_sm)
                 .text_color(p.text)
                 .child(label)
+                .pressable("Resend message", &p)
                 .on_click(cx.listener(move |this, _, w, cx| this.ws_recall(i, w, cx)))
                 .into_any_element(),
         );

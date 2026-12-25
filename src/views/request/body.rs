@@ -69,6 +69,7 @@ impl Insomnia {
                     .cursor_pointer()
                     .hover(move |s| s.bg(p.hl_xs))
                     .child("Beautify JSON")
+                    .pressable("Beautify JSON", &p)
                     .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::PrettifyBody, w, cx))),
             );
 
@@ -162,6 +163,7 @@ impl Insomnia {
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(p.hl_xs))
                                 .child("Choose file…")
+                                .pressable("Choose file", &p)
                                 .on_click(cx.listener(|this, _, w, cx| this.pick_body_file(w, cx))),
                         ),
                 )

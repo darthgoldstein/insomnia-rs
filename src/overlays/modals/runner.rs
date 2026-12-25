@@ -43,9 +43,12 @@ impl Insomnia {
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
                     .when(has_details, |d| {
-                        d.cursor_pointer().hover(move |s| s.bg(p.hl_xs)).on_click(
-                            cx.listener(move |this, _, w, cx| this.run_action(MenuAction::RunnerToggle(i), w, cx)),
-                        )
+                        d.pressable("Show or hide details", &p)
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(p.hl_xs))
+                            .on_click(
+                                cx.listener(move |this, _, w, cx| this.run_action(MenuAction::RunnerToggle(i), w, cx)),
+                            )
                     })
                     .child(
                         div()

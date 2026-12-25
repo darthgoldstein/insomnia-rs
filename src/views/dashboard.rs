@@ -83,6 +83,7 @@ impl Insomnia {
             .bg(p.bg)
             .cursor_pointer()
             .hover(move |s| s.border_color(p.hl_lg).bg(p.hl_xxs))
+            .pressable(w.name.clone(), &p)
             .on_click(cx.listener(move |this, _, w, cx| this.open_workspace(&id, w, cx)))
             .on_mouse_down(
                 MouseButton::Right,

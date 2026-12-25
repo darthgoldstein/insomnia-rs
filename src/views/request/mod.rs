@@ -289,6 +289,7 @@ impl Insomnia {
                 .hover(move |s| s.bg(p.hl_xs))
                 .child(req.method.clone())
                 .child(icon(Ic::CaretDown, fs_xs()))
+                .pressable("Method", &p)
                 .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                     let cur = this.active_req().map(|r| r.method.clone()).unwrap_or_default();
                     let items = METHODS
@@ -337,6 +338,7 @@ impl Insomnia {
                     .hover(move |s| s.bg(p.hl_xs))
                     .child(sel.unwrap_or_else(|| "Select method".to_string()))
                     .child(icon(Ic::CaretDown, fs_xs()))
+                    .pressable("gRPC method", &p)
                     .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                         let cur = this.active_req().map(|r| r.grpc_method.clone()).unwrap_or_default();
                         let items: Vec<MenuItemDef> = this
@@ -392,6 +394,7 @@ impl Insomnia {
                         .text_color(p.accent_text)
                         .cursor_pointer()
                         .child("Cancel")
+                        .pressable("Cancel", &p)
                         .on_click(cx.listener(|this, _, _w, cx| this.cancel_send(cx)))
                         .into_any_element()
                 } else {
@@ -406,6 +409,7 @@ impl Insomnia {
                         .cursor_pointer()
                         .hover(move |s| s.bg(p.accent.opacity(0.9)))
                         .child("Send")
+                        .pressable("Send", &p)
                         .on_click(cx.listener(|this, _, w, cx| this.send(w, cx)))
                         .into_any_element()
                 })
@@ -421,6 +425,7 @@ impl Insomnia {
                         .cursor_pointer()
                         .hover(move |s| s.bg(p.accent.opacity(0.9)))
                         .child(icon(Ic::CaretDown, fs_sm()))
+                        .pressable("Send options", &p)
                         .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                             let mut items = vec![
                                 MenuItemDef::new("Send Now", MenuAction::SendNow),
@@ -462,6 +467,7 @@ impl Insomnia {
                         } else {
                             "Connect"
                         })
+                        .pressable("Connect or disconnect", &p)
                         .on_click(cx.listener(|this, _, w, cx| this.ws_toggle(w, cx))),
                 )
                 .into_any_element(),
@@ -479,6 +485,7 @@ impl Insomnia {
                         .text_color(p.accent_text)
                         .cursor_pointer()
                         .child(if grpc_busy { "Cancel" } else { "Send" })
+                        .pressable("Send or cancel", &p)
                         .on_click(cx.listener(move |this, _, w, cx| {
                             if grpc_busy {
                                 this.grpc_cancel(cx)

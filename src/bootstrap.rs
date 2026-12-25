@@ -160,6 +160,9 @@ pub fn key_bindings(overrides: &BTreeMap<String, String>) -> Vec<KeyBinding> {
         KeyBinding::new(key("GoDashboard"), GoDashboard, app),
         KeyBinding::new(key("QuickOpen"), QuickOpen, app),
         KeyBinding::new(key("Quit"), Quit, None),
+        // Move between controls. Text fields that use Tab themselves (the code editors) handle it first.
+        KeyBinding::new("tab", FocusNext, app),
+        KeyBinding::new("shift-tab", FocusPrev, app),
     ]
 }
 
@@ -456,16 +459,17 @@ mod tests {
     #[test]
     fn the_shortcut_table_lists_every_binding_with_its_default() {
         let none = BTreeMap::new();
-        assert_eq!(key_bindings(&none).len(), SHORTCUTS.len());
+        // Every rebindable shortcut, plus Tab and Shift-Tab to move between controls.
+        assert_eq!(key_bindings(&none).len(), SHORTCUTS.len() + 2);
         for (name, default, _) in SHORTCUTS {
             assert_eq!(shortcut(name, default, &none), *default, "{name}");
         }
     }
 
     #[test]
-    fn eleven_key_bindings_are_registered() {
+    fn thirteen_key_bindings_are_registered() {
         use std::collections::BTreeMap;
-        assert_eq!(key_bindings(&BTreeMap::new()).len(), 11);
+        assert_eq!(key_bindings(&BTreeMap::new()).len(), 13);
     }
 
     #[test]
@@ -494,7 +498,7 @@ mod tests {
         assert_eq!(shortcut("NewRequest", "cmd-n", &o), "cmd-n");
         assert_eq!(shortcut("NewFolder", "cmd-shift-n", &o), "cmd-shift-n");
         assert_eq!(shortcut("FocusUrl", "cmd-l", &o), "cmd-l");
-        assert_eq!(key_bindings(&o).len(), 11);
+        assert_eq!(key_bindings(&o).len(), 13);
     }
 
     #[test]
@@ -506,6 +510,8 @@ mod tests {
             assert_eq!(send, "ctrl-enter");
         }
         assert_eq!(super::default_key("CloseOverlay"), "escape");
+        let picked = super::native("cmd-x", "ctrl-x");
+        assert_eq!(picked == "cmd-x", cfg!(target_os = "macos"));
         assert_eq!(super::default_key("NoSuchShortcut"), "");
         for (name, default, _) in SHORTCUTS {
             assert!(Keystroke::parse(default).is_ok(), "{name}: {default}");

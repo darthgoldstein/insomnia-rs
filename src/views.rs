@@ -185,6 +185,7 @@ impl Insomnia {
                         .hover(move |s| s.bg(p.hl_xs))
                         .child(icon(Ic::Gear, fs_xs()))
                         .child("Preferences")
+                        .pressable("Preferences", &p)
                         .on_click(cx.listener(|this, _, w, cx| {
                             this.open_settings(w, cx);
                         })),
@@ -198,6 +199,7 @@ impl Insomnia {
                     .text_size(fs_xs())
                     .cursor_pointer()
                     .child(format!("insomnia-rs v{}", env!("CARGO_PKG_VERSION")))
+                    .pressable("About insomnia-rs", &p)
                     .on_click(cx.listener(|this, _, _w, cx| {
                         this.modal = Some(Modal::About);
                         cx.notify();
@@ -208,6 +210,8 @@ impl Insomnia {
     /// Keyboard actions for the whole window. Each one is a thin forward to a method on `Insomnia`.
     fn bind_root_actions(&mut self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &SendRequest, w, cx| this.send(w, cx)))
+            .on_action(cx.listener(|_, _: &FocusNext, w, cx| w.focus_next(cx)))
+            .on_action(cx.listener(|_, _: &FocusPrev, w, cx| w.focus_prev(cx)))
             .on_action(cx.listener(|this, _: &QuickOpen, w, cx| this.open_quick_open(w, cx)))
             .on_action(cx.listener(|this, _: &NewRequest, w, cx| {
                 if this.cur_ws.is_some() {

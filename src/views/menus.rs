@@ -26,10 +26,7 @@ pub fn app_menu(keys: &std::collections::BTreeMap<String, String>) -> Vec<MenuIt
                 .iter()
                 .find(|(n, ..)| action.name().ends_with(&format!("::{n}")))
                 .map(|(n, ..)| crate::bootstrap::key_label(&crate::bootstrap::key_in_effect(n, keys)));
-            let label = match shortcut {
-                Some(k) => format!("{name}   {k}"),
-                None => name.to_string(),
-            };
+            let label = shortcut.map_or_else(|| name.to_string(), |k| format!("{name}   {k}"));
             let mut def = MenuItemDef::new(label, MenuAction::Command(action.name()));
             if first {
                 def = def.sep();

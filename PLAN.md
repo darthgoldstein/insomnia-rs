@@ -205,8 +205,10 @@ Goal: the app feels native on Linux and Windows, and every control works from th
 - [x] Verify and document the minimum macOS version. — macOS 11.0, pinned in `.cargo/config.toml` and checked on the
       built binary in CI and releases (`scripts/check-macos-min.sh`). Not yet run on macOS 11 to 14 themselves.
 - [x] Add `ubuntu-24.04-arm` and `macos-15-intel` to the CI matrix, and run the Linux tests under `xvfb-run`.
-- [ ] Accessibility: keyboard-only operation of every control, VoiceOver (and other screen reader) labels everywhere, and reduced
-      motion.
+- [x] Accessibility: keyboard-only operation of every control, VoiceOver (and other screen reader) labels everywhere, and reduced
+      motion. — Tab and Shift-Tab move between controls, Enter or Space presses them (`Pressable` in `ui/controls.rs` makes
+      a clickable element focusable, labelled and a button); Reduce motion in Preferences. Not yet checked with VoiceOver
+      itself.
 - [ ] Localization scaffolding: all user-facing strings in one place.
 
 **Done when:** the app can be used end to end from the keyboard on all three platforms, and the CI matrix covers both macOS and Linux

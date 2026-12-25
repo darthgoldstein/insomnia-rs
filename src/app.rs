@@ -36,7 +36,9 @@ actions!(
         CloseOverlay,
         GoDashboard,
         QuickOpen,
-        Quit
+        Quit,
+        FocusNext,
+        FocusPrev
     ]
 );
 

@@ -454,14 +454,75 @@ fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     click(window, &mut vcx, MENU_ITEMS[prefs]);
     assert!(act(window, &mut vcx, |app, _, _| app.menu.is_none()), "the menu closes");
     assert!(
-        act(window, &mut vcx, |app, _, _| matches!(
-            app.modal,
-            Some(Modal::Settings)
-        )),
+        act(window, &mut vcx, |app, _, _| matches!(app.modal, Some(Modal::Settings))),
         "Preferences opened"
     );
     // A name that is not on the menu does nothing.
     act(window, &mut vcx, |app, window, cx| {
         app.run_action(crate::app::MenuAction::Command("no::Such"), window, cx)
     });
+}
+
+#[gpui::test]
+fn reduce_motion_in_preferences_stops_animations(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    assert!(!act(window, &mut vcx, |_, _, cx| cx.reduce_motion()));
+    act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
+    frame(window, &mut vcx);
+    reveal_and_click(window, &mut vcx, "s-motion");
+    frame(window, &mut vcx);
+    assert!(act(window, &mut vcx, |app, _, _| app.data.settings.reduce_motion));
+    assert!(act(window, &mut vcx, |_, _, cx| cx.reduce_motion()), "gpui is told");
+}
+
+#[gpui::test]
+fn a_focused_control_is_pressed_with_the_keyboard(cx: &mut TestAppContext) {
+    // Tab moves focus from the window onto its first control, Shift-Tab back, and Enter presses the focused one.
+    cx.update(|cx| cx.bind_keys(crate::bootstrap::key_bindings(&Default::default())));
+    let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| window.focus(&app.focus, cx));
+    let on_root = |vcx: &mut VisualTestContext| act(window, vcx, |app, w, cx| w.focused(cx) == Some(app.focus.clone()));
+    vcx.simulate_keystrokes("tab");
+    frame(window, &mut vcx);
+    assert!(!on_root(&mut vcx), "Tab left the window's own focus for a control");
+    let first = act(window, &mut vcx, |_, w, cx| w.focused(cx));
+    vcx.simulate_keystrokes("tab");
+    frame(window, &mut vcx);
+    vcx.simulate_keystrokes("shift-tab");
+    frame(window, &mut vcx);
+    assert_eq!(
+        act(window, &mut vcx, |_, w, cx| w.focused(cx)),
+        first,
+        "Shift-Tab comes back"
+    );
+
+    // A key press is a key down and a key up; gpui presses the focused control on the key up.
+    use gpui::InputEvent;
+    let press_enter = |vcx: &mut VisualTestContext| {
+        let enter = gpui::Keystroke::parse("enter").expect("valid");
+        vcx.update(|w, cx| {
+            w.dispatch_event(
+                gpui::KeyDownEvent {
+                    keystroke: enter.clone(),
+                    is_held: false,
+                    prefer_character_input: false,
+                }
+                .to_platform_input(),
+                cx,
+            );
+            w.dispatch_event(gpui::KeyUpEvent { keystroke: enter }.to_platform_input(), cx);
+        });
+    };
+    let mut pressed = false;
+    for _ in 0..30 {
+        press_enter(&mut vcx);
+        frame(window, &mut vcx);
+        if act(window, &mut vcx, |app, _, _| app.modal.is_some() || app.menu.is_some()) {
+            pressed = true;
+            break;
+        }
+        vcx.simulate_keystrokes("tab");
+        frame(window, &mut vcx);
+    }
+    assert!(pressed, "Enter on a focused control opened its menu or dialog");
 }

@@ -48,6 +48,7 @@ impl Insomnia {
                             .cursor_pointer()
                             .hover(move |s| s.bg(p.hl_xs))
                             .child(icon(Ic::ChevronLeft, px(8.25)))
+                            .pressable("Back to the dashboard", &p)
                             .on_click(cx.listener(|this, _, _w, cx| this.go_dashboard(cx))),
                     )
                     .child(
@@ -87,6 +88,7 @@ impl Insomnia {
                             .cursor_pointer()
                             .hover(move |s| s.bg(p.hl_xs))
                             .child(icon(Ic::Ellipsis, fs_sm()))
+                            .pressable("Collection menu", &p)
                             .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                                 let items = vec![
                                     MenuItemDef::new(
@@ -236,6 +238,7 @@ impl Insomnia {
                 },
             )
             .on_drop(cx.listener(move |this, d: &DragItem, w, cx| this.move_item(&d.id, &id_drop, w, cx)))
+            .pressable(label.clone(), &p)
             .on_click(cx.listener(move |this, _, w, cx| {
                 if is_folder {
                     this.run_action(MenuAction::ItemToggle(id_click.clone()), w, cx);
@@ -293,6 +296,7 @@ impl Insomnia {
                     .rounded(px(1.4))
                     .hover(move |s| s.bg(p.hl_sm))
                     .child(icon(Ic::Ellipsis, fs_sm()))
+                    .pressable("Item menu", &p)
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                         cx.stop_propagation();
                         let mut items = item_menu(&id_more, is_folder, is_http);
@@ -328,6 +332,7 @@ impl Insomnia {
             .text_color(p.text.opacity(0.8))
             .hover(move |s| s.text_color(p.text))
             .child(icon(chevron, px(8.25)))
+            .pressable("Expand or collapse", &p)
             .on_click(cx.listener(move |this, _, w, cx| {
                 cx.stop_propagation();
                 this.run_action(MenuAction::ItemToggle(id.clone()), w, cx)

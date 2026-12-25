@@ -175,6 +175,7 @@ impl Insomnia {
                     .hover(move |s| s.bg(p.hover))
                     .child(div().w(px(56.)).flex_none().text_xs().text_color(p.muted).child(badge))
                     .child(div().flex_1().min_w_0().truncate().child(name))
+                    .pressable("Open request", &p)
                     .on_click(cx.listener(move |this, _, w, cx| this.quick_open_pick(&id, w, cx)))
                     .into_any_element()
             })
@@ -300,6 +301,7 @@ impl Insomnia {
                 .text_color(if chosen { p.accent } else { p.text })
                 .cursor_pointer()
                 .child(label)
+                .pressable("Choose", p)
                 .on_click(cx.listener(move |this, _, _w, cx| {
                     this.req_proxy_custom = i == 2;
                     let value = match i {

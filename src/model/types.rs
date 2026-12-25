@@ -427,6 +427,9 @@ pub struct Settings {
     pub editor_wrap: bool,
     /// Show line numbers in the code editors.
     pub editor_line_numbers: bool,
+    /// Show switches, spinners and other moving parts in their final state instead of animating them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reduce_motion: bool,
 }
 
 impl Settings {
@@ -466,6 +469,7 @@ impl Default for Settings {
             editor_tab_size: 2,
             editor_wrap: true,
             editor_line_numbers: true,
+            reduce_motion: false,
         }
     }
 }

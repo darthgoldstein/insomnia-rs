@@ -186,6 +186,10 @@ impl Insomnia {
     /// Bring the code editors in line with the editor settings: text size, tab size, wrapping and line numbers.
     /// Called on each frame; it changes nothing when the settings have not moved.
     pub(crate) fn apply_editor_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // gpui and its components draw animations in their final state while this is set.
+        if cx.reduce_motion() != self.data.settings.reduce_motion {
+            cx.set_reduce_motion(self.data.settings.reduce_motion);
+        }
         let s = &self.data.settings;
         let size = px(s.editor_font_px());
         if gpui_component::Theme::global(cx).mono_font_size != size {

@@ -2,6 +2,23 @@
 
 use super::*;
 
+/// Makes a clickable element usable from the keyboard and named for screen readers: a tab stop (Enter or Space
+/// presses it), a visible focus ring, and an accessible label with the button role.
+pub trait Pressable: Sized {
+    fn pressable(self, label: impl Into<SharedString>, p: &Pal) -> Self;
+}
+
+impl Pressable for Stateful<Div> {
+    fn pressable(self, label: impl Into<SharedString>, p: &Pal) -> Self {
+        let ring = p.accent;
+        self.focusable()
+            .tab_stop(true)
+            .focus_visible(move |s| s.border_1().border_color(ring))
+            .aria_label(label.into())
+            .role(Role::Button)
+    }
+}
+
 /// Ghost button used throughout Insomnia:
 /// `rounded-xs px-2 hover:bg-(--hl-xs) aria-pressed:bg-(--hl-sm)`.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
@@ -20,6 +37,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal)
         .text_color(p.text)
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())
@@ -46,6 +64,7 @@ pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, 
         .text_color(p.accent_text)
         .cursor_pointer()
         .hover(move |s| s.bg(accent.opacity(0.9)))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())
@@ -73,6 +92,7 @@ pub fn outline_button(id: impl Into<ElementId>, label: impl Into<SharedString>, 
         .text_color(p.text)
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())
@@ -214,6 +234,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool, p: &Pal, window: &mut Window, 
     let mut d = div()
         .id(id)
         .track_focus(&focus)
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .role(Role::Switch)
@@ -258,6 +279,7 @@ pub fn primary_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(accent.opacity(0.9)))
         .child(crate::icons::icon(ic, fs_sm()))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())
@@ -290,6 +312,7 @@ pub fn outline_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(crate::icons::icon(ic, fs_sm()))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())
@@ -318,6 +341,7 @@ pub fn header_button_i(
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .child(crate::icons::icon(ic, fs_sm()))
+        .focusable()
         .tab_stop(true)
         .focus_visible(|s| s.border_1().border_color(p.accent))
         .aria_label(label.clone())

@@ -261,6 +261,7 @@ fn theme_grid(p: &Pal, s: &Settings, system_dark: bool, cx: &mut Context<Insomni
                         .child(swatch(&t.danger)),
                 )
                 .child(div().text_size(fs_sm()).child(t.display.clone()))
+                .pressable(t.display.clone(), p)
                 .on_click(cx.listener(move |this, _, w, cx| {
                     if this.data.settings.auto_theme {
                         let dark = themes().iter().find(|x| x.name == name).map(|x| x.dark).unwrap_or(true);
@@ -402,6 +403,16 @@ impl Insomnia {
                     (10, 70, 200),
                     ("%", 56.),
                     (s.ui_scale * 100.0).round() as u64,
+                ))
+                .child(flag_row(
+                    &p,
+                    window,
+                    cx,
+                    "s-motion",
+                    "Reduce motion",
+                    "Show switches and spinners in their final state instead of animating them",
+                    s.reduce_motion,
+                    |s| &mut s.reduce_motion,
                 ))
                 .children(editor_rows(&p, &s, window, cx))
                 .child(flag_row(

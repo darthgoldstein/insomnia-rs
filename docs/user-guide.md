@@ -69,6 +69,14 @@ Insomnia.
 On macOS the app's commands are in the menu bar at the top of the screen. On Linux and Windows, where there is no
 global menu bar, the **Menu** button at the top right of the window lists the same commands, each with its shortcut.
 
+## Keyboard and screen readers
+
+Every button, tab, row and menu item can be reached with the keyboard: **Tab** moves to the next control and
+**Shift-Tab** to the previous one, and **Enter** or **Space** presses the focused control. The focused control has
+an outline. Code editors keep Tab for indenting. Each control has a name for screen readers such as VoiceOver.
+
+**Reduce motion** in Preferences shows switches and spinners in their final state instead of animating them.
+
 ## Keyboard shortcuts
 
 | Action                   | macOS         | Linux and Windows | Name in `data.json` |

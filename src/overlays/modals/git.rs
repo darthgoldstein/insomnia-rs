@@ -46,9 +46,10 @@ impl Insomnia {
                             .text_color(if on { p.accent_text } else { p.text })
                             .child(name.clone())
                             .when(!on, |d| {
-                                d.on_click(cx.listener(move |this, _, w, cx| {
-                                    this.run_action(MenuAction::GitSwitch(target.clone()), w, cx)
-                                }))
+                                d.pressable(name.clone(), &p)
+                                    .on_click(cx.listener(move |this, _, w, cx| {
+                                        this.run_action(MenuAction::GitSwitch(target.clone()), w, cx)
+                                    }))
                             }),
                     );
                 }

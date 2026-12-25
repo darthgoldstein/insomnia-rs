@@ -40,6 +40,7 @@ impl Insomnia {
                     d.child(div().size(px(8.)).rounded_full().flex_none().bg(rgb(c)))
                 })
                 .child(label)
+                .pressable("Select environment", &p)
                 .on_click(cx.listener(move |this, _, w, cx| {
                     this.env_sel = target.clone();
                     this.sync_env_editor(w, cx);
@@ -196,6 +197,7 @@ impl Insomnia {
             .text_xs()
             .cursor_pointer()
             .child(format!("Nested in: {parent_name} ▾"))
+            .pressable("Nested in", p)
             .on_click(cx.listener(move |this, ev: &ClickEvent, _w, cx| {
                 let mut items = vec![MenuItemDef::new(
                     "Base Environment",
@@ -222,6 +224,7 @@ impl Insomnia {
                     .border_2()
                     .border_color(if c == color { p.text } else { p.border })
                     .cursor_pointer()
+                    .pressable("Choose colour", p)
                     .on_click(cx.listener(move |this, _, _w, cx| this.set_env_color(&target, c, cx))),
             );
         }

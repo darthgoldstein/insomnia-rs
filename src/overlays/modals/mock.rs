@@ -137,6 +137,7 @@ impl Insomnia {
                             .text_color(p.muted)
                             .hover(move |s| s.text_color(p.danger))
                             .child(icon(Ic::Trash, fs_xs()))
+                            .pressable("Delete route", &p)
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 this.run_action(MenuAction::DeleteMockRoute(b.clone()), w, cx)
                             })),

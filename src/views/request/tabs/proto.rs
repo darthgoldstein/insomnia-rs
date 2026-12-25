@@ -29,6 +29,7 @@ impl Insomnia {
                         if m.client_streaming { " ⇡" } else { "" },
                         if m.server_streaming { " ⇣" } else { "" }
                     ))
+                    .pressable(m.label.clone(), &p)
                     .on_click(cx.listener(move |this, _, w, cx| this.run_action(MenuAction::GrpcSelect(i), w, cx))),
             );
         }
@@ -36,6 +37,7 @@ impl Insomnia {
         let source = |id: &'static str, label: &'static str, on: bool| {
             div()
                 .id(id)
+                .pressable(label, &p)
                 .debug_selector(move || id.to_string())
                 .px(sp(3.))
                 .h(lh_xxs())

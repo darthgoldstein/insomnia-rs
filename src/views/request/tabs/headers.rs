@@ -30,6 +30,7 @@ impl Insomnia {
                             .cursor_pointer()
                             .hover(move |s| s.bg(p.hl_xs))
                             .child(if bulk { "Regular Edit" } else { "Bulk Edit" })
+                            .pressable("Switch between bulk and regular editing", &p)
                             .on_click(cx.listener(|this, _, w, cx| this.toggle_bulk(KvKind::Headers, w, cx))),
                     ),
             )

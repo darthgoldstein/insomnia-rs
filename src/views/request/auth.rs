@@ -99,6 +99,7 @@ impl Insomnia {
                         .cursor_pointer()
                         .child(checkbox("auth-cb", !disabled, &p).aria_label("Enabled"))
                         .child(div().text_size(fs_sm()).child("Enabled"))
+                        .pressable("Enabled", &p)
                         .on_click(
                             cx.listener(|this, _, _w, cx| this.mutate_req(cx, |r| r.auth.disabled = !r.auth.disabled)),
                         ),

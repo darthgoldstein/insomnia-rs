@@ -30,6 +30,7 @@ impl Insomnia {
                     .bg(if sel { p.accent } else { p.hl_xs })
                     .hover(|s| s.bg(if sel { p.accent } else { p.hl_sm }))
                     .child(*name)
+                    .pressable(*name, &p)
                     .on_click(cx.listener(move |this, _, w, cx| {
                         this.code_lang = i;
                         this.render_code(w, cx);
@@ -120,6 +121,7 @@ impl Insomnia {
                     .cursor_pointer()
                     .when(editing, |r| r.bg(p.hl_sm))
                     .hover(move |s| s.bg(p.hl_xs))
+                    .pressable("Edit cookie", &p)
                     .on_click(cx.listener(move |this, _, w, cx| this.edit_cookie(Some(i), w, cx)))
                     .child(
                         div()
@@ -153,6 +155,7 @@ impl Insomnia {
                             .text_color(p.muted)
                             .hover(move |s| s.text_color(p.danger))
                             .child(icon(Ic::Close, fs_xs()))
+                            .pressable("Delete cookie", &p)
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 cx.stop_propagation();
                                 this.run_action(MenuAction::DeleteCookie(i), w, cx)

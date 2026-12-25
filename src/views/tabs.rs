@@ -31,6 +31,7 @@ impl Insomnia {
                     .text_size(rem(1.0))
                     .when(selected, |d| d.bg(p.hl_sm))
                     .when(!selected, |d| d.opacity(0.7).hover(move |s| s.bg(p.hl_xs).opacity(1.0)))
+                    .pressable(it.name.clone(), &p)
                     .on_click(cx.listener(move |this, _, w, cx| this.select_request(&id_sel, w, cx)))
                     .child(
                         div()
@@ -59,6 +60,7 @@ impl Insomnia {
                             .text_size(fs_xs())
                             .hover(move |s| s.bg(p.hl_md))
                             .child(icon(Ic::Close, fs_xs()))
+                            .pressable("Close tab", &p)
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 cx.stop_propagation();
                                 this.close_tab(&id_close, w, cx)
@@ -101,6 +103,7 @@ impl Insomnia {
                             .cursor_pointer()
                             .hover(move |s| s.bg(p.hl_xs))
                             .child(icon(Ic::Plus, fs_sm()))
+                            .pressable("New request", &p)
                             .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
                                 let mut items = new_request_items(None);
                                 items.push(
@@ -161,6 +164,7 @@ impl Insomnia {
                             .rounded(px(1.4))
                             .hover(move |s| s.bg(p.hl_xs))
                             .child(crumb("Local".into(), false))
+                            .pressable("Back to the dashboard", &p)
                             .on_click(cx.listener(|this, _, _w, cx| this.go_dashboard(cx))),
                     )
                     .child(

@@ -365,6 +365,7 @@ impl Insomnia {
                             .bg(if full { p.accent } else { p.hl_sm })
                             .text_color(if full { p.accent_text } else { p.text })
                             .child("Full bytes")
+                            .pressable("Full bytes", &p)
                             .on_click(cx.listener(|this, _, _w, cx| {
                                 this.console_full = !this.console_full;
                                 cx.notify();
