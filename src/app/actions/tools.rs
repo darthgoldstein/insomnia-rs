@@ -53,14 +53,18 @@ impl Insomnia {
             }
             MenuAction::GitRun(op) => self.git_run(op, window, cx),
             MenuAction::ClearCookies => {
-                self.data.cookies.clear();
+                self.with_ws(|w| w.cookies.clear());
+                self.cookie_edit = None;
                 self.data.save();
             }
             MenuAction::DeleteCookie(i) => {
-                if i < self.data.cookies.len() {
-                    self.data.cookies.remove(i);
-                    self.data.save();
-                }
+                self.with_ws(|w| {
+                    if i < w.cookies.len() {
+                        w.cookies.remove(i);
+                    }
+                });
+                self.cookie_edit = None;
+                self.data.save();
             }
             other => return Some(other),
         }

@@ -81,7 +81,7 @@ pub enum LoadResult {
 
 /// Version of the on-disk layout. Bump it with a migration step in `migrate` whenever the shape changes.
 /// Files without a `format_version` field are version 0 (everything written before versioning).
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 /// How many rotated backups of `data.json` are kept (`data.json.bak1` is the newest).
 pub const BACKUPS_KEPT: u32 = 3;
@@ -99,8 +99,26 @@ pub(crate) struct Envelope<'a> {
 
 /// Bring a parsed file up to [`FORMAT_VERSION`]. Each future layout change adds a step here, keyed on `from`.
 /// Version 0 -> 1 only introduced the field; the layout did not change.
-pub(crate) fn migrate(mut v: serde_json::Value, _from: u32) -> serde_json::Value {
+pub(crate) fn migrate(mut v: serde_json::Value, from: u32) -> serde_json::Value {
     if let Some(obj) = v.as_object_mut() {
+        // Format 2: one cookie jar per collection instead of one for the app. Each collection starts with a copy of
+        // the old jar, so every request still sends the cookies it sent before.
+        if from < 2
+            && let Some(jar) = obj
+                .remove("cookies")
+                .filter(|j| j.as_array().is_some_and(|a| !a.is_empty()))
+        {
+            for w in obj
+                .get_mut("workspaces")
+                .and_then(|w| w.as_array_mut())
+                .into_iter()
+                .flatten()
+            {
+                if let Some(w) = w.as_object_mut() {
+                    w.entry("cookies").or_insert_with(|| jar.clone());
+                }
+            }
+        }
         obj.insert("format_version".into(), FORMAT_VERSION.into());
     }
     v

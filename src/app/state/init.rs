@@ -166,6 +166,9 @@ impl Insomnia {
             folder_auth_a,
             folder_auth_b,
         } = Inputs::new(window, cx);
+        let cookie_inputs = ["example.com", "/", "name", "value"]
+            .map(|ph| cx.new(|cx| InputState::new(window, cx).placeholder(ph)))
+            .to_vec();
         let body_hints = std::rc::Rc::new(std::cell::RefCell::new(BodyHints::default()));
         let provider = std::rc::Rc::new(BodyCompletions {
             hints: body_hints.clone(),
@@ -218,6 +221,8 @@ impl Insomnia {
             gql_fetching: None,
             editor_options: None,
             req_proxy_custom: false,
+            cookie_edit: None,
+            cookie_inputs,
             sending: HashSet::new(),
             send_gen: HashMap::new(),
             history: HashMap::new(),

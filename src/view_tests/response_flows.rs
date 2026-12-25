@@ -40,7 +40,8 @@ fn cookies_are_stored_once_and_updated_in_place(cx: &mut TestAppContext) {
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     finished_response(window, &mut vcx, &id);
     let values = act(window, &mut vcx, |app, _, _| {
-        app.data
+        app.ws()
+            .expect("workspace")
             .cookies
             .iter()
             .filter(|c| c.name == "sid")
@@ -59,7 +60,9 @@ fn cookies_are_not_stored_when_that_is_switched_off(cx: &mut TestAppContext) {
     set_url(window, &mut vcx, &base);
     act(window, &mut vcx, |app, window, cx| app.send(window, cx));
     finished_response(window, &mut vcx, &id);
-    assert!(act(window, &mut vcx, |app, _, _| app.data.cookies.is_empty()));
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .is_some_and(|w| w.cookies.is_empty())));
 }
 
 #[gpui::test]
@@ -141,7 +144,9 @@ fn the_cookie_tab_says_when_there_are_none(cx: &mut TestAppContext) {
     let _ = new_request(window, &mut vcx, "Jar", ReqProto::Http);
     act(window, &mut vcx, |app, _, _| app.resp_tab = RespTab::Cookies);
     frame(window, &mut vcx);
-    assert!(act(window, &mut vcx, |app, _, _| app.data.cookies.is_empty()));
+    assert!(act(window, &mut vcx, |app, _, _| app
+        .ws()
+        .is_some_and(|w| w.cookies.is_empty())));
 }
 
 #[gpui::test]

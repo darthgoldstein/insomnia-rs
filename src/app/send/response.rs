@@ -20,16 +20,17 @@ impl Insomnia {
             .and_then(|i| i.req())
             .is_none_or(|r| r.store_cookies);
         if self.data.settings.store_cookies && request_stores {
-            for c in &res.cookies {
-                if let Some(e) = self
-                    .data
-                    .cookies
-                    .iter_mut()
-                    .find(|e| e.domain == c.domain && e.path == c.path && e.name == c.name)
-                {
-                    e.value = c.value.clone();
-                } else {
-                    self.data.cookies.push(c.clone());
+            // The jar of the collection the request belongs to, even if another collection is open by now.
+            if let Some(w) = self.data.workspaces.iter_mut().find(|w| w.item(&id).is_some()) {
+                for c in &res.cookies {
+                    match w
+                        .cookies
+                        .iter_mut()
+                        .find(|e| e.domain == c.domain && e.path == c.path && e.name == c.name)
+                    {
+                        Some(e) => e.value = c.value.clone(),
+                        None => w.cookies.push(c.clone()),
+                    }
                 }
             }
             self.data.save();

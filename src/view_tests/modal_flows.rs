@@ -142,8 +142,11 @@ fn closing_an_environment_name_dialog_returns_to_the_manager(cx: &mut TestAppCon
 #[gpui::test]
 fn the_confirm_dialog_runs_its_action_and_other_dialogs_just_close(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
+    act(window, &mut vcx, |app, window, cx| {
+        app.create_workspace("Jar", window, cx)
+    });
     act(window, &mut vcx, |app, _, _| {
-        app.data.cookies.push(crate::model::Cookie {
+        app.ws_mut().expect("workspace").cookies.push(crate::model::Cookie {
             domain: "d".into(),
             path: "/".into(),
             name: "n".into(),
@@ -153,7 +156,9 @@ fn the_confirm_dialog_runs_its_action_and_other_dialogs_just_close(cx: &mut Test
     });
     confirm(window, &mut vcx);
     assert!(
-        act(window, &mut vcx, |app, _, _| app.data.cookies.is_empty()),
+        act(window, &mut vcx, |app, _, _| app
+            .ws()
+            .is_some_and(|w| w.cookies.is_empty())),
         "the confirmed action ran"
     );
 

@@ -2,10 +2,12 @@
 
 use crate::app::*;
 use crate::icons::*;
+use crate::model::Cookie;
 use crate::ui::*;
 use gpui::prelude::*;
 use gpui::*;
 use gpui_component::input::Editor;
+use gpui_component::input::Input;
 use gpui_component::{h_flex, v_flex};
 
 impl Insomnia {
@@ -97,11 +99,17 @@ impl Insomnia {
     }
 
     pub(in crate::overlays) fn modal_cookies(&mut self, p: Pal, cx: &mut Context<Self>) -> AnyElement {
+        let (jar, ws_name) = self
+            .ws()
+            .map(|w| (w.cookies.clone(), w.name.clone()))
+            .unwrap_or_default();
         let mut rows: Vec<AnyElement> = vec![];
-        for (i, c) in self.data.cookies.iter().enumerate() {
+        for (i, c) in jar.iter().enumerate() {
+            let editing = self.cookie_edit == Some(i);
             rows.push(
                 h_flex()
                     .id(("cookie", i))
+                    .debug_selector(move || format!("cookie-{i}"))
                     .px_3()
                     .py_1()
                     .gap_3()
@@ -109,12 +117,16 @@ impl Insomnia {
                     .text_sm()
                     .border_b_1()
                     .border_color(p.border.opacity(0.5))
+                    .cursor_pointer()
+                    .when(editing, |r| r.bg(p.hl_sm))
+                    .hover(move |s| s.bg(p.hl_xs))
+                    .on_click(cx.listener(move |this, _, w, cx| this.edit_cookie(Some(i), w, cx)))
                     .child(
                         div()
                             .w(px(150.))
                             .text_color(p.muted)
                             .overflow_hidden()
-                            .child(c.domain.clone()),
+                            .child(format!("{}{}", c.domain, c.path)),
                     )
                     .child(
                         div()
@@ -141,17 +153,19 @@ impl Insomnia {
                             .text_color(p.muted)
                             .hover(move |s| s.text_color(p.danger))
                             .child(icon(Ic::Close, fs_xs()))
-                            .on_click(
-                                cx.listener(move |this, _, w, cx| this.run_action(MenuAction::DeleteCookie(i), w, cx)),
-                            ),
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                cx.stop_propagation();
+                                this.run_action(MenuAction::DeleteCookie(i), w, cx)
+                            })),
                     )
                     .into_any_element(),
             );
         }
         let empty = rows.is_empty();
-        let body = div()
+        let list = div()
             .id("cookie-list")
-            .h(px(360.))
+            .flex_1()
+            .min_h_0()
             .overflow_y_scroll()
             .children(rows)
             .when(empty, |d| {
@@ -161,17 +175,117 @@ impl Insomnia {
                         .items_center()
                         .justify_center()
                         .text_color(p.muted)
-                        .child("No cookies stored yet. Cookies set by responses appear here."),
+                        .child("No cookies in this collection's jar. Cookies set by its responses appear here."),
                 )
             });
+        let form = self.cookie_edit.map(|i| {
+            let labels = ["Domain", "Path", "Name", "Value"];
+            let fields = self.cookie_inputs.clone();
+            v_flex()
+                .debug_selector(|| "cookie-form".into())
+                .p_3()
+                .gap_2()
+                .border_t_1()
+                .border_color(p.border)
+                .child(div().text_xs().text_color(p.muted).child(if i >= jar.len() {
+                    "New cookie"
+                } else {
+                    "Edit cookie"
+                }))
+                .children(labels.into_iter().zip(fields).map(|(label, field)| {
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(div().w(px(60.)).text_xs().text_color(p.muted).child(label))
+                        .child(div().flex_1().child(Input::new(&field)))
+                }))
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .justify_end()
+                        .child(
+                            outline_button("cookie-cancel", "Cancel", &p)
+                                .debug_selector(|| "cookie-cancel".into())
+                                .on_click(cx.listener(|this, _, _w, cx| {
+                                    this.cookie_edit = None;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            primary_button("cookie-save", "Save Cookie", &p)
+                                .debug_selector(|| "cookie-save".into())
+                                .on_click(cx.listener(|this, _, _w, cx| this.save_cookie(cx))),
+                        ),
+                )
+        });
+        let body = v_flex().h(px(420.)).child(list).children(form);
         let footer = h_flex()
             .gap_2()
+            .child(
+                outline_button("cookie-add", "Add Cookie", &p)
+                    .debug_selector(|| "cookie-add".into())
+                    .on_click(cx.listener(|this, _, w, cx| this.edit_cookie(None, w, cx))),
+            )
             .child(
                 outline_button("m-clear", "Clear all", &p)
                     .on_click(cx.listener(|this, _, w, cx| this.run_action(MenuAction::ClearCookies, w, cx))),
             )
             .child(primary_button("m-done", "Done", &p).on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx))))
             .into_any_element();
-        self.modal_shell("Manage Cookies", 720.0, body, Some(footer), cx)
+        self.modal_shell(&format!("Cookies: {ws_name}"), 720.0, body, Some(footer), cx)
+    }
+
+    /// Open the cookie form on cookie `i` of the jar, or on a new cookie.
+    pub(crate) fn edit_cookie(&mut self, i: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        let jar = self.ws().map(|w| w.cookies.clone()).unwrap_or_default();
+        let i = i.filter(|i| *i < jar.len()).unwrap_or(jar.len());
+        let c = jar.get(i).cloned().unwrap_or_else(|| Cookie {
+            path: "/".into(),
+            ..Default::default()
+        });
+        for (field, value) in self
+            .cookie_inputs
+            .clone()
+            .into_iter()
+            .zip([c.domain, c.path, c.name, c.value])
+        {
+            field.update(cx, |s, cx| s.set_value(value, window, cx));
+        }
+        self.cookie_edit = Some(i);
+        cx.notify();
+    }
+
+    /// Store the cookie form in the jar. A cookie needs a domain and a name; one with the same domain, path and
+    /// name as another is merged into it.
+    pub(crate) fn save_cookie(&mut self, cx: &mut Context<Self>) {
+        let Some(i) = self.cookie_edit else { return };
+        let v: Vec<String> = self
+            .cookie_inputs
+            .iter()
+            .map(|f| f.read(cx).value().trim().to_string())
+            .collect();
+        let c = Cookie {
+            domain: v[0].trim_start_matches('.').to_lowercase(),
+            path: if v[1].is_empty() { "/".into() } else { v[1].clone() },
+            name: v[2].clone(),
+            value: v[3].clone(),
+        };
+        if c.domain.is_empty() || c.name.is_empty() {
+            self.toast("A cookie needs a domain and a name", cx);
+            return;
+        }
+        self.with_ws(|w| {
+            if i < w.cookies.len() {
+                w.cookies.remove(i);
+            }
+            let same = |e: &Cookie| e.domain == c.domain && e.path == c.path && e.name == c.name;
+            match w.cookies.iter().position(same) {
+                Some(j) => w.cookies[j] = c,
+                None => w.cookies.insert(i.min(w.cookies.len()), c),
+            }
+        });
+        self.cookie_edit = None;
+        self.data.save();
+        cx.notify();
     }
 }

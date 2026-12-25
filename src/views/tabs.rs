@@ -125,7 +125,7 @@ impl Insomnia {
             .as_ref()
             .and_then(|id| ws.environments.iter().find(|e| &e.id == id))
             .map(|e| e.name.clone());
-        let ncookies = self.data.cookies.len();
+        let ncookies = ws.cookies.len();
         let envs = ws.environments.clone();
         let active_env = ws.active_env.clone();
 

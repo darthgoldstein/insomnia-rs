@@ -27,7 +27,7 @@ impl Insomnia {
         let mut settings = r.with_proxy(&self.data.settings);
         settings.send_cookies &= r.send_cookies;
         settings.store_cookies = false;
-        let jar = self.data.cookies.clone();
+        let jar = self.ws().map(|w| w.cookies.clone()).unwrap_or_default();
         let mut tls = tls_for(self.ws(), &prepared.url);
         tls.skip_verify = !r.verify_tls;
         let host = self.host.clone();

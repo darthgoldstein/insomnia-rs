@@ -360,6 +360,10 @@ pub struct Insomnia {
     pub req_proxy_input: Entity<InputState>,
     /// The request settings show the custom proxy address field.
     pub req_proxy_custom: bool,
+    /// The cookie being edited in Manage Cookies, by its place in the jar; the jar's length means a new cookie.
+    pub cookie_edit: Option<usize>,
+    /// Domain, path, name and value fields of the cookie being edited.
+    pub cookie_inputs: Vec<Entity<InputState>>,
     pub modal_editor: Entity<EditorState>,
     pub env_sel: Option<String>, // None = base env
     pub env_error: Option<String>,

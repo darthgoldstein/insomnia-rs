@@ -354,7 +354,7 @@ pub struct ClientCert {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cookie {
     pub domain: String,
     pub path: String,
@@ -447,8 +447,6 @@ pub struct Data {
     pub workspaces: Vec<Workspace>,
     #[serde(default)]
     pub settings: Settings,
-    #[serde(default)]
-    pub cookies: Vec<Cookie>,
 }
 
 impl Data {
@@ -506,10 +504,7 @@ mod load_tests {
     fn a_missing_or_good_file_loads_without_a_notice() {
         let (d, notice) = Data::from_load(LoadResult::Missing);
         assert!(d.workspaces.is_empty() && notice.is_none());
-        let good = Data {
-            cookies: vec![],
-            ..Data::default()
-        };
+        let good = Data { ..Data::default() };
         let (d, notice) = Data::from_load(LoadResult::Loaded(Box::new(good)));
         assert!(d.workspaces.is_empty() && notice.is_none());
     }

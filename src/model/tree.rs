@@ -33,13 +33,17 @@ pub struct Workspace {
     pub active_request: Option<String>,
     #[serde(default)]
     pub updated: u64,
+    /// This collection's cookie jar: cookies its responses set, sent back with its requests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cookies: Vec<Cookie>,
 }
 
 impl Workspace {
-    /// The collection as it is shared through git: private environments are left out.
+    /// The collection as it is shared through git: private environments and the cookie jar are left out.
     pub fn shared_copy(&self) -> Workspace {
         let mut w = self.clone();
         w.environments.retain(|e| !e.private);
+        w.cookies.clear();
         w
     }
 
@@ -226,6 +230,7 @@ impl Workspace {
             active_env: None,
             active_request: None,
             updated: now_secs(),
+            cookies: vec![],
         }
     }
 
