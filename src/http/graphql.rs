@@ -510,6 +510,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_subscription_selects_from_the_subscription_type() {
+        let mut s = schema();
+        s.subscription = Some("Post".into());
+        let c = s.completions("subscription { t", 16);
+        assert_eq!(c.items.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["title"]);
+        let none = GqlSchema::default();
+        assert!(
+            none.completions("{ ", 2).items.is_empty(),
+            "a schema without a query type suggests nothing"
+        );
+        assert!(
+            at("{ users { nope { | } } }").is_empty(),
+            "an unknown field opens an unknown selection"
+        );
+        assert!(at("{ users { nope(| } }").is_empty());
+    }
+
+    #[test]
     fn keywords_are_offered_outside_any_selection() {
         assert_eq!(
             at("|"),

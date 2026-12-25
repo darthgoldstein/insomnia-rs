@@ -195,6 +195,24 @@ fn a_pdf_response_is_drawn_page_by_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_long_pdf_says_how_many_pages_it_left_out(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    let pages = crate::http::MAX_PDF_PAGES + 1;
+    let base = serve(vec![pdf_reply(&crate::http::tests_support::tiny_pdf(pages))]);
+    let id = new_request(window, &mut vcx, "Long pdf", ReqProto::Http);
+    set_url(window, &mut vcx, &base);
+    click(window, &mut vcx, "send");
+    finished_response(window, &mut vcx, &id).expect("response");
+    frame(window, &mut vcx);
+    frame(window, &mut vcx);
+    assert!(vcx.debug_bounds("resp-pdf").is_some());
+    assert!(
+        vcx.debug_bounds("resp-pdf-save").is_some(),
+        "the save button follows the note on the left-out pages"
+    );
+}
+
+#[gpui::test]
 fn a_pdf_that_cannot_be_drawn_says_so_and_offers_a_save(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     let base = serve(vec![pdf_reply(b"%PDF")]);

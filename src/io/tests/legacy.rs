@@ -249,3 +249,53 @@ fn an_object_that_only_looks_like_a_request_needs_both_method_and_url() {
     assert!(import_any(r#"{ "method": "GET" }"#).is_err());
     assert!(import_any(r#"{ "url": "https://example.com" }"#).is_err());
 }
+
+#[test]
+fn a_format_1_request_outside_any_folder_and_every_named_format_import() {
+    let text = r#"{ "__export_format": 1, "items": [
+      { "_type": "request", "name": "Loose", "body": "<a/>", "__insomnia": { "format": "xml" } },
+      { "_type": "request_group", "name": "", "requests": [
+        { "_type": "request", "name": "Plain", "body": "hi", "__insomnia": { "format": "text" } },
+        { "_type": "request", "name": "Odd", "body": "?", "__insomnia": { "format": "yaml-ish" } }
+      ]}
+    ]}"#;
+    let ws = import_any(text).unwrap();
+    let w = &ws[0];
+    let reqs = requests(w);
+    assert_eq!(reqs[0].0.name, "Loose");
+    assert_eq!(reqs[0].0.parent, None, "a request outside a folder sits at the top");
+    assert_eq!(reqs[0].1.body_kind, BodyKind::Xml);
+    assert_eq!(reqs[1].1.body_kind, BodyKind::Text);
+    assert_eq!(reqs[1].1.body_text, "hi");
+    assert_eq!(
+        reqs[2].1.body_kind,
+        BodyKind::Text,
+        "an unknown format keeps the body as text"
+    );
+    assert!(reqs[2].1.headers.is_empty(), "an unknown format adds no Content-Type");
+    assert!(folder_named(w, "Imported folder").is_folder());
+}
+
+#[test]
+fn format_2_keeps_its_other_resources_and_ignores_empty_auth() {
+    let text = r#"{ "__export_format": 2, "resources": [
+      { "_id": "wrk_1", "_type": "workspace", "name": "Mine" },
+      { "_id": "env_1", "_type": "environment", "parentId": "wrk_1", "name": "Base Environment", "data": { "a": 1 } },
+      { "_id": "g1", "_type": "request_group", "parentId": "wrk_1", "name": "No vars" },
+      { "_id": "r1", "_type": "request", "parentId": "g1", "authentication": {} },
+      { "_id": "r2", "_type": "request", "parentId": "g1", "authentication": "basic" }
+    ]}"#;
+    let ws = import_any(text).unwrap();
+    assert_eq!(ws.len(), 1, "a workspace in the export is used, not a made-up one");
+    let w = &ws[0];
+    assert_eq!(w.name, "Mine");
+    assert!(w.base_env.contains("\"a\""));
+    let folder = folder_named(w, "No vars");
+    assert!(
+        !w.folders.contains_key(&folder.id),
+        "a folder without variables gets no settings"
+    );
+    for (_, r) in requests(w) {
+        assert_eq!(r.auth.kind, AuthKind::None);
+    }
+}

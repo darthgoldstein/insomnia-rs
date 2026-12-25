@@ -134,3 +134,65 @@ fn variables_are_suggested_inside_braces_in_any_body(cx: &mut TestAppContext) {
     let (_, _, tags) = body_suggestions(&hints, "{% uu", 5);
     assert_eq!(tags[0].insert, "{% uuid %}");
 }
+
+#[gpui::test]
+fn a_second_fetch_waits_and_an_unreachable_server_is_reported(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    // Nothing listens on a port that was just freed.
+    let dead = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", l.local_addr().unwrap())
+    };
+    graphql_request(window, &mut vcx, &dead);
+    act(window, &mut vcx, |app, window, cx| {
+        app.fetch_graphql_schema(window, cx);
+        assert!(app.gql_fetching.is_some());
+        // A press while a fetch is running starts nothing new.
+        app.fetch_graphql_schema(window, cx);
+    });
+    assert!(wait_for(window, &mut vcx, |app| app.gql_fetching.is_none()));
+    let toast = act(window, &mut vcx, |app, _, _| app.toast.clone()).unwrap_or_default();
+    assert!(toast.starts_with("Could not fetch the schema"), "{toast}");
+
+    act(window, &mut vcx, |app, _, cx| app.go_dashboard(cx));
+    act(window, &mut vcx, |app, window, cx| app.fetch_graphql_schema(window, cx));
+    assert!(
+        act(window, &mut vcx, |app, _, _| app.gql_fetching.is_none()),
+        "no request, nothing fetched"
+    );
+}
+
+#[gpui::test]
+fn the_editor_marks_variable_suggestions_as_variables(cx: &mut TestAppContext) {
+    let (window, mut vcx) = open_app(cx);
+    new_request(window, &mut vcx, "Kinds", ReqProto::Http);
+    act(window, &mut vcx, |app, _, cx| {
+        app.ws_mut().expect("workspace").base_env = r#"{"host": "h"}"#.into();
+        app.mutate_req(cx, |r| r.body_kind = BodyKind::Text);
+    });
+    frame(window, &mut vcx);
+    let kinds = act(window, &mut vcx, |app, window, cx| {
+        let provider = BodyCompletions {
+            hints: app.body_hints.clone(),
+        };
+        assert!(provider.is_completion_trigger(0, "{", cx));
+        assert!(!provider.is_completion_trigger(0, "}", cx));
+        let text = "é {{ ho";
+        let context = lsp_types::CompletionContext {
+            trigger_kind: lsp_types::CompletionTriggerKind::INVOKED,
+            trigger_character: None,
+        };
+        let task = provider.completions(&Rope::from(text), text.len(), context, window, cx);
+        match futures::executor::block_on(task).expect("completions") {
+            lsp_types::CompletionResponse::Array(items) => items.into_iter().map(|i| i.kind).collect::<Vec<_>>(),
+            lsp_types::CompletionResponse::List(l) => l.items.into_iter().map(|i| i.kind).collect(),
+        }
+    });
+    assert_eq!(kinds, [Some(lsp_types::CompletionItemKind::VARIABLE)]);
+    let hints = act(window, &mut vcx, |app, _, _| app.body_hints.borrow().clone());
+    assert_eq!(
+        body_suggestions(&hints, "é", 1).0,
+        0,
+        "an offset inside a character moves back to its start"
+    );
+}
