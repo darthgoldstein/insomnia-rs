@@ -146,7 +146,7 @@ impl Rustomnia {
                             header_button_i("hdr-menu", Ic::Bars, t("chrome.menu"), &p)
                                 .debug_selector(|| "hdr-menu".into())
                                 .on_click(cx.listener(|this, ev: &ClickEvent, _w, cx| {
-                                    let items = app_menu(&this.data.settings.shortcuts);
+                                    let items = app_menu(&this.data.settings.shortcuts, this.cur_ws.is_some());
                                     this.open_menu(
                                         point(ev.position().x - px(200.), ev.position().y + px(14.)),
                                         items,

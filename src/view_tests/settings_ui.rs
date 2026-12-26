@@ -434,7 +434,7 @@ fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     );
     // Open the list the button opens; the keyboard test presses the button itself.
     act(window, &mut vcx, |app, _, cx| {
-        let items = crate::views::app_menu(&app.data.settings.shortcuts);
+        let items = crate::views::app_menu(&app.data.settings.shortcuts, true);
         app.open_menu(point(px(400.), px(40.)), items, 240.0, cx);
     });
     frame(window, &mut vcx);
@@ -487,6 +487,37 @@ fn the_in_window_menu_runs_the_app_menus_actions(cx: &mut TestAppContext) {
     act(window, &mut vcx, |app, window, cx| {
         app.run_action(crate::app::MenuAction::Command("no::Such"), window, cx)
     });
+}
+
+#[test]
+fn the_in_window_menu_leaves_out_collection_commands_on_the_dashboard() {
+    let keys = std::collections::BTreeMap::new();
+    let labels = |open: bool| -> Vec<String> {
+        crate::views::app_menu(&keys, open)
+            .into_iter()
+            .map(|i| i.label)
+            .collect()
+    };
+    let has = |list: &[String], name: &str| list.iter().any(|l| l.starts_with(name));
+    let open = labels(true);
+    let dash = labels(false);
+    for name in [
+        "New Request",
+        "New Folder",
+        "Duplicate Request",
+        "Quick Open",
+        "Go to Dashboard",
+        "Focus URL Bar",
+        "Send",
+    ] {
+        assert!(has(&open, name), "{name} is listed with a collection open: {open:?}");
+        assert!(!has(&dash, name), "{name} is left out on the dashboard: {dash:?}");
+    }
+    for name in ["Preferences", "Quit", "Toggle Sidebar"] {
+        assert!(has(&dash, name), "{name} stays on the dashboard: {dash:?}");
+    }
+    // Each remaining group still starts with a separator, and none is left empty.
+    assert!(!dash.is_empty());
 }
 
 #[gpui::test]

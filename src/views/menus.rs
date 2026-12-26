@@ -12,9 +12,21 @@ pub fn ws_menu(id: &str) -> Vec<MenuItemDef> {
     ]
 }
 
+/// Commands that do nothing until a collection is open. The in-window menu leaves them out on the dashboard;
+/// their keyboard shortcuts stay bound.
+const NEED_COLLECTION: [&str; 7] = [
+    "NewRequest",
+    "NewFolder",
+    "DuplicateRequest",
+    "QuickOpen",
+    "GoDashboard",
+    "FocusUrl",
+    "SendRequest",
+];
+
 /// The in-window menu on Linux and Windows: the app menu bar's items, a group per menu, each with the key
-/// that runs it.
-pub fn app_menu(keys: &std::collections::BTreeMap<String, String>) -> Vec<MenuItemDef> {
+/// that runs it. With no collection open (`in_collection` false) the commands that need one are left out.
+pub fn app_menu(keys: &std::collections::BTreeMap<String, String>, in_collection: bool) -> Vec<MenuItemDef> {
     let mut out = vec![];
     for menu in crate::bootstrap::menus() {
         let mut first = !out.is_empty();
@@ -22,6 +34,12 @@ pub fn app_menu(keys: &std::collections::BTreeMap<String, String>) -> Vec<MenuIt
             let MenuItem::Action { name, action, .. } = item else {
                 continue;
             };
+            let needs = NEED_COLLECTION
+                .iter()
+                .any(|n| action.name().ends_with(&format!("::{n}")));
+            if needs && !in_collection {
+                continue;
+            }
             let shortcut = crate::bootstrap::SHORTCUTS
                 .iter()
                 .find(|(n, ..)| action.name().ends_with(&format!("::{n}")))
