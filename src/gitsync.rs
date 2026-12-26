@@ -88,6 +88,36 @@ pub fn file_name(dir: &Path, w: &Workspace) -> String {
     }
 }
 
+/// Where a collection is kept with Git Sync, for its dashboard card: the repository folder's name and the
+/// branch checked out there. `None` unless `dir` is a git repository that holds this collection's file.
+/// Reads `.git/HEAD` directly rather than running git, because the dashboard calls this on every draw.
+pub fn linked(dir: &Path, w: &Workspace) -> Option<(String, String)> {
+    if dir.as_os_str().is_empty() || !dir.join(file_name(dir, w)).is_file() {
+        return None;
+    }
+    let folder = dir.file_name()?.to_string_lossy().into_owned();
+    Some((folder, head_branch(dir)?))
+}
+
+/// The branch named by a repository's HEAD, or `detached at <short hash>`. A `.git` file (a worktree or
+/// submodule) points at the real git folder with `gitdir: <path>`.
+fn head_branch(dir: &Path) -> Option<String> {
+    let dot = dir.join(".git");
+    let git = if dot.is_file() {
+        let line = std::fs::read_to_string(&dot).ok()?;
+        let target = PathBuf::from(line.trim().strip_prefix("gitdir:")?.trim());
+        if target.is_absolute() { target } else { dir.join(target) }
+    } else {
+        dot
+    };
+    let head = std::fs::read_to_string(git.join("HEAD")).ok()?;
+    let head = head.trim();
+    match head.strip_prefix("ref: refs/heads/") {
+        Some(branch) => Some(branch.to_string()),
+        None => Some(format!("detached at {}", head.get(..7)?)),
+    }
+}
+
 /// Never ask on a terminal; fail instead, so the app can say what is missing.
 const ENV: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GCM_INTERACTIVE", "never")];
 

@@ -586,3 +586,47 @@ fn a_diff_with_no_named_changes_still_shows_the_text() {
     assert!(d.log.starts_with("Changes since the last commit:\n\n@@"), "{}", d.log);
     assert!(d.diff.unwrap().summary.is_empty());
 }
+
+#[test]
+fn a_collection_in_the_repository_shows_its_folder_and_branch() {
+    let dir = scratch("linked");
+    let repo = dir.join("api-repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let w = Workspace::new("My API");
+    std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    // No collection file in the repository yet: not linked.
+    assert_eq!(linked(&repo, &w), None);
+    std::fs::write(repo.join("My API.rustomnia.json"), "{}").unwrap();
+    assert_eq!(linked(&repo, &w), Some(("api-repo".into(), "main".into())));
+    std::fs::write(repo.join(".git/HEAD"), "0123456789abcdef0123456789abcdef01234567\n").unwrap();
+    assert_eq!(
+        linked(&repo, &w),
+        Some(("api-repo".into(), "detached at 0123456".into()))
+    );
+    // A worktree: `.git` is a file pointing at the real git folder.
+    let wt = dir.join("worktree");
+    std::fs::create_dir_all(dir.join("real-git")).unwrap();
+    std::fs::create_dir_all(&wt).unwrap();
+    std::fs::write(wt.join(".git"), "gitdir: ../real-git\n").unwrap();
+    std::fs::write(dir.join("real-git/HEAD"), "ref: refs/heads/feature/x\n").unwrap();
+    std::fs::write(wt.join("My API.rustomnia.json"), "{}").unwrap();
+    assert_eq!(linked(&wt, &w), Some(("worktree".into(), "feature/x".into())));
+    let abs = dir.join("abs");
+    std::fs::create_dir_all(&abs).unwrap();
+    std::fs::write(
+        abs.join(".git"),
+        format!("gitdir: {}\n", dir.join("real-git").display()),
+    )
+    .unwrap();
+    std::fs::write(abs.join("My API.rustomnia.json"), "{}").unwrap();
+    assert_eq!(linked(&abs, &w), Some(("abs".into(), "feature/x".into())));
+    // No folder chosen, a folder that is not a repository, or a broken `.git` file.
+    assert_eq!(linked(Path::new(""), &w), None);
+    std::fs::write(dir.join("My API.rustomnia.json"), "{}").unwrap();
+    assert_eq!(linked(&dir, &w), None);
+    std::fs::write(wt.join(".git"), "not a gitdir line").unwrap();
+    assert_eq!(linked(&wt, &w), None);
+    std::fs::write(repo.join(".git/HEAD"), "abc\n").unwrap();
+    assert_eq!(linked(&repo, &w), None);
+    crate::test_util::remove_tree(&dir);
+}

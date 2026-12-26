@@ -25,7 +25,8 @@ impl Rustomnia {
                     .as_ref()
                     .filter(|_| self.mock_ws.as_deref() == Some(w.id.as_str()))
                     .map(|m| m.port);
-                Self::workspace_card(p, i, w, running, cx)
+                let git = crate::gitsync::linked(std::path::Path::new(&self.data.settings.git_dir), w);
+                Self::workspace_card(p, i, w, running, git, cx)
             })
             .collect();
 
@@ -56,7 +57,14 @@ impl Rustomnia {
 
     /// One clickable workspace card: name, what it holds (requests, or a mock server's routes and whether it is
     /// running) and last-modified time.
-    fn workspace_card(p: Pal, i: usize, w: &Workspace, running: Option<u16>, cx: &mut Context<Self>) -> AnyElement {
+    fn workspace_card(
+        p: Pal,
+        i: usize,
+        w: &Workspace,
+        running: Option<u16>,
+        git: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = w.id.clone();
         let id2 = w.id.clone();
         let id3 = w.id.clone();
@@ -72,10 +80,9 @@ impl Rustomnia {
             .id(("ws-card", i))
             .debug_selector(move || format!("ws-card-{i}"))
             .w(rem(26.))
-            .h(rem(12.))
             .flex()
             .flex_col()
-            .justify_between()
+            .gap(sp(4.))
             .p(pad_md())
             .rounded(rem(0.3))
             .border_1()
@@ -135,6 +142,14 @@ impl Rustomnia {
                     .text_size(fs_sm())
                     .text_color(p.muted)
                     .child(div().child(count))
+                    .children(git.map(|(folder, branch)| {
+                        h_flex()
+                            .debug_selector(move || format!("ws-git-{i}"))
+                            .gap(sp(1.5))
+                            .items_center()
+                            .child(icon(Ic::Code, fs_xs()))
+                            .child(format!("{folder} · {branch}"))
+                    }))
                     .children(running.map(|port| {
                         div()
                             .debug_selector(move || format!("ws-running-{i}"))
