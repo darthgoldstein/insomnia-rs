@@ -410,6 +410,11 @@ mod screenshots {
                         })
                         .ok();
                     }
+                    // Leave the window up a moment: on Linux the script grabs the last scene from the screen
+                    // only after reading its marker, and a window that has already closed grabs as black.
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(1500))
+                        .await;
                     eprintln!("SHOTS_DONE");
                     cx.update(|_, cx| cx.quit()).ok();
                 })
