@@ -382,7 +382,7 @@ impl Rustomnia {
                 .child(settings_row(
                     &p,
                     "Sync with system appearance",
-                    "Use the light/dark theme below to match macOS",
+                    "Follow the system's light or dark appearance, using the themes chosen below",
                     switch("s-auto", s.auto_theme, &p, window, cx)
                         .aria_label("Sync with system appearance")
                         .debug_selector(|| "s-auto".into())
