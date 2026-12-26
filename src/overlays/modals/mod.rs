@@ -73,7 +73,7 @@ impl Rustomnia {
             .p_6()
             .gap_2()
             .items_center()
-            .child(div().text_3xl().text_color(p.accent).child("◐"))
+            .child(crate::views::logo_at(64.))
             .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("rustomnia"))
             .child(
                 div()

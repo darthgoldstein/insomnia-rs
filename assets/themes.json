@@ -12,7 +12,7 @@
     "notice": "#f0e137",
     "warning": "#ff9a1f",
     "danger": "#ff5631",
-    "surprise": "#2a9d8f",
+    "surprise": "#8a56fb",
     "info": "#46c1e6",
     "dark": true,
     "overlay": "#1e1e1ecc"
@@ -30,7 +30,7 @@
     "notice": "#bb9700",
     "warning": "#d6803e",
     "danger": "#da5b56",
-    "surprise": "#1f7a70",
+    "surprise": "#521acb",
     "info": "#003052",
     "dark": false,
     "overlay": "#e6f0facc"

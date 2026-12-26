@@ -17,6 +17,7 @@ mod request;
 mod response;
 mod tabs;
 mod workspace;
+pub(crate) use chrome::logo_at;
 use chrome::{header_button, logo, shortcut_row};
 pub use menus::{app_menu, create_menu, item_menu, new_request_items, ws_menu};
 
@@ -83,7 +84,7 @@ impl Render for Rustomnia {
 }
 
 /// The logo and organisation name at the left of the title bar.
-fn brand(p: Pal) -> impl IntoElement {
+fn brand() -> impl IntoElement {
     h_flex()
         .items_center()
         .gap(sp(2.))
@@ -94,7 +95,7 @@ fn brand(p: Pal) -> impl IntoElement {
                 .flex_none()
                 .justify_center()
                 .py(sp(2.))
-                .child(logo(&p)),
+                .child(logo()),
         )
         .child(
             div()
@@ -134,7 +135,7 @@ impl Rustomnia {
             .justify_between()
             .border_b_1()
             .border_color(p.hl_md)
-            .child(brand(p))
+            .child(brand())
             .child(
                 h_flex()
                     .items_center()

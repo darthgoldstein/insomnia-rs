@@ -183,7 +183,7 @@ impl Pal {
                 border: hl.3,
                 hover: hl.1,
                 active: hl.2,
-                accent: c(0x2a9d8f),
+                accent: c(0x8a56fb),
                 accent_text: c(0xffffff),
                 success: c(0x7ecf2b),
                 notice: c(0xf0e137),

@@ -262,11 +262,13 @@ release on purpose.
       the `.insomnia.json` git-sync suffix (still reading the old one), the gRPC temp-dir prefix and the `User-Agent`. — the
       `insomnia-rs` folder moves to `rustomnia` on first start, secrets stored under the old name are still read, and a repository
       that already has `<name>.insomnia.json` keeps using it.
-- [ ] An original logo, app icon and dashboard artwork; a default palette that is not Insomnia's purple; keep only bundled themes that
-      are generic or clearly licensed. — palette and themes done: the default accent is teal (`#2a9d8f` dark, `#1f7a70` light, set
-      in `assets/themes.json`), and Insomnia's own themes (Designer Dark and Light, Hyper, Legacy, Purple) were dropped; a saved
-      choice of one opens the default of the same brightness. Still open: the logo, app icon and the empty-response artwork are
-      the purple disc and crescent taken from Insomnia. Ben found the first logo options too generic and left the logo for later.
+- [x] An original logo, app icon and dashboard artwork; a default palette that is not Insomnia's purple; keep only bundled themes that
+      are generic or clearly licensed. — the logo is a white cog around an eye on a purple rounded square (Ben's choice,
+      2026-12-26). The master is `assets/icon/rustomnia.svg`; the PNG, `.icns` and `.ico` icons beside it are rendered from it, and
+      the title bar, empty response pane and About dialog show it. The default accent comes from the logo (`#8a56fb` dark,
+      `#521acb` light, set in `assets/themes.json`). Insomnia's own themes (Designer Dark and Light, Hyper, Legacy, Purple) were
+      dropped; a saved choice of one opens the default of the same brightness. The Dock and taskbar icon appears once the app is
+      packaged (Milestone 10).
 - [x] Audit every file ported from Insomnia (`src/ui` tokens, view layout, icons): rewrite it, or keep it with the Apache-2.0 notice.
       Add a `NOTICE` file and update the licence copyright holder. — the size tokens and the theme file are kept and listed in
       `NOTICE`; the views and widgets are this project's own Rust code; the icons are Font Awesome Free (OFL). The copyright

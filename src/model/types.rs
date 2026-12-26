@@ -184,7 +184,7 @@ impl FolderSettings {
 }
 
 /// Colours an environment can take in the environment manager.
-pub const ENV_COLORS: [u32; 6] = [0x2a9d8f, 0x2b8be6, 0x2fb344, 0xf59f00, 0xe03131, 0x868e96];
+pub const ENV_COLORS: [u32; 6] = [0x7c42fa, 0x2b8be6, 0x2fb344, 0xf59f00, 0xe03131, 0x868e96];
 
 /// Serde default for switches that are on unless a saved file turns them off.
 fn yes() -> bool {

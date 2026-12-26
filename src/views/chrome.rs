@@ -1,41 +1,21 @@
 //! Window chrome: the logo, header buttons and shortcut help.
 use super::*;
 
-pub(super) fn logo(p: &Pal) -> Div {
-    // Placeholder mark until the logo is redesigned: still the purple disc and crescent taken from Insomnia.
-    let purple: Hsla = rgb(0x4000BF).into();
-    div()
-        .relative()
-        .size(px(24.))
-        .rounded_full()
-        .bg(purple)
-        .child(
-            div()
-                .absolute()
-                .left(px(5.))
-                .top(px(5.))
-                .size(px(14.))
-                .rounded_full()
-                .bg(white()),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(8.))
-                .top(px(7.))
-                .size(px(13.))
-                .rounded_full()
-                .bg(purple),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(10.))
-                .top(px(9.))
-                .size(px(5.))
-                .rounded_full()
-                .bg(p.accent.opacity(0.0)),
-        )
+/// The app's mark (a cog around an eye) at the usual 24 px.
+pub(super) fn logo() -> Div {
+    logo_at(24.)
+}
+
+/// The app's mark at `size` px, drawn from a PNG rendered from `assets/icon/rustomnia.svg`.
+pub(crate) fn logo_at(size: f32) -> Div {
+    static MARK: std::sync::OnceLock<std::sync::Arc<Image>> = std::sync::OnceLock::new();
+    let mark = MARK.get_or_init(|| {
+        std::sync::Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("../../assets/icon/mark-96.png").to_vec(),
+        ))
+    });
+    div().size(px(size)).flex_none().child(img(mark.clone()).size_full())
 }
 
 pub(super) fn header_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {

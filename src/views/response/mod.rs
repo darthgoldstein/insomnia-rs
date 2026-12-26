@@ -197,7 +197,7 @@ fn empty_state(p: Pal, sending: bool, selected: bool, send_key: &str) -> impl In
         .justify_center()
         .gap(pad_md())
         .text_color(p.muted)
-        .child(logo(&p))
+        .child(logo())
         .child(div().text_size(fs_sm()).child(if sending {
             t("response.sending")
         } else {

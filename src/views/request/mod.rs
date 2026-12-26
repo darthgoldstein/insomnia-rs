@@ -516,7 +516,7 @@ fn empty_request_pane(p: Pal, keys: &std::collections::BTreeMap<String, String>)
         .gap(pad_md())
         .bg(p.panel)
         .text_color(p.muted)
-        .child(logo(&p))
+        .child(logo())
         .child(
             v_flex()
                 .gap(sp(2.))

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- rustomnia app icon, master file. The PNG, .icns and .ico icons beside it are rendered from this file. -->
+  <title>rustomnia</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6c24f5"/>
+      <stop offset="1" stop-color="#370ba5"/>
+    </linearGradient>
+    <clipPath id="eye"><circle cx="512" cy="512" r="188"/></clipPath>
+  </defs>
+  <!-- rounded square on the standard 824/1024 macOS icon grid -->
+  <rect x="100" y="100" width="824" height="824" rx="200" fill="url(#bg)"/>
+  <!-- cog: 16 teeth, each a tapered bar with rounded corners, on a white band -->
+  <g fill="#fff" stroke="#fff" stroke-width="18" stroke-linejoin="round">
+    <polygon id="tooth" points="773,478.57 834.5,496.4 834.5,527.6 773,545.43"/>
+    <use xlink:href="#tooth" transform="rotate(22.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(45 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(67.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(90 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(112.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(135 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(157.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(180 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(202.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(225 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(247.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(270 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(292.5 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(315 512 512)"/>
+    <use xlink:href="#tooth" transform="rotate(337.5 512 512)"/>
+  </g>
+  <circle cx="512" cy="512" r="259" fill="none" stroke="#fff" stroke-width="44"/>
+  <!-- eye: white ring, pupil and highlight -->
+  <circle cx="512" cy="512" r="188" fill="#fff"/>
+  <circle cx="512" cy="512" r="149" fill="#4d1fd0"/>
+  <circle cx="429.5" cy="416" r="78" fill="#fff" clip-path="url(#eye)"/>
+</svg>

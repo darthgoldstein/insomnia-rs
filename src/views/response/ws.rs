@@ -108,7 +108,7 @@ impl Rustomnia {
                 .justify_center()
                 .gap(pad_md())
                 .text_color(p.muted)
-                .child(logo(&p))
+                .child(logo())
                 .child(div().text_size(fs_sm()).child(empty.to_string()))
                 .into_any_element(),
             Some(log) => {
