@@ -2,14 +2,14 @@
   <!-- rustomnia app icon, master file. The PNG, .icns and .ico icons beside it are rendered from this file. -->
   <title>rustomnia</title>
   <defs>
-    <linearGradient id="bg" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bg" x1="0" y1="99.5" x2="0" y2="924.5" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#6c24f5"/>
       <stop offset="1" stop-color="#370ba5"/>
     </linearGradient>
     <clipPath id="eye"><circle cx="512" cy="512" r="188"/></clipPath>
   </defs>
-  <!-- rounded square on the standard 824/1024 macOS icon grid -->
-  <rect x="100" y="100" width="824" height="824" rx="200" fill="url(#bg)"/>
+  <!-- rounded square with continuous (squircle) corners, traced from the original image; about the 824/1024 macOS grid -->
+  <path d="M 689.5,99.5 C 742.1,99.5 813.56,104.38 866.59,157.41 C 919.62,210.44 924.5,281.9 924.5,334.5 L 924.5,689.5 C 924.5,742.1 919.62,813.56 866.59,866.59 C 813.56,919.62 742.1,924.5 689.5,924.5 L 334.5,924.5 C 281.9,924.5 210.44,919.62 157.41,866.59 C 104.38,813.56 99.5,742.1 99.5,689.5 L 99.5,334.5 C 99.5,281.9 104.38,210.44 157.41,157.41 C 210.44,104.38 281.9,99.5 334.5,99.5 Z" fill="url(#bg)"/>
   <!-- cog: 16 teeth, each a tapered bar with rounded corners, on a white band -->
   <g fill="#fff" stroke="#fff" stroke-width="18" stroke-linejoin="round">
     <polygon id="tooth" points="773,478.57 834.5,496.4 834.5,527.6 773,545.43"/>
