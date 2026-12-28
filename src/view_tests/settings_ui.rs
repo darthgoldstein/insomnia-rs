@@ -35,12 +35,13 @@ fn the_flag_switches_toggle_their_settings(cx: &mut TestAppContext) {
     let (window, mut vcx) = open_app(cx);
     act(window, &mut vcx, |app, window, cx| app.open_settings(window, cx));
     frame(window, &mut vcx);
-    let cases: [(&'static str, fn(&Settings) -> bool); 5] = [
+    let cases: [(&'static str, fn(&Settings) -> bool); 6] = [
         ("s-redir", |s| s.follow_redirects),
         ("s-ssl", |s| s.validate_ssl),
         ("s-sendc", |s| s.send_cookies),
         ("s-storec", |s| s.store_cookies),
         ("s-layout", |s| s.horizontal_layout),
+        ("s-updates", |s| s.check_updates),
     ];
     for (id, pick) in cases {
         let before = flag(window, &mut vcx, pick);

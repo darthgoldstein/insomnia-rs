@@ -22,6 +22,8 @@
   "menu.send": "Send",
   "menu.toggle_sidebar": "Toggle Sidebar",
   "menu.view": "View",
+  "prefs.check_updates": "Check for new versions",
+  "prefs.check_updates.desc": "Ask GitHub at startup whether a newer release exists",
   "prefs.editor_font_size": "Editor font size",
   "prefs.editor_font_size.desc": "Text size in the body, script and response editors",
   "prefs.editor_tab_width": "Editor tab width",
@@ -51,5 +53,6 @@
   "request.tls_off": "Certificate checking is off for this request, so any server certificate is accepted.",
   "request.tls_turn_on": "Turn On",
   "response.empty": "Send a request to see the response",
-  "response.sending": "Sending request…"
+  "response.sending": "Sending request…",
+  "update.available": "Update available:"
 }

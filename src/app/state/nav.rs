@@ -70,6 +70,26 @@ impl Rustomnia {
         cx.notify();
     }
 
+    /// Look for a newer release at `url` away from the window's thread, and keep what is found for the status
+    /// bar. Nothing is asked when the setting is off.
+    pub fn check_for_updates(&mut self, url: &str, cx: &mut Context<Self>) {
+        if !self.data.settings.check_updates {
+            return;
+        }
+        let (url, settings) = (url.to_string(), self.data.settings.clone());
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async move { crate::updates::check(&url, &settings) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.newer_version = found;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn open_workspace(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         // Keep this collection's tabs before the switch, so they come back when it is opened again.
         self.persist_tabs();

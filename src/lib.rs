@@ -36,6 +36,7 @@ pub mod strings;
 mod test_util;
 pub mod tls;
 pub mod ui;
+pub mod updates;
 pub mod upstream;
 #[cfg(test)]
 mod view_tests;

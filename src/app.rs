@@ -419,6 +419,8 @@ pub struct Rustomnia {
     /// Whether the field the suggestions belong to has focus, worked out each frame; the list shows only then.
     pub ac_shown: bool,
     pub toast_gen: u64,
+    /// A newer release than this build, once the startup check has found one.
+    pub newer_version: Option<String>,
     /// Typing waits to be written to disk until it pauses (see `save_soon`); counts the keystrokes that asked.
     pub save_gen: u64,
     pub save_pending: bool,

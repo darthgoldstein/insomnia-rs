@@ -542,6 +542,16 @@ impl Rustomnia {
                         .font_family(MONO)
                         .text_color(p.muted)
                         .child(s.user_agent.clone()),
+                ))
+                .child(flag_row(
+                    &p,
+                    window,
+                    cx,
+                    "s-updates",
+                    t("prefs.check_updates"),
+                    t("prefs.check_updates.desc"),
+                    s.check_updates,
+                    |s| &mut s.check_updates,
                 ));
         let footer = primary_button("m-done", "Done", &p)
             .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))

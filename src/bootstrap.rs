@@ -271,6 +271,9 @@ pub fn start(cx: &mut App) {
         window.focus(&focus, cx);
         #[cfg(feature = "screenshots")]
         screenshots::maybe_run(&view, window, cx);
+        // Tests and pictures of the app must not depend on what GitHub answers.
+        #[cfg(not(any(test, feature = "screenshots")))]
+        view.update(cx, |app, cx| app.check_for_updates(crate::updates::API, cx));
         cx.new(|cx| gpui_component::Root::new(view, window, cx))
     })
     .detach();

@@ -430,6 +430,8 @@ pub struct Settings {
     /// Show switches, spinners and other moving parts in their final state instead of animating them.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reduce_motion: bool,
+    /// Ask GitHub at startup whether a newer release exists.
+    pub check_updates: bool,
 }
 
 impl Settings {
@@ -470,6 +472,7 @@ impl Default for Settings {
             editor_wrap: true,
             editor_line_numbers: true,
             reduce_motion: false,
+            check_updates: true,
         }
     }
 }

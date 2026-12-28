@@ -3,14 +3,14 @@ for real work or real credentials.
 
 ## Which file
 
-| System                            | File                                                        |
-| --------------------------------- | ----------------------------------------------------------- |
-| macOS 11 or later, any Mac        | `macos-universal.dmg`                                       |
-| Windows, installed                | `windows-setup.exe`                                         |
-| Windows, portable                 | `windows-x86_64-portable.zip` or `windows-arm64-portable.zip` |
-| Debian, Ubuntu                    | `linux-x86_64.deb` or `linux-aarch64.deb`                   |
-| Fedora and other rpm systems      | `linux-x86_64.rpm` or `linux-aarch64.rpm`                   |
-| Other Linux (no install needed)   | `linux-x86_64.AppImage` or `linux-aarch64.AppImage`         |
+| System                          | File                                                          |
+| ------------------------------- | ------------------------------------------------------------- |
+| macOS 11 or later, any Mac      | `macos-universal.dmg`                                         |
+| Windows, installed              | `windows-setup.exe`                                           |
+| Windows, portable               | `windows-x86_64-portable.zip` or `windows-arm64-portable.zip` |
+| Debian, Ubuntu                  | `linux-x86_64.deb` or `linux-aarch64.deb`                     |
+| Fedora and other rpm systems    | `linux-x86_64.rpm` or `linux-aarch64.rpm`                     |
+| Other Linux (no install needed) | `linux-x86_64.AppImage` or `linux-aarch64.AppImage`           |
 
 `x86_64` is for Intel and AMD processors; `arm64` and `aarch64` are for ARM. The Linux downloads need glibc 2.35 or
 later (Ubuntu 22.04, Debian 12 or newer) and a Vulkan driver.

@@ -111,6 +111,25 @@ fn brand() -> impl IntoElement {
 }
 
 /// The transient confirmation shown in the bottom-right corner.
+/// The status bar's note that a newer release exists; it opens the release's page.
+fn update_link(p: Pal, version: String, cx: &mut Context<Rustomnia>) -> impl IntoElement + use<> {
+    let label = format!("{} {version}", t("update.available"));
+    div()
+        .id("status-update")
+        .debug_selector(|| "status-update".into())
+        .px(pad_md())
+        .text_size(fs_xs())
+        .text_color(p.accent)
+        .cursor_pointer()
+        .child(label.clone())
+        .pressable(label, &p)
+        .on_click(cx.listener(move |this, _, _w, cx| {
+            if let Err(e) = this.host.browse(&crate::updates::page(&version)) {
+                this.toast(format!("Could not open the browser: {e}"), cx);
+            }
+        }))
+}
+
 fn toast_view(p: Pal, msg: String) -> impl IntoElement {
     div().absolute().bottom(px(40.)).right(px(16.)).child(
         div()
@@ -195,18 +214,24 @@ impl Rustomnia {
                 ),
             )
             .child(
-                div()
-                    .id("status-about")
-                    .debug_selector(|| "status-about".into())
-                    .px(pad_md())
-                    .text_size(fs_xs())
-                    .cursor_pointer()
-                    .child(format!("rustomnia v{}", env!("CARGO_PKG_VERSION")))
-                    .pressable(t("chrome.about"), &p)
-                    .on_click(cx.listener(|this, _, _w, cx| {
-                        this.modal = Some(Modal::About);
-                        cx.notify();
-                    })),
+                h_flex()
+                    .items_center()
+                    .h_full()
+                    .children(self.newer_version.clone().map(|version| update_link(p, version, cx)))
+                    .child(
+                        div()
+                            .id("status-about")
+                            .debug_selector(|| "status-about".into())
+                            .px(pad_md())
+                            .text_size(fs_xs())
+                            .cursor_pointer()
+                            .child(format!("rustomnia v{}", env!("CARGO_PKG_VERSION")))
+                            .pressable(t("chrome.about"), &p)
+                            .on_click(cx.listener(|this, _, _w, cx| {
+                                this.modal = Some(Modal::About);
+                                cx.notify();
+                            })),
+                    ),
             )
     }
 

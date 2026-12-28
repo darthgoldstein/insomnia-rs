@@ -29,3 +29,35 @@ fn operating_system_calls_go_through_the_host(cx: &mut TestAppContext) {
         "{calls:?}"
     );
 }
+
+#[gpui::test]
+fn a_newer_release_is_named_in_the_status_bar_and_opens_its_page(cx: &mut TestAppContext) {
+    use super::request_view::click;
+    use crate::platform::testing::Recorder;
+    use std::sync::Arc;
+
+    let (window, mut vcx) = open_app(cx);
+    let recorder = Arc::new(Recorder::default());
+    let url = serve(vec![ok_reply(r#"[{"tag_name":"v99.0.0","prerelease":true}]"#)]);
+    act(window, &mut vcx, |app, _, cx| {
+        app.host = recorder.clone();
+        app.data.settings.check_updates = false;
+        app.check_for_updates(&url, cx);
+    });
+    vcx.run_until_parked();
+    assert!(
+        vcx.debug_bounds("status-update").is_none(),
+        "nothing is asked when turned off"
+    );
+
+    act(window, &mut vcx, |app, _, cx| {
+        app.data.settings.check_updates = true;
+        app.check_for_updates(&url, cx);
+    });
+    assert!(wait_for(window, &mut vcx, |app| app.newer_version.is_some()));
+    click(window, &mut vcx, "status-update");
+    assert_eq!(
+        recorder.calls(),
+        ["browse https://github.com/darthgoldstein/insomnia-rs/releases/tag/v99.0.0"]
+    );
+}

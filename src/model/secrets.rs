@@ -50,7 +50,7 @@ fn service_for(portable: Option<&std::path::Path>) -> String {
 impl System {
     fn service() -> &'static str {
         static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        NAME.get_or_init(|| service_for(super::portable_dir().as_deref()))
+        NAME.get_or_init(|| service_for(portable_dir().as_deref()))
     }
 
     fn entry(account: &str) -> Result<keyring::Entry, String> {

@@ -314,6 +314,7 @@ impl Rustomnia {
             toast: startup_notice,
             pill_preview: None,
             toast_gen: 0,
+            newer_version: None,
             save_gen: 0,
             save_pending: false,
             drag: None,
