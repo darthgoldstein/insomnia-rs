@@ -120,6 +120,20 @@ fn flag_row(
     )
 }
 
+/// The switch for the startup check for a newer release.
+fn update_row(p: &Pal, s: &Settings, window: &mut Window, cx: &mut Context<Rustomnia>) -> Div {
+    flag_row(
+        p,
+        window,
+        cx,
+        "s-updates",
+        t("prefs.check_updates"),
+        t("prefs.check_updates.desc"),
+        s.check_updates,
+        |s| &mut s.check_updates,
+    )
+}
+
 /// A settings row with `−` and `+` buttons around a numeric setting, clamped to `min..=max`.
 #[allow(clippy::too_many_arguments, reason = "each argument is a distinct part of one row")]
 fn stepper_row(
@@ -543,16 +557,7 @@ impl Rustomnia {
                         .text_color(p.muted)
                         .child(s.user_agent.clone()),
                 ))
-                .child(flag_row(
-                    &p,
-                    window,
-                    cx,
-                    "s-updates",
-                    t("prefs.check_updates"),
-                    t("prefs.check_updates.desc"),
-                    s.check_updates,
-                    |s| &mut s.check_updates,
-                ));
+                .child(update_row(&p, &s, window, cx));
         let footer = primary_button("m-done", "Done", &p)
             .on_click(cx.listener(|this, _, _w, cx| this.close_modal(cx)))
             .into_any_element();

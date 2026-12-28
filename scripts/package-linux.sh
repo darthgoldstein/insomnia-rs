@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Make the Linux downloads (.deb, .rpm and AppImage) from the release build for this machine's processor.
-# Needs: dpkg-dev, rpm, curl.
+# Needs: dpkg-dev, rpm, desktop-file-utils, curl.
 #
 # Usage: scripts/package-linux.sh <version> <output-dir>
 set -euo pipefail
