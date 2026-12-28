@@ -13,6 +13,7 @@ cat >"$dist/.launch.sh" <<'LAUNCH'
 set -u
 export HOME=/tmp/home
 mkdir -p "$HOME"
+echo "starting $*"
 "$@" >/tmp/app.log 2>&1 &
 pid=$!
 for _ in $(seq 1 30); do
@@ -38,7 +39,8 @@ status=0
 check() {
     local title=$1 image=$2 script=$3
     echo "== $title"
-    if ! docker run --rm -v "$dist:/dist:ro" "$image" bash -ec "$script"; then
+    # --init: xvfb-run waits for a signal from the X server that never reaches it when it is the first process.
+    if ! timeout 900 docker run --init --rm -v "$dist:/dist:ro" "$image" bash -ec "$script"; then
         echo "::error::$title failed on $(uname -m)"
         status=1
     fi
