@@ -74,7 +74,7 @@ Summary: Desktop API client for HTTP, GraphQL, WebSocket and gRPC
 License: MIT OR Apache-2.0
 URL: https://github.com/darthgoldstein/insomnia-rs
 # The app stops at startup on a system with none of the fonts it looks for.
-Requires: dejavu-sans-mono-fonts, vulkan-loader, libwayland-client, libxkbcommon, libxkbcommon-x11
+Requires: dejavu-sans-fonts, dejavu-sans-mono-fonts, vulkan-loader, libwayland-client, libxkbcommon, libxkbcommon-x11
 Recommends: mesa-vulkan-drivers, git, xdg-utils
 
 %description
