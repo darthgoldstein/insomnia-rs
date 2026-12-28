@@ -55,7 +55,7 @@ Architecture: $deb_arch
 Maintainer: rustomnia contributors <darthgoldstein@users.noreply.github.com>
 Section: devel
 Priority: optional
-Depends: $linked, libvulkan1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0
+Depends: $linked, fonts-dejavu-core, libvulkan1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0
 Recommends: mesa-vulkan-drivers, git, xdg-utils
 Homepage: https://github.com/darthgoldstein/insomnia-rs
 Description: Desktop API client for HTTP, GraphQL, WebSocket and gRPC
@@ -73,7 +73,8 @@ Release: 1
 Summary: Desktop API client for HTTP, GraphQL, WebSocket and gRPC
 License: MIT OR Apache-2.0
 URL: https://github.com/darthgoldstein/insomnia-rs
-Requires: vulkan-loader, libwayland-client, libxkbcommon, libxkbcommon-x11
+# The app stops at startup on a system with none of the fonts it looks for.
+Requires: dejavu-sans-mono-fonts, vulkan-loader, libwayland-client, libxkbcommon, libxkbcommon-x11
 Recommends: mesa-vulkan-drivers, git, xdg-utils
 
 %description
