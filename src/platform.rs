@@ -38,15 +38,30 @@ pub trait Host: Send + Sync + std::fmt::Debug {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct System;
 
-/// The command that opens files and URLs on this platform.
+/// The command that opens files and URLs on this platform, and any argument it needs before them.
 #[cfg(target_os = "macos")]
-const OPENER: &str = "open";
-#[cfg(not(target_os = "macos"))]
-const OPENER: &str = "xdg-open";
+const OPENER: (&str, &[&str]) = ("open", &[]);
+#[cfg(windows)]
+const OPENER: (&str, &[&str]) = ("rundll32", &["url.dll,FileProtocolHandler"]);
+#[cfg(not(any(target_os = "macos", windows)))]
+const OPENER: (&str, &[&str]) = ("xdg-open", &[]);
+
+/// A command that, on Windows, does not flash a console window when the app (a window program) runs it.
+fn command(program: &str) -> std::process::Command {
+    #[cfg_attr(not(windows), allow(unused_mut, reason = "changed only on Windows"))]
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
 
 /// Start `program` with one argument and leave it running.
-fn launch(program: &str, arg: &std::ffi::OsStr) -> io::Result<()> {
-    std::process::Command::new(program).arg(arg).spawn().map(|_| ())
+fn launch((program, first): (&str, &[&str]), arg: &std::ffi::OsStr) -> io::Result<()> {
+    command(program).args(first).arg(arg).spawn().map(|_| ())
 }
 
 impl Host for System {
@@ -64,7 +79,7 @@ impl Host for System {
     ) -> io::Result<Output> {
         use std::io::Write;
         use std::process::Stdio;
-        let mut child = std::process::Command::new(program)
+        let mut child = command(program)
             .args(args)
             .current_dir(dir)
             .envs(env.iter().copied())
@@ -168,7 +183,7 @@ pub mod testing {
 
     #[test]
     fn launching_runs_a_program_without_waiting_for_it() {
-        assert!(launch("true", std::ffi::OsStr::new("x")).is_ok());
-        assert!(launch("/definitely/not/a/program", std::ffi::OsStr::new("x")).is_err());
+        assert!(launch(("true", &[]), std::ffi::OsStr::new("x")).is_ok());
+        assert!(launch(("/definitely/not/a/program", &[]), std::ffi::OsStr::new("x")).is_err());
     }
 }

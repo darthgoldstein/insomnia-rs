@@ -298,24 +298,39 @@ stranger can clone, run and build the app from the README on a clean Mac.
 
 ## Milestone 10 — Packaging, first release and distribution
 
-Goal: one tag produces signed installers for every platform and updates every package manager.
+Goal: a releases page on GitHub with a download for every system; package managers come after those downloads are tested.
 
-- [ ] Versioning: Conventional Commits with `release-please` (or `cargo-release`) to bump `Cargo.toml`, write `CHANGELOG.md` and tag;
-      first release `v0.1.0`.
-- [ ] macOS: a `.app` bundle with `Info.plist`, icon and entitlements; a universal binary (`aarch64` and `x86_64`, `lipo`); a `.dmg`;
-      code signing and notarization with secrets in GitHub Environments.
-- [ ] Release workflow: checksums (`SHA256SUMS`) and an SBOM (`cargo cyclonedx`) for every artifact, notes from `CHANGELOG.md`, and a
-      smoke test of each package on its own platform after publishing.
-- [ ] Windows: a signed MSI or NSIS installer; manifests for `winget`, Scoop and Chocolatey.
-- [ ] Linux: `.deb` and `.rpm` with signed repositories, AppImage, Flatpak (Flathub), Snap, AUR packages and a Nix flake.
+The order is fixed: each stage starts when the one before it is done.
+
+### Stage 1 — A releases page on GitHub
+
+- [ ] Downloads for every system, x86-64 and ARM64, built by `.github/workflows/release.yml`: a universal macOS `.dmg`; one Windows
+      installer for both processors and a portable `.zip` for each; Linux `.deb`, `.rpm` and AppImage. Each is installed and
+      started on its own system before it reaches the release, with `SHA256SUMS` and a build provenance attestation.
+- [ ] Versioning: work happens on `dev`, releases are tagged from `main`, the first is `v0.1.0` (a pre-release). Fixes raise the
+      last number, new features the middle one.
+- [ ] The app checks GitHub for a newer release and says so.
+- [ ] Publish `v0.1.0`.
+
+### Stage 2 — Testing
+
+- [ ] Install and use each download on real machines.
+- [ ] Code signing: a Developer ID and notarization for macOS, a code-signing certificate for Windows, with secrets in GitHub
+      Environments. Until then the downloads show a warning on first start.
+- [ ] An SBOM (`cargo cyclonedx`) with each release.
+
+### Stage 3 — Package managers
+
 - [ ] Homebrew cask in a tap (macOS and Linux), then `homebrew-cask` once it has users.
+- [ ] Windows: manifests for `winget`, Scoop and Chocolatey.
+- [ ] Linux: signed `apt` and `rpm` repositories, Flatpak (Flathub), Snap, AUR packages and a Nix flake.
 - [ ] `cargo install` from crates.io (`cargo publish --dry-run` in CI) and a checksum-verified `install.sh`.
-- [ ] Auto-update (Sparkle on macOS, or a minimal GitHub-release check).
+- [ ] Updates installed by the app itself (Sparkle on macOS), where no package manager does it.
 - [ ] Registry credentials live in GitHub Environments scoped to the release job, and no publish step runs for a tag with a failed
       job.
 
-**Done when:** tagging `v0.1.0` produces a signed, notarized `.dmg` and installers for every platform, and `brew`, `winget`, `scoop`,
-`choco`, `apt`, `flatpak`, `snap` and `cargo install` each install it.
+**Done when:** the releases page serves a tested download for every system, and `brew`, `winget`, `scoop`, `choco`, `apt`,
+`flatpak`, `snap` and `cargo install` each install it.
 
 ---
 

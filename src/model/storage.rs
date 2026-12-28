@@ -13,14 +13,25 @@ pub fn now_secs() -> u64 {
 
 /// The app's own directory (data file, crash logs). Created on first use.
 pub fn app_dir() -> PathBuf {
-    let base = if cfg!(test) {
-        TEST_APP_DIR.with(Clone::clone)
+    let p = if cfg!(test) {
+        moved_dir(&TEST_APP_DIR.with(Clone::clone))
     } else {
-        config_base(dirs::config_dir)
+        portable_dir().unwrap_or_else(|| moved_dir(&config_base(dirs::config_dir)))
     };
-    let p = moved_dir(&base);
     let _ = std::fs::create_dir_all(&p);
     p
+}
+
+/// A file of this name beside the executable makes that copy portable (the Windows portable download has one).
+pub const PORTABLE_MARKER: &str = "portable";
+
+/// Where a portable copy keeps its data: `data` beside the executable. `None` for an installed copy.
+pub(crate) fn portable_dir() -> Option<PathBuf> {
+    portable_in(std::env::current_exe().ok()?.parent()?)
+}
+
+fn portable_in(exe_dir: &std::path::Path) -> Option<PathBuf> {
+    exe_dir.join(PORTABLE_MARKER).is_file().then(|| exe_dir.join("data"))
 }
 
 /// The app's folder under `base`. Builds before the rename used `rustomnia`; the first start after it moves that
@@ -268,6 +279,17 @@ mod os_dir_tests {
     fn the_config_folder_falls_back_to_the_working_folder() {
         assert_eq!(config_base(|| None), PathBuf::from("."));
         assert_eq!(config_base(|| Some(PathBuf::from("/cfg"))), PathBuf::from("/cfg"));
+    }
+
+    #[test]
+    fn a_marker_beside_the_executable_makes_a_copy_portable() {
+        let dir = std::env::temp_dir().join(format!("rustomnia-portable-{}", new_id("t")));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(portable_in(&dir), None);
+        std::fs::write(dir.join(PORTABLE_MARKER), "").unwrap();
+        assert_eq!(portable_in(&dir), Some(dir.join("data")));
+        assert_eq!(portable_dir(), None, "the test executable is not portable");
+        crate::test_util::remove_tree(&dir);
     }
 
     #[test]

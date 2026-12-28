@@ -1,3 +1,5 @@
+// A release build on Windows is a window program, so starting it opens no console window.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 // Platform entry point. Everything the app does at startup lives in `bootstrap`, which the tests drive.
 use rustomnia::bootstrap;
 

@@ -6816,6 +6816,7 @@ dependencies = [
  "boa_engine",
  "bytes",
  "dirs 7.0.0",
+ "embed-resource",
  "flate2",
  "futures",
  "gpui",

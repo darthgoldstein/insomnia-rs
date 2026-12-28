@@ -261,6 +261,8 @@ pub fn start(cx: &mut App) {
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))),
         titlebar: Some(titlebar()),
+        // Linux desktops match the window to rustomnia.desktop (and its icon) by this id.
+        app_id: Some(TITLE.into()),
         ..Default::default()
     };
     cx.open_window(opts, |window, cx| {

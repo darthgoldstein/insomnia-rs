@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=rustomnia
+GenericName=API Client
+Comment=Desktop API client for HTTP, GraphQL, WebSocket and gRPC
+Exec=rustomnia
+Icon=rustomnia
+Terminal=false
+Categories=Development;Network;
+StartupWMClass=rustomnia

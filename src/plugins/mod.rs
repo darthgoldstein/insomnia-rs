@@ -25,9 +25,11 @@ pub fn dir() -> std::path::PathBuf {
     }
 }
 
-/// The plugins folder in the user's data directory.
+/// The plugins folder in the user's data directory, or in a portable copy's own.
 fn user_dir() -> std::path::PathBuf {
-    crate::model::moved_dir(&dirs::data_dir().unwrap_or_default()).join("plugins")
+    crate::model::portable_dir()
+        .unwrap_or_else(|| crate::model::moved_dir(&dirs::data_dir().unwrap_or_default()))
+        .join("plugins")
 }
 
 #[cfg(test)]

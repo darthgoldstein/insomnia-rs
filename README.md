@@ -116,7 +116,8 @@ gpui's test platform and start local HTTP, HTTPS, WebSocket and gRPC servers for
 gated at 99% in CI.
 
 The app keeps its data in one file, `data.json`, in `~/Library/Application Support/rustomnia/` on macOS,
-`~/.config/rustomnia/` on Linux and the roaming application data folder on Windows. To start afresh, quit the app and
+`~/.config/rustomnia/` on Linux and the roaming application data folder on Windows. The Windows portable download keeps it
+in a `data` folder beside the program instead. To start afresh, quit the app and
 delete that file. A file that cannot be read is moved aside as `data.json.corrupt-<time>`, not overwritten.
 
 The user guide is a small book in [docs/book](docs/book/src/SUMMARY.md) (`mdbook build docs/book` builds it).

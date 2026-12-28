@@ -358,6 +358,18 @@ fn the_system_store_reports_a_missing_service_as_an_error_not_a_crash() {
 }
 
 #[test]
+fn a_portable_copy_stores_its_secrets_under_a_name_of_its_own() {
+    assert_eq!(service_for(None), SERVICE);
+    let dir = std::env::temp_dir().join(format!("rustomnia-portable-secrets-{}", new_id("t")));
+    let name = service_for(Some(&dir));
+    assert!(name.starts_with("rustomnia-portable-"), "{name}");
+    assert_eq!(service_for(Some(&dir)), name, "the same folder keeps its name");
+    let other = dir.join("second");
+    assert_ne!(service_for(Some(&other)), name, "another copy has another name");
+    crate::test_util::remove_tree(&dir);
+}
+
+#[test]
 fn a_broken_store_refuses_every_call() {
     let store = Memory {
         entries: Default::default(),

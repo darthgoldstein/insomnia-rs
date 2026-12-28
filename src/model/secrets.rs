@@ -29,9 +29,32 @@ pub trait SecretStore: Send + Sync {
 #[derive(Debug, Default)]
 pub struct System;
 
+/// The service name this copy's entries are stored under. A portable copy has one of its own, so it and an installed
+/// copy (or a second portable one) never overwrite each other's secrets.
+fn service_for(portable: Option<&std::path::Path>) -> String {
+    let Some(dir) = portable else {
+        return SERVICE.into();
+    };
+    let file = dir.join("portable-id");
+    let saved = std::fs::read_to_string(&file).unwrap_or_default();
+    let mut id = saved.trim().to_string();
+    if id.is_empty() {
+        id = uuid::Uuid::new_v4().simple().to_string();
+        // A folder that cannot be written to cannot keep the data file either, so a failure here loses nothing more.
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::write(&file, &id);
+    }
+    format!("{SERVICE}-portable-{id}")
+}
+
 impl System {
+    fn service() -> &'static str {
+        static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        NAME.get_or_init(|| service_for(super::portable_dir().as_deref()))
+    }
+
     fn entry(account: &str) -> Result<keyring::Entry, String> {
-        Self::entry_in(SERVICE, account)
+        Self::entry_in(Self::service(), account)
     }
 
     fn entry_in(service: &str, account: &str) -> Result<keyring::Entry, String> {
@@ -49,9 +72,11 @@ impl System {
 
 impl SecretStore for System {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        match Self::read(SERVICE, account)? {
+        match Self::read(Self::service(), account)? {
             Some(v) => Ok(Some(v)),
-            None => Self::read(OLD_SERVICE, account),
+            // Only an installed copy takes over what a build from before the rename stored.
+            None if Self::service() == SERVICE => Self::read(OLD_SERVICE, account),
+            None => Ok(None),
         }
     }
 

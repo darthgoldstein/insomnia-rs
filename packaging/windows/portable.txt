@@ -1,0 +1,7 @@
+This file makes this copy of rustomnia portable: it keeps its data, backups and plugins in the "data" folder
+beside it, and leaves your user profile alone.
+
+Passwords, tokens and keys are not written into that folder. They go to Windows Credential Manager on the PC you
+are using, so they do not travel with the folder to another PC.
+
+Delete this file to make this copy use your user profile, like an installed one.

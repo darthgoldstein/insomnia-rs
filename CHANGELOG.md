@@ -23,7 +23,9 @@ and the project uses [Semantic Versioning](https://semver.org/) from `0.1.0`.
 - Keyboard shortcut overrides in `settings.shortcuts`.
 - Collection runner, mock server, Git sync via the `git` CLI, and CA and client certificates (PEM).
 - Crash report written to the app directory on panic.
-- Release workflow that builds Linux, Apple Silicon macOS and Windows archives with SHA256SUMS.
+- Release workflow that builds a universal macOS disk image, a Windows installer for x86-64 and ARM64, Windows portable
+  zips, and Linux `.deb`, `.rpm` and AppImage downloads for x86-64 and ARM64, with SHA256SUMS, onto a draft release.
+- A portable mode: a copy with a file named `portable` beside it keeps its data in a `data` folder there.
 - Nightly workflow: fuzzes each `fuzz/` target, runs `cargo update` and the full tests, and reports outdated dependencies.
 - Secret scanning: `.gitleaks.toml` (test fixtures allowlisted), `gitleaks protect` in the pre-commit hook, and a CI job.
 
